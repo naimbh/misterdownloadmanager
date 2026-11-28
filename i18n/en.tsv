@@ -359,6 +359,8 @@
 #. title of the message when View → Theme → Add a theme file fails
 	Add a theme file	Add a theme file
 #. text in the Calm interface's main window
+	Add a torrent file	Add a torrent file
+#. text in the Calm interface's main window
 	Add a URL	Add a URL
 #. window title in the Options window
 #. window title: adding a debrid service account (Real-Debrid…)
@@ -1010,6 +1012,8 @@
 #. Calm's storage pop-over: removes the finished downloads from the list
 	Clear finished	Clear finished
 #. text in the Calm interface's main window
+	Clear the finished downloads	Clear the finished downloads
+#. text in the Calm interface's main window
 	click to copy	click to copy
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
@@ -1406,6 +1410,8 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a file whose checksum didn't match. The sentence is the cell's hover tip
 	Download it again	Download it again
+#. text in the Calm interface's main window
+	Download it: opens New download with this address	Download it: opens New download with this address
 #. button in a dialog box
 	Download Later	Download Later
 #. window title in a dialog box
@@ -1824,6 +1830,8 @@
 	Find a download	Find a download
 #. message or event log entry in the main window; window title in the Find window
 	Find file	Find file
+#. text in the Calm interface's main window
+	Find in the list	Find in the list
 #. button in the Options window
 #. button: open the service's page that shows the user's API token
 	Find my token	Find my token
@@ -3278,6 +3286,8 @@
 	Nothing downloading	Nothing downloading
 #. text in the Calm interface's main window
 	Nothing here yet. Add a URL to start.	Nothing here yet. Add a URL to start.
+#. text in the Calm interface's main window
+	Nothing matches	Nothing matches
 #. message or event log entry in the main window
 	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).
 #. text in the Scheduler window
@@ -3406,6 +3416,8 @@
 #. text in extension.rs
 #. step 1 of turning on the Safari extension
 	Open Safari.	Open Safari.
+#. text in the Calm interface's main window
+	Open Settings	Open Settings
 #. text in the Scheduler window
 	Open the following file when done	Open the following file when done
 #. checkbox in the Scheduler window
@@ -3416,6 +3428,8 @@
 #. text in crashui.rs
 #. crash report window button: open the GitHub issue already filed (and copy the report to add it there)
 	Open the reported issue	Open the reported issue
+#. text in the Calm interface's main window
+	Open the Scheduler	Open the Scheduler
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Open the selected download	Open the selected download
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -3503,6 +3517,9 @@
 #. text in the Options window
 #. Calm Options: the line under the Sites logins page's name
 	Passwords, cookies and certificates.	Passwords, cookies and certificates.
+#. text in the Calm interface's main window
+#. Calm's command bar: the box's placeholder
+	Paste a link, or type a command or a file name	Paste a link, or type a command or a file name
 #. text in the Add torrent window
 #. "Look up" is the button that reads the torrent: use its translation
 	Paste a magnet link or choose a .torrent file, then Look up.	Paste a magnet link or choose a .torrent file, then Look up.
@@ -3525,6 +3542,8 @@
 #. text in the Calm interface's main window
 #. Calm's island pop-over: stops every running download
 	Pause all	Pause all
+#. text in the Calm interface's main window
+	Pause every download	Pause every download
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 	Pause the download first	Pause the download first
@@ -4108,6 +4127,8 @@
 	Show normally	Show normally
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Show or hide the preview pane	Show or hide the preview pane
+#. text in the Calm interface's main window
+	Show or hide the sidebar	Show or hide the sidebar
 #. text in the Options window; checkbox in the Options window
 	Show queue selection panel on closing batch download dialogs	Show queue selection panel on closing batch download dialogs
 #. text in the Options window; checkbox in the Options window
@@ -4356,6 +4377,8 @@
 	Start positions and download progress by connections	Start positions and download progress by connections
 #. text in the Calm interface's main window
 	Start Queue	Start Queue
+#. text in the Calm interface's main window
+	Start the queue	Start the queue
 #. checkbox in a dialog box
 	Start the queue now	Start the queue now
 #. message or event log entry in the main window

@@ -730,6 +730,7 @@ impl App {
         let painter = ui.painter().clone();
         let mut chosen: Option<(Cmd, Option<u64>)> = None;
         let mut popup_at: Option<(Popup, Pos2)> = None;
+        let mut open_bar = false;
         let now = Instant::now();
 
         // State kept between frames, and the speed sampled for the wave.
@@ -1560,9 +1561,9 @@ impl App {
             }
             if sr.width() > 120.0 {
                 let k = if cfg!(target_os = "macos") {
-                    "⌘F"
+                    "⌘K"
                 } else {
-                    "Ctrl+F"
+                    "Ctrl+K"
                 };
                 let kw = text_width(&painter, k, 10.5) + 10.0;
                 let kr =
@@ -1576,7 +1577,7 @@ impl App {
                 painter.text(kr.center(), Align2::CENTER_CENTER, k, font(10.5), p.ink3);
             }
             if resp.clicked() {
-                chosen = Some((Cmd::Find, None));
+                open_bar = true;
             }
         }
 
@@ -2192,6 +2193,25 @@ impl App {
                 crate::chrome::PopupResult::Dismissed => self.popup = None,
             }
         }
+        // The command bar (⌘K, or the search field), over everything.
+        let bar_id = Id::unique("calm-bar");
+        if open_bar || ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::K)) {
+            ctx.data_mut(|d| {
+                d.insert_temp(
+                    bar_id,
+                    BarState {
+                        open: true,
+                        ..BarState::default()
+                    },
+                )
+            });
+        }
+        let bar_open = ctx
+            .data(|d| d.get_temp::<BarState>(bar_id))
+            .is_some_and(|b| b.open);
+        if bar_open && let Some(c) = self.command_bar(&ctx, &p, full) {
+            chosen = Some(c);
+        }
         // The keyboard shortcuts sheet (?), over everything.
         let keys_id = Id::unique("calm-keys");
         let mut keys_open = ctx.data(|d| d.get_temp::<bool>(keys_id)).unwrap_or(false);
@@ -2201,6 +2221,7 @@ impl App {
         }
         if chosen.is_none()
             && !keys_open
+            && !bar_open
             && self.popup.is_none()
             && ctx.memory(|m| m.focused().is_none())
         {
@@ -3037,6 +3058,415 @@ fn conns_pop(ctx: &egui::Context, p: &Pal, owner: Rect, n: &mut u32, limit: u32)
             }
         });
     keep
+}
+
+/// What the command bar offers for a query: a download to start, commands, and downloads whose
+/// name has the words.
+#[derive(Clone)]
+enum BarHit {
+    /// A link: open New download with it.
+    Link(String),
+    Run(Cmd, &'static str, &'static str),
+    /// A download of the list: show it.
+    Item(u64, String),
+}
+
+/// The command bar's state (⌘K): open, what is typed, which result is lit.
+#[derive(Clone, Default)]
+struct BarState {
+    open: bool,
+    query: String,
+    lit: usize,
+}
+
+impl App {
+    /// The command bar's results for `q` (the prototype's: a link to download, the commands
+    /// whose words match, the downloads whose name has them).
+    fn bar_hits(&self, q: &str) -> Vec<BarHit> {
+        let q = q.trim();
+        let l = q.to_lowercase();
+        let mut out = Vec::new();
+        if let Ok(u) = url::Url::parse(q)
+            && (mdm_engine::supported(&u) || u.scheme() == "magnet")
+        {
+            out.push(BarHit::Link(q.to_owned()));
+            return out;
+        }
+        // (command, its words, the label shown, keys to look for)
+        let commands: [(Cmd, &'static str, &'static str, &str); 10] = [
+            // i18n: Calm's command bar: a command
+            (
+                Cmd::AddUrl,
+                crate::i18n::t("Add a URL"),
+                "Ctrl+N",
+                "add url link new download",
+            ),
+            // i18n: Calm's command bar: a command
+            (
+                Cmd::OpenTorrentFile,
+                crate::i18n::t("Add a torrent file"),
+                "",
+                "torrent magnet add",
+            ),
+            // i18n: Calm's command bar: a command
+            (
+                Cmd::StopAll,
+                crate::i18n::t("Pause every download"),
+                "",
+                "pause stop all",
+            ),
+            // i18n: Calm's command bar: a command
+            (
+                Cmd::StartQueue(0),
+                crate::i18n::t("Start the queue"),
+                "",
+                "start queue resume run go",
+            ),
+            // i18n: Calm's command bar: a command
+            (
+                Cmd::DeleteCompleted,
+                crate::i18n::t("Clear the finished downloads"),
+                "",
+                "clear delete finished done remove",
+            ),
+            // i18n: Calm's command bar: a command
+            (
+                Cmd::Scheduler,
+                crate::i18n::t("Open the Scheduler"),
+                "",
+                "scheduler schedule tonight night later sleep",
+            ),
+            // i18n: Calm's command bar: a command
+            (
+                Cmd::Options,
+                crate::i18n::t("Open Settings"),
+                "",
+                "settings options preferences connection proxy",
+            ),
+            // i18n: Calm's command bar: a command
+            (
+                Cmd::Find,
+                crate::i18n::t("Find in the list"),
+                "Ctrl+F",
+                "find search",
+            ),
+            // i18n: Calm's command bar: a command
+            (
+                Cmd::BatchClipboard,
+                crate::i18n::t("Add the links on the clipboard"),
+                "Ctrl+B",
+                "clipboard paste batch links",
+            ),
+            // i18n: Calm's command bar: a command
+            (
+                Cmd::CalmSidebar,
+                crate::i18n::t("Show or hide the sidebar"),
+                "",
+                "sidebar hide show",
+            ),
+        ];
+        for (cmd, label, keys, words) in commands {
+            if l.is_empty()
+                || l.split_whitespace()
+                    .all(|w| words.contains(w) || label.to_lowercase().contains(w))
+            {
+                out.push(BarHit::Run(cmd, label, keys));
+            }
+        }
+        if !l.is_empty() {
+            out.extend(
+                self.items
+                    .iter()
+                    .rev()
+                    .filter(|i| {
+                        l.split_whitespace()
+                            .all(|w| i.file_name.to_lowercase().contains(w))
+                    })
+                    .take(6)
+                    .map(|i| BarHit::Item(i.id, i.file_name.clone())),
+            );
+        }
+        out
+    }
+
+    /// The command bar (⌘K): a box at the top of the window and what it finds. Returns a command
+    /// chosen.
+    fn command_bar(
+        &mut self,
+        ctx: &egui::Context,
+        p: &Pal,
+        full: Rect,
+    ) -> Option<(Cmd, Option<u64>)> {
+        let id = Id::unique("calm-bar");
+        let mut st: BarState = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
+        if !st.open {
+            return None;
+        }
+        let hits = self.bar_hits(&st.query);
+        st.lit = st.lit.min(hits.len().saturating_sub(1));
+        let mut chosen: Option<BarHit> = None;
+        let mut close = false;
+        let (down, up, enter, esc) = ctx.input_mut(|i| {
+            (
+                i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown),
+                i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp),
+                i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
+                i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
+            )
+        });
+        if down && !hits.is_empty() {
+            st.lit = (st.lit + 1) % hits.len();
+        }
+        if up && !hits.is_empty() {
+            st.lit = (st.lit + hits.len() - 1) % hits.len();
+        }
+        if enter {
+            chosen = hits.get(st.lit).cloned();
+        }
+        if esc {
+            close = true;
+        }
+        egui::Area::new(Id::unique("calm-bar-area"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(full.min)
+            .show(ctx, |ui| {
+                let scrim = ui.interact(full, Id::unique("calm-bar-scrim"), Sense::click());
+                let pt = ui.painter().clone();
+                pt.rect_filled(
+                    full,
+                    CornerRadius::ZERO,
+                    alpha(Color32::BLACK, if p.dark { 0.40 } else { 0.20 }),
+                );
+                let w = 560.0f32.min(full.width() - 40.0);
+                let row_h = 40.0;
+                let h = 54.0 + 8.0 + hits.len().max(1) as f32 * row_h + 8.0;
+                let card = Rect::from_min_size(
+                    pos2(full.center().x - w / 2.0, full.top() + 80.0),
+                    vec2(w, h),
+                );
+                pt.rect_filled(
+                    card.translate(vec2(0.0, 10.0)),
+                    CornerRadius::same(18),
+                    alpha(Color32::BLACK, 0.28),
+                );
+                pt.rect_filled(card, CornerRadius::same(18), p.bg);
+                pt.rect_stroke(
+                    card,
+                    CornerRadius::same(18),
+                    Stroke::new(1.0, p.line2),
+                    StrokeKind::Inside,
+                );
+                // The box.
+                paint_icon(
+                    ui,
+                    &pt,
+                    "bar-search",
+                    ic::SEARCH,
+                    p.ink3,
+                    Rect::from_center_size(
+                        pos2(card.left() + 26.0, card.top() + 27.0),
+                        vec2(18.0, 18.0),
+                    ),
+                    1.9,
+                );
+                let field = Rect::from_min_max(
+                    pos2(card.left() + 46.0, card.top() + 12.0),
+                    pos2(card.right() - 16.0, card.top() + 42.0),
+                );
+                let edit = egui::TextEdit::singleline(&mut st.query)
+                    .frame(egui::Frame::NONE)
+                    .font(font(15.0))
+                    .text_color(p.ink)
+                    // i18n: Calm's command bar: the box's placeholder
+                    .hint_text(crate::i18n::t(
+                        "Paste a link, or type a command or a file name",
+                    ))
+                    .desired_width(field.width());
+                let r = ui.put(field, edit);
+                r.request_focus();
+                if r.changed() {
+                    st.lit = 0;
+                }
+                pt.line_segment(
+                    [
+                        pos2(card.left(), card.top() + 54.0),
+                        pos2(card.right(), card.top() + 54.0),
+                    ],
+                    Stroke::new(1.0, p.line),
+                );
+                // The results.
+                let mut y = card.top() + 62.0;
+                if hits.is_empty() {
+                    // i18n: Calm's command bar: nothing matches what was typed
+                    text_mid(
+                        &pt,
+                        card.left() + 20.0,
+                        y + row_h / 2.0,
+                        &[(crate::i18n::t("Nothing matches"), 13.0, p.ink3)],
+                        w - 40.0,
+                        false,
+                    );
+                }
+                for (k, hit) in hits.iter().enumerate() {
+                    let row =
+                        Rect::from_min_size(pos2(card.left() + 8.0, y), vec2(w - 16.0, row_h));
+                    let rr = ui.interact(row, Id::unique(("calm-bar-row", k)), Sense::click());
+                    if rr.hovered() {
+                        st.lit = k;
+                    }
+                    let lit = k == st.lit;
+                    if lit {
+                        pt.rect_filled(row, CornerRadius::same(10), p.soft2);
+                    }
+                    let tx = row.left() + 44.0;
+                    match hit {
+                        BarHit::Link(link) => {
+                            let name = link
+                                .rsplit('/')
+                                .next()
+                                .filter(|n| !n.is_empty())
+                                .unwrap_or(link);
+                            let name = name.split('?').next().unwrap_or(name);
+                            paint_file_icon(
+                                ui,
+                                &pt,
+                                Rect::from_center_size(
+                                    pos2(row.left() + 22.0, row.center().y),
+                                    vec2(18.0, 22.0),
+                                ),
+                                name,
+                            );
+                            text_mid(
+                                &pt,
+                                tx,
+                                row.center().y - 7.0,
+                                &[(name, 13.0, p.ink)],
+                                w - 140.0,
+                                true,
+                            );
+                            // i18n: Calm's command bar: under a pasted link's file name
+                            text_mid(
+                                &pt,
+                                tx,
+                                row.center().y + 9.0,
+                                &[(
+                                    crate::i18n::t(
+                                        "Download it: opens New download with this address",
+                                    ),
+                                    11.5,
+                                    p.ink3,
+                                )],
+                                w - 140.0,
+                                false,
+                            );
+                        }
+                        BarHit::Run(_, label, keys) => {
+                            paint_icon(
+                                ui,
+                                &pt,
+                                "bar-run",
+                                ic::BOLT,
+                                if lit { p.accent_text } else { p.ink3 },
+                                Rect::from_center_size(
+                                    pos2(row.left() + 22.0, row.center().y),
+                                    vec2(16.0, 16.0),
+                                ),
+                                1.9,
+                            );
+                            text_mid(
+                                &pt,
+                                tx,
+                                row.center().y,
+                                &[(*label, 13.0, p.ink)],
+                                w - 160.0,
+                                false,
+                            );
+                            if !keys.is_empty() {
+                                let k = mac_keys(keys);
+                                let kw = text_width(&pt, &k, 11.0) + 12.0;
+                                let kr = Rect::from_center_size(
+                                    pos2(row.right() - 12.0 - kw / 2.0, row.center().y),
+                                    vec2(kw, 20.0),
+                                );
+                                pt.rect_stroke(
+                                    kr,
+                                    CornerRadius::same(5),
+                                    Stroke::new(1.0, p.line2),
+                                    StrokeKind::Inside,
+                                );
+                                pt.text(kr.center(), Align2::CENTER_CENTER, k, font(11.0), p.ink3);
+                            }
+                        }
+                        BarHit::Item(_, name) => {
+                            paint_file_icon(
+                                ui,
+                                &pt,
+                                Rect::from_center_size(
+                                    pos2(row.left() + 22.0, row.center().y),
+                                    vec2(18.0, 22.0),
+                                ),
+                                name,
+                            );
+                            text_mid(
+                                &pt,
+                                tx,
+                                row.center().y,
+                                &[(name.as_str(), 13.0, p.ink)],
+                                w - 140.0,
+                                false,
+                            );
+                        }
+                    }
+                    if lit {
+                        pt.text(
+                            pos2(row.right() - 12.0, row.center().y),
+                            Align2::RIGHT_CENTER,
+                            if matches!(hit, BarHit::Run(_, _, k) if !k.is_empty()) {
+                                ""
+                            } else {
+                                "↵"
+                            },
+                            font(12.0),
+                            p.ink3,
+                        );
+                    }
+                    if rr.clicked() {
+                        chosen = Some(hit.clone());
+                    }
+                    y += row_h;
+                }
+                if scrim.clicked()
+                    && !scrim
+                        .interact_pointer_pos()
+                        .is_some_and(|q| card.contains(q))
+                {
+                    close = true;
+                }
+            });
+        let mut out = None;
+        if let Some(hit) = chosen {
+            close = true;
+            match hit {
+                BarHit::Link(link) => {
+                    self.add_url = Some(crate::dialogs::AddUrl::with_address(
+                        &self.settings.url_history,
+                        &link,
+                    ));
+                }
+                BarHit::Run(cmd, ..) => out = Some((cmd, None)),
+                BarHit::Item(item, _) => {
+                    self.view = View::All;
+                    self.selection.set(item);
+                }
+            }
+        }
+        if close {
+            st = BarState::default();
+        }
+        ctx.data_mut(|d| d.insert_temp(id, st));
+        ctx.request_repaint();
+        out
+    }
 }
 
 /// Calm's keyboard shortcuts sheet (the prototype's): a card over a dimmed window, closed by

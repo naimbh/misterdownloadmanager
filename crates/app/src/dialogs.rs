@@ -1026,6 +1026,15 @@ impl AddUrl {
         }
     }
 
+    /// Opens with `address` in the box (Calm's command bar: a link typed or pasted there).
+    pub fn with_address(history: &[String], address: &str) -> Self {
+        AddUrl {
+            history: history.to_vec(),
+            address: address.trim().to_owned(),
+            ..AddUrl::default()
+        }
+    }
+
     /// The clipboard's text in the box, when it is an address MDM downloads and the box is
     /// still empty (nothing typed or picked meanwhile).
     fn fill_from_clipboard(&mut self, clip: &str) {
