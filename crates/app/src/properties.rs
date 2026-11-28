@@ -10,6 +10,9 @@ use crate::dialogs::{Outcome, window};
 use crate::model::{Item, Status};
 use crate::winui::{self, ButtonKind, LIGHT_BG, LIGHT_TEXT, r, text};
 
+#[path = "calm_props.rs"]
+mod calm;
+
 /// What OK changes.
 pub struct Changes {
     pub id: u64,
@@ -47,6 +50,8 @@ pub struct Properties {
     /// Connection...'s window while it is open, and the most connections Options allows.
     request: Option<(crate::requestedit::RequestEdit, u32)>,
     request_wanted: bool,
+    /// Drawn in the Calm design (View → Interface → Calm, `calm_props.rs`); the app sets it.
+    pub calm: bool,
 }
 
 impl Properties {
@@ -69,6 +74,7 @@ impl Properties {
             own: item.own.clone(),
             request: None,
             request_wanted: false,
+            calm: false,
         }
     }
 
@@ -114,15 +120,19 @@ impl Properties {
         icons: &mut ShellIcons,
         item: &Item,
     ) -> Outcome<Changes> {
-        let outcome = window(
-            ctx,
-            &format!("properties-{}", self.id),
-            "File Properties",
-            [477.0, 420.0],
-            false,
-            LIGHT_BG(),
-            |ui, o| self.body(ui, o, icons, item),
-        );
+        let outcome = if self.calm {
+            self.calm_window(ctx, item)
+        } else {
+            window(
+                ctx,
+                &format!("properties-{}", self.id),
+                "File Properties",
+                [477.0, 420.0],
+                false,
+                LIGHT_BG(),
+                |ui, o| self.body(ui, o, icons, item),
+            )
+        };
         // Connection... (#1778): its own window over this one, until OK or Cancel.
         let running = item.live.is_some();
         if let Some((edit, limit)) = &mut self.request {

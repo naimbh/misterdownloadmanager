@@ -4,6 +4,7 @@ mod app;
 mod archtest;
 mod batch;
 mod browsericons;
+mod calm_form;
 mod calm_sheet;
 mod categories;
 mod checksum;
