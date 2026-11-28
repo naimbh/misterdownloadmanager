@@ -14,6 +14,9 @@ use crate::winui::{self, ButtonKind, r};
 
 #[path = "calm_add.rs"]
 mod calm_add;
+/// Download complete drawn in the Calm design (View → Interface → Calm).
+#[path = "complete_calm.rs"]
+mod complete_calm;
 
 pub enum Outcome<T> {
     Open,
@@ -2942,6 +2945,8 @@ pub struct Complete {
     /// The file was dragged out of the box to a place MDM couldn't learn (#869): Open and Open
     /// folder say so.
     pub moved_away: bool,
+    /// Drawn in the Calm design (the app sets it before each frame).
+    pub calm: bool,
 }
 
 impl Complete {
@@ -2960,10 +2965,14 @@ impl Complete {
             opening: None,
             snooze: None,
             moved_away: i.moved_away,
+            calm: false,
         }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+        if self.calm {
+            return self.show_calm(ctx);
+        }
         let id = format!("complete-{}", self.id);
         self.seen |= notice_seen(ctx, &id);
         notice(
