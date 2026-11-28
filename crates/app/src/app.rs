@@ -3722,6 +3722,8 @@ impl App {
             }
             // Add torrent with its magnet box empty, as the toolbar's Add magnet link opens it.
             "add-magnet" => self.run(Cmd::AddMagnet, None, ctx),
+            // add-torrent:<path or magnet>: Add torrent with that torrent looked up (screenshots).
+            "add-torrent" => self.open_torrent_dialog(Some(tab.to_owned()), ctx),
             // Off-screen test copies: Download later's queue selection panel for the first
             // download, as Download Later opens it when Options asks for it (#2008's shots).
             "queue-pick" if crate::offscreen() && first.is_some() => {
@@ -14181,6 +14183,7 @@ impl App {
         }
         self.grabber_checks(ctx);
         if let Some(d) = &mut self.grabber {
+            d.calm = self.settings.interface == "calm";
             match d.show(ctx) {
                 Outcome::Open => {}
                 Outcome::Closed => self.grabber = None,
@@ -14721,10 +14724,15 @@ impl App {
         }
         let local_torrent = self.torrent_account().is_none();
         let (items, host) = (&self.items, &self.torrent_host);
+        let mut share_asked = None;
         if let Some(t) = &mut self.torrent_dlg {
-            let closed = match t.show(ctx, &self.rt, local_torrent, || {
+            t.calm = self.settings.interface == "calm";
+            t.keep_sharing = self.settings.torrent_keep_sharing;
+            let out = t.show(ctx, &self.rt, local_torrent, || {
                 torrent_claims(items, host, None)
-            }) {
+            });
+            share_asked = t.sharing_asked.take();
+            let closed = match out {
                 Outcome::Open => false,
                 Outcome::Closed => true,
                 Outcome::Done(add) => {
@@ -14745,6 +14753,17 @@ impl App {
                 self.torrent_closed = true;
                 ctx.request_repaint();
             }
+        }
+        // Calm Add torrent's Keep sharing switch: Torrent settings' own.
+        if let Some(share) = share_asked.filter(|s| *s != self.settings.torrent_keep_sharing) {
+            self.settings.torrent_keep_sharing = share;
+            self.torrent_host.set_sharing(
+                &self.rt,
+                self.session_hashes(),
+                self.complete_torrents(),
+                share,
+            );
+            self.dirty = true;
         }
         if let Some(g) = &mut self.gallery_dlg {
             match g.show(ctx, &self.rt) {

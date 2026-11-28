@@ -8,6 +8,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+#[path = "torrentdlg_calm.rs"]
+mod calm;
+
 use egui::{Color32, Pos2, Rect, Stroke, Ui, pos2, vec2};
 use mdm_torrent::{Lookup, LookupStatus, Meta, Source};
 
@@ -95,6 +98,13 @@ pub struct TorrentDialog {
     rename: crate::torrent_rename::TorrentRenamePlugin,
     /// The clipboard's magnet link, read off the window's thread (#661).
     clip: crate::clipboard::Prefill,
+    /// Drawn in the Calm layout (View → Interface → Calm, `torrentdlg_calm.rs`).
+    pub calm: bool,
+    calm_view: calm::View,
+    /// Torrent settings' "Keep sharing torrents after they finish", which the Calm layout
+    /// shows as a switch; `sharing_asked` is the new value when it was flipped there.
+    pub keep_sharing: bool,
+    pub sharing_asked: Option<bool>,
 }
 
 #[derive(Default)]
@@ -288,6 +298,10 @@ impl TorrentDialog {
             remote,
             rename: Default::default(),
             clip,
+            calm: false,
+            calm_view: Default::default(),
+            keep_sharing: false,
+            sharing_asked: None,
         };
         if !d.source.is_empty() {
             d.look_up(rt, ctx);
@@ -428,15 +442,20 @@ impl TorrentDialog {
                 Err(e) => self.error = Some(e),
             }
         }
-        let out = window(
-            ctx,
-            "add-torrent",
-            "Add torrent",
-            [600.0, 512.0],
-            false,
-            winui::BG(),
-            |ui, o| self.body(ui, o, rt, allow_subfolder_choice),
-        );
+        let out = if self.calm {
+            self.calm_window(ctx, rt, allow_subfolder_choice)
+        } else {
+            self.leave_calm();
+            window(
+                ctx,
+                "add-torrent",
+                "Add torrent",
+                [600.0, 512.0],
+                false,
+                winui::BG(),
+                |ui, o| self.body(ui, o, rt, allow_subfolder_choice),
+            )
+        };
         let folder = crate::dialogs::resolve_path(&self.folder);
         let out = crate::dialogs::ensure_folder(ctx, &mut self.asking, out, &folder);
         // Then: files of the torrent's names already there would be written into (#40).
