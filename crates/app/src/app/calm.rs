@@ -2448,6 +2448,21 @@ fn calm_popup(
         let pointer = ctx.input(|i| i.pointer.hover_pos());
         let clicked = ctx.input(|i| i.pointer.primary_released());
         let mut next: Option<(usize, Pos2)> = None;
+        // The row under the pointer at this level, found first: a submenu stays open only while
+        // no other row of its level is pointed at (moving up from Help to View opens View's).
+        let hover_k = {
+            let mut y = card.top() + 4.0;
+            let mut found = None;
+            for (k, e) in level.iter().enumerate() {
+                let h = if matches!(e, MenuEntry::Sep) { 7.0 } else { 25.0 };
+                let row = Rect::from_min_size(pos2(card.left() + 4.0, y), vec2(w - 8.0, h));
+                if !matches!(e, MenuEntry::Sep) && pointer.is_some_and(|q| row.contains(q)) {
+                    found = Some(k);
+                }
+                y += h;
+            }
+            found
+        };
         // Its own layer, which takes the clicks (nothing under the menu gets them).
         egui::Area::new(Id::unique(("calm-popup-area", id, depth)))
             .order(egui::Order::Foreground)
@@ -2490,7 +2505,9 @@ fn calm_popup(
                         MenuEntry::Sep => unreachable!(),
                     };
                     let over = enabled && pointer.is_some_and(|q| row.contains(q));
-                    let open_here = sub && path.get(depth) == Some(&k);
+                    let open_here = sub
+                        && path.get(depth) == Some(&k)
+                        && hover_k.is_none_or(|h| h == k);
                     if over || open_here {
                         painter.rect_filled(row, CornerRadius::same(6), p.accent);
                     }
@@ -3916,6 +3933,38 @@ mod tests {
         assert!(matches!(frame(2.1, vec![at(600.0, 500.0)]), PopupResult::Open));
         assert!(matches!(frame(2.3, vec![]), PopupResult::Open));
         assert!(matches!(frame(2.6, vec![]), PopupResult::Dismissed));
+    }
+
+    /// Moving up a menu from an open submenu's row to the row above opens the upper row's
+    /// submenu (it used to keep the lower one open, both rows lit).
+    #[test]
+    fn moving_up_switches_the_open_submenu() {
+        use crate::chrome::{MenuEntry, PopupResult};
+        let ctx = egui::Context::default();
+        let path_id = Id::unique(("calm-popup-path", "u"));
+        let entries = vec![
+            MenuEntry::Sub("View", true, vec![MenuEntry::Item("Find", Cmd::Find, true, false)]),
+            MenuEntry::Sub("Help", true, vec![MenuEntry::Item("Batch", Cmd::Batch, true, false)]),
+        ];
+        let mut frame = |t: f64, at: Pos2| {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
+                time: Some(t),
+                events: vec![egui::Event::PointerMoved(at)],
+                ..Default::default()
+            };
+            let mut res = PopupResult::Open;
+            let mut out = ctx.run_ui(input, |ui| {
+                res = calm_popup(ui.ctx(), "u", pos2(10.0, 10.0), &entries, &|_| None, None);
+            });
+            out.textures_delta.clear();
+            assert!(matches!(res, PopupResult::Open));
+            ctx.data(|d| d.get_temp::<Vec<usize>>(path_id)).unwrap_or_default()
+        };
+        // Rows: View at y 14..39, Help at 39..64.
+        assert_eq!(frame(0.0, pos2(40.0, 50.0)), vec![1]);
+        assert_eq!(frame(0.1, pos2(40.0, 25.0)), vec![0]);
+        assert_eq!(frame(0.2, pos2(40.0, 50.0)), vec![1]);
     }
 
 }
