@@ -1076,6 +1076,8 @@
 	Connections	Connections
 #. page title in the Options window
 	Connections and Limits	Connections and Limits
+#. text in the Calm interface's main window
+	Connections per download	Connections per download
 #. text in the Options window
 	Connections:	Connections:
 #. text in a dialog box
@@ -1301,6 +1303,7 @@
 	Don't take files smaller than (KB, 0 = any size):	Don't take files smaller than (KB, 0 = any size):
 #. text in the Options window; text in a download's progress window; text in the Calm interface's main window
 #. button: close the window (the device is paired)
+#. Calm's island pop-over: stops every running download
 	Done	Done
 #. text in a download's progress window in the Calm layout
 #. Calm progress window: when the download will be done; {time} is a clock time
@@ -2774,6 +2777,8 @@
 #. text in remote.rs; text in the Calm interface's main window
 #. remote control page (on a phone): its menu's button
 	More	More
+#. text in the Calm interface's main window
+	More connections are faster on most servers. Some sites allow only a few.	More connections are faster on most servers. Some sites allow only a few.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Morocco	Morocco
@@ -3378,6 +3383,9 @@
 #. verb: pause the download
 #. remote control page (on a phone): button: pause a download
 	Pause	Pause
+#. text in the Calm interface's main window
+#. Calm's island pop-over: stops every running download
+	Pause all	Pause all
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 	Pause the download first	Pause the download first

@@ -335,6 +335,8 @@ struct CalmState {
     mini_sized: bool,
     /// The window's size before the mini window.
     full_size: Option<egui::Vec2>,
+    /// The open pop-over: the island's list (1) or the connections (2).
+    pop: u8,
 }
 
 const SIDE_W: f32 = 236.0;
@@ -1513,6 +1515,8 @@ impl App {
 
         // ---- island -------------------------------------------------------------------------
         let island_y = bar.top() + 48.0;
+        let mut island_rect = Rect::NOTHING;
+        let mut speed_rect = Rect::NOTHING;
         {
             let (t, s) = if running_n > 0 {
                 let done_by = chrono_like_clock(left_all);
@@ -1537,6 +1541,14 @@ impl App {
                 pos2(main.center().x, island_y + 19.0),
                 vec2(w.min(main.width() - 40.0), 38.0),
             );
+            island_rect = r;
+            let ir = ui.interact(r, Id::unique("calm-island"), Sense::click());
+            if ir.hovered() && running_n > 0 {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if ir.clicked() && running_n > 0 {
+                st.pop = if st.pop == 1 { 0 } else { 1 };
+            }
             painter.rect_filled(
                 r.translate(vec2(0.0, 3.0)),
                 CornerRadius::same(19),
@@ -1665,6 +1677,26 @@ impl App {
             // The number and its caption make one block; the bars stand left of it.
             let cap_w = word_w + text_width(&painter, &conns_txt, 11.5);
             let block_left = num_x.min(right - cap_w);
+            // The speed block opens the connections pop-over.
+            speed_rect = Rect::from_min_max(
+                pos2(block_left - 14.0 - 40.0 * 5.0, head_top + 2.0),
+                pos2(right + 8.0, head_top + 54.0),
+            );
+            let sresp = ui.interact(
+                Rect::from_min_max(
+                    pos2(block_left - 8.0, head_top + 2.0),
+                    pos2(right + 8.0, head_top + 54.0),
+                ),
+                Id::unique("calm-speed"),
+                Sense::click(),
+            );
+            if sresp.hovered() {
+                painter.rect_filled(sresp.rect, CornerRadius::same(12), p.line);
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if sresp.clicked() {
+                st.pop = if st.pop == 2 { 0 } else { 2 };
+            }
             painter.text(
                 pos2(right - word_w, cap_y),
                 Align2::RIGHT_CENTER,
@@ -2029,6 +2061,44 @@ impl App {
             );
         }
 
+        // ---- pop-overs ----------------------------------------------------------------------
+        if st.pop == 1 && running_n == 0 {
+            st.pop = 0;
+        }
+        if st.pop == 1 {
+            let rows: Vec<(String, f32, String)> = self
+                .items
+                .iter()
+                .filter(|i| i.live.is_some())
+                .map(|i| {
+                    (
+                        i.file_name.clone(),
+                        i.fraction().unwrap_or(0.0) as f32,
+                        i.seconds_left().map(eta).unwrap_or_default(),
+                    )
+                })
+                .collect();
+            let (keep, cmd) = island_pop(&ctx, &p, island_rect, &rows);
+            if !keep {
+                st.pop = 0;
+            }
+            if cmd.is_some() {
+                chosen = cmd.map(|c| (c, None));
+                st.pop = 0;
+            }
+        } else if st.pop == 2 {
+            let limit = self.settings.connection_limit();
+            let mut n = self.settings.max_connections.clamp(1, limit);
+            let keep = conns_pop(&ctx, &p, speed_rect, &mut n, limit);
+            if n != self.settings.max_connections {
+                self.settings.max_connections = n;
+                self.dirty = true;
+            }
+            if !keep {
+                st.pop = 0;
+            }
+        }
+
         ctx.data_mut(|d| d.insert_temp(sid, st));
         if running_n > 0 {
             ctx.request_repaint_after(Duration::from_millis(60));
@@ -2216,6 +2286,248 @@ fn category_name(c: Category) -> &'static str {
         Category::Torrents => crate::i18n::t("Torrents"),
         _ => crate::i18n::t("General"),
     }
+}
+
+/// A pop-over card: its shadow, fill and edge; and whether a click landed outside it (and outside
+/// `owner`, which toggles it itself).
+fn pop_card(ui: &Ui, p: &Pal, card: Rect, owner: Rect) -> bool {
+    let pt = ui.painter();
+    pt.rect_filled(
+        card.translate(vec2(0.0, 8.0)),
+        CornerRadius::same(16),
+        alpha(Color32::BLACK, if p.dark { 0.35 } else { 0.15 }),
+    );
+    pt.rect_filled(card, CornerRadius::same(16), p.bg);
+    pt.rect_stroke(
+        card,
+        CornerRadius::same(16),
+        Stroke::new(1.0, p.line2),
+        StrokeKind::Inside,
+    );
+    ui.input(|i| {
+        i.pointer.any_click()
+            && i.pointer
+                .interact_pos()
+                .is_some_and(|q| !card.contains(q) && !owner.contains(q))
+    }) || ui.input(|i| i.key_pressed(egui::Key::Escape))
+}
+
+/// The island's pop-over: each running download with its time left and progress, Pause all and
+/// Done. Returns whether it stays open, and a command chosen.
+fn island_pop(
+    ctx: &egui::Context,
+    p: &Pal,
+    island: Rect,
+    rows: &[(String, f32, String)],
+) -> (bool, Option<Cmd>) {
+    let mut keep = true;
+    let mut cmd = None;
+    egui::Area::new(Id::unique("calm-island-pop"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(pos2(0.0, 0.0))
+        .show(ctx, |ui| {
+            let w = 340.0;
+            let h = 14.0 + rows.len() as f32 * 44.0 + 52.0;
+            let card = Rect::from_min_size(
+                pos2(island.center().x - w / 2.0, island.bottom() + 8.0),
+                vec2(w, h),
+            );
+            if pop_card(ui, p, card, island) {
+                keep = false;
+            }
+            let pt = ui.painter();
+            let mut y = card.top() + 12.0;
+            for (name, f, left) in rows {
+                let lw = text_width(pt, left, 11.5);
+                text_mid(
+                    pt,
+                    card.left() + 16.0,
+                    y + 10.0,
+                    &[(name.as_str(), 12.5, p.ink)],
+                    w - 48.0 - lw,
+                    true,
+                );
+                pt.text(
+                    pos2(card.right() - 16.0, y + 10.0),
+                    Align2::RIGHT_CENTER,
+                    left,
+                    font(11.5),
+                    p.ink3,
+                );
+                let track =
+                    Rect::from_min_size(pos2(card.left() + 16.0, y + 26.0), vec2(w - 32.0, 5.0));
+                pt.rect_filled(track, CornerRadius::same(3), p.line2);
+                pt.rect_filled(
+                    Rect::from_min_size(track.min, vec2(track.width() * f.clamp(0.0, 1.0), 5.0)),
+                    CornerRadius::same(3),
+                    p.accent,
+                );
+                y += 44.0;
+            }
+            let bw = (w - 32.0 - 8.0) / 2.0;
+            // i18n: Calm's island pop-over: stops every running download
+            for (k, label) in [crate::i18n::t("Pause all"), crate::i18n::t("Done")]
+                .iter()
+                .enumerate()
+            {
+                let b = Rect::from_min_size(
+                    pos2(card.left() + 16.0 + k as f32 * (bw + 8.0), y + 6.0),
+                    vec2(bw, 30.0),
+                );
+                let r = ui.interact(b, Id::unique(("calm-island-pop-b", k)), Sense::click());
+                if r.hovered() {
+                    pt.rect_filled(b, CornerRadius::same(9), p.line);
+                }
+                pt.rect_stroke(
+                    b,
+                    CornerRadius::same(9),
+                    Stroke::new(1.0, p.line2),
+                    StrokeKind::Inside,
+                );
+                if k == 0 {
+                    paint_icon(
+                        ui,
+                        pt,
+                        "pause",
+                        ic::PAUSE,
+                        p.ink,
+                        Rect::from_center_size(
+                            pos2(
+                                b.center().x - text_width(pt, label, 12.5) / 2.0 - 10.0,
+                                b.center().y,
+                            ),
+                            vec2(13.0, 13.0),
+                        ),
+                        2.0,
+                    );
+                    pt.text(
+                        b.center() + vec2(8.0, 0.0),
+                        Align2::CENTER_CENTER,
+                        *label,
+                        font(12.5),
+                        p.ink,
+                    );
+                } else {
+                    pt.text(b.center(), Align2::CENTER_CENTER, *label, font(12.5), p.ink);
+                }
+                if r.clicked() {
+                    if k == 0 {
+                        cmd = Some(Cmd::StopAll);
+                    } else {
+                        keep = false;
+                    }
+                }
+            }
+        });
+    (keep, cmd)
+}
+
+/// The connections pop-over under the speed: connections per download (Options → Connection's
+/// default number), a slider and presets. Returns whether it stays open.
+fn conns_pop(ctx: &egui::Context, p: &Pal, owner: Rect, n: &mut u32, limit: u32) -> bool {
+    let mut keep = true;
+    egui::Area::new(Id::unique("calm-conns-pop"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(pos2(0.0, 0.0))
+        .show(ctx, |ui| {
+            let w = 290.0;
+            let card = Rect::from_min_size(
+                pos2(owner.right() - w, owner.bottom() + 6.0),
+                vec2(w, 152.0),
+            );
+            if pop_card(ui, p, card, owner) {
+                keep = false;
+            }
+            let pt = ui.painter();
+            // i18n: Calm's connections pop-over: its title
+            text_mid(
+                pt,
+                card.left() + 16.0,
+                card.top() + 22.0,
+                &[(crate::i18n::t("Connections per download"), 13.0, p.ink)],
+                220.0,
+                true,
+            );
+            pt.text(
+                pos2(card.right() - 16.0, card.top() + 22.0),
+                Align2::RIGHT_CENTER,
+                n.to_string(),
+                bold(13.0),
+                p.accent_text,
+            );
+            // i18n: Calm's connections pop-over: the note under its title
+            let note = pt.layout(
+                crate::i18n::t(
+                    "More connections are faster on most servers. Some sites allow only a few.",
+                )
+                .to_owned(),
+                font(11.5),
+                p.ink3,
+                w - 32.0,
+            );
+            pt.galley(pos2(card.left() + 16.0, card.top() + 36.0), note, p.ink3);
+            // The slider.
+            let track = Rect::from_min_size(
+                pos2(card.left() + 16.0, card.top() + 76.0),
+                vec2(w - 32.0, 18.0),
+            );
+            let sr = ui.interact(
+                track,
+                Id::unique("calm-conns-slider"),
+                Sense::click_and_drag(),
+            );
+            if let Some(q) = sr
+                .interact_pointer_pos()
+                .filter(|_| sr.dragged() || sr.clicked())
+            {
+                let t = ((q.x - track.left()) / track.width()).clamp(0.0, 1.0);
+                *n = (1.0 + t * (limit - 1) as f32).round() as u32;
+            }
+            let t = (*n - 1) as f32 / (limit - 1).max(1) as f32;
+            let line = Rect::from_center_size(track.center(), vec2(track.width(), 4.0));
+            pt.rect_filled(line, CornerRadius::same(2), p.line2);
+            pt.rect_filled(
+                Rect::from_min_size(line.min, vec2(line.width() * t, 4.0)),
+                CornerRadius::same(2),
+                p.accent,
+            );
+            let knob = pos2(line.left() + line.width() * t, line.center().y);
+            pt.circle_filled(knob + vec2(0.0, 1.0), 8.0, alpha(Color32::BLACK, 0.25));
+            pt.circle_filled(knob, 8.0, Color32::WHITE);
+            // The presets.
+            let presets: Vec<u32> = [4, 8, 16, 32, 64]
+                .into_iter()
+                .filter(|v| *v <= limit)
+                .collect();
+            let seg = Rect::from_min_size(
+                pos2(card.left() + 16.0, card.top() + 106.0),
+                vec2(w - 32.0, 30.0),
+            );
+            pt.rect_filled(seg, CornerRadius::same(8), p.line);
+            let bw = (seg.width() - 4.0) / presets.len() as f32;
+            for (k, v) in presets.iter().enumerate() {
+                let b = Rect::from_min_size(
+                    pos2(seg.left() + 2.0 + k as f32 * bw, seg.top() + 2.0),
+                    vec2(bw, 26.0),
+                );
+                let r = ui.interact(b, Id::unique(("calm-conns-preset", k)), Sense::click());
+                let on = *n == *v;
+                if on {
+                    pt.rect_filled(b, CornerRadius::same(6), p.bg);
+                }
+                pt.text(
+                    b.center(),
+                    Align2::CENTER_CENTER,
+                    v.to_string(),
+                    font(12.0),
+                    if on { p.ink } else { p.ink2 },
+                );
+                if r.clicked() {
+                    *n = *v;
+                }
+            }
+        });
+    keep
 }
 
 /// Calm's keyboard shortcuts sheet (the prototype's): a card over a dimmed window, closed by
