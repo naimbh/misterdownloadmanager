@@ -4046,6 +4046,9 @@ impl App {
                     "sounds" => 8,
                     "regional" => 9,
                     "remote" | "pair" => 11,
+                    // The Calm design's own pages.
+                    "appearance" => crate::options::calm::LOOK_PAGE,
+                    "about" => crate::options::calm::ABOUT_PAGE,
                     // Downloads → Customize "Download progress" dialog → Edit... (#1041).
                     "progress" => 3,
                     _ => 0,
@@ -9659,7 +9662,8 @@ impl App {
                             &self.downloads,
                             self.host_limits.learned(),
                         )
-                        .with_remote(self.remote.clone()),
+                        .with_remote(self.remote.clone())
+                        .with_runtime(self.rt.clone()),
                     );
                 } else {
                     dialogs::raise(ctx, dialogs::dialog_viewport("options"));
@@ -13760,6 +13764,29 @@ impl App {
         self.dirty = true;
     }
 
+    /// One of the Calm Options pages' requests (`options::calm::Ask`).
+    fn calm_options_ask(&mut self, ask: crate::options::calm::Ask, ctx: &egui::Context) {
+        use crate::options::calm::Ask;
+        match ask {
+            Ask::Interface(id) => self.run(Cmd::Interface(id), None, ctx),
+            Ask::Mode {
+                dark_mode_support,
+                always_dark,
+            } => {
+                self.settings.dark_mode_support = dark_mode_support;
+                self.settings.always_dark = always_dark;
+                self.theme_checked = None;
+                self.dirty = true;
+                ctx.request_repaint();
+            }
+            Ask::ChooseLanguage => self.run(Cmd::ChooseLanguage, None, ctx),
+            Ask::RestartForUpdate => {
+                self.options = None;
+                self.run(Cmd::Exit, None, ctx);
+            }
+        }
+    }
+
     /// IDM looks for a new version once a week; so do we (off: the switch in Check for updates). Found: the
     /// update window says so; otherwise nothing shows.
     /// The automatic update check: a few seconds after every start, then once a day while MDM
@@ -14714,6 +14741,11 @@ impl App {
         }
         if let Some(d) = &mut self.options {
             d.snoozed_until = self.snooze.until(unix_now());
+            d.set_look(crate::options::calm::Look {
+                interface: self.settings.interface.clone(),
+                dark_mode_support: self.settings.dark_mode_support,
+                always_dark: self.settings.always_dark,
+            });
             match d.show(ctx, &self.downloads) {
                 Outcome::Open => {}
                 Outcome::Closed => {
@@ -14731,6 +14763,15 @@ impl App {
                     self.apply_options(new);
                 }
             }
+        }
+        // What the Calm design's pages asked for at once (Appearance, About's update).
+        let asks = self
+            .options
+            .as_mut()
+            .map(|d| d.take_asks())
+            .unwrap_or_default();
+        for ask in asks {
+            self.calm_options_ask(ask, ctx);
         }
         if let Some(mut s) = self.scheduler.take() {
             let mut actions = Vec::new();

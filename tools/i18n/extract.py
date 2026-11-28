@@ -120,6 +120,7 @@ PLACES = {
     "list.rs": "the download list",
     "model.rs": "the download list (sizes, speeds, status)",
     "options.rs": "the Options window",
+    "calm_options.rs": "the Options window",
     "progress.rs": "a download's progress window",
     "properties.rs": "a download's Properties window",
     "queue.rs": "the queues",

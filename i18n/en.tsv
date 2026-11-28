@@ -222,6 +222,9 @@
 #. tab in the main window
 	720p	720p
 #. text in the Options window
+#. Calm Options → Archives: the row naming the program that extracts 7z and RAR archives
+	7z and RAR archives	7z and RAR archives
+#. text in the Options window
 #. Options → Archives: {path} is where 7-Zip's program is
 	7z and RAR archives are extracted by 7-Zip ({path}).	7z and RAR archives are extracted by 7-Zip ({path}).
 #. text in the Options window
@@ -237,6 +240,9 @@
 #. text in the Options window
 #. Options → Accounts: what these accounts are, and the services' rule against sharing
 	A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are.	A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are.
+#. text in the Options window
+#. Calm Options → About: under "Check for updates automatically"
+	A few seconds after every start, then once a day.	A few seconds after every start, then once a day.
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name ends with a period
 	A file name cannot end with a dot	A file name cannot end with a dot
@@ -286,6 +292,9 @@
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 	A single-file torrent keeps its name	A single-file torrent keeps its name
+#. text in the Options window
+#. Calm Options: the line under the Sounds page's name
+	A sound for each event.	A sound for each event.
 #. text in the download list (sizes, speeds, status)
 #. why a torrent that isn't finished can't be moved or renamed: the torrent engine writes its pieces into the files where they are
 	A torrent can be moved once it's finished: until then the torrent engine writes its pieces where they are	A torrent can be moved once it's finished: until then the torrent engine writes its pieces where they are
@@ -304,6 +313,9 @@
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})": one of its files isn't downloaded yet
 	a volume of it isn't there yet	a volume of it isn't there yet
+#. text in the Options window
+#. Calm Options: page name: the program's name, version, authors and updates
+	About	About
 #. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	About Mister Download Manager	About Mister Download Manager
 #. text in whereis.rs
@@ -324,6 +336,7 @@
 #. column title: the account's name at the service
 	Account	Account
 #. text in the Options window
+#. Calm Options: page name (the classic dialog's Accounts tab)
 #. tab title: the user's debrid service accounts (Real-Debrid…)
 	Accounts	Accounts
 #. text in remote.rs
@@ -398,7 +411,7 @@
 #. asked before a playlist adds many downloads at once; {n} is how many
 #. {n} = a number (keep the braces as they are)
 	Add {n} downloads to the list? Each video gets its own row.	Add {n} downloads to the list? Each video gets its own row.
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. button: add a debrid service account (opens the sign-in)
 #. the trailing ... means it opens a window: keep it
 	Add...	Add...
@@ -417,7 +430,7 @@
 #. text in preview.rs
 #. label in the preview pane: when the download was added to the list
 	Added:	Added:
-#. text in the Batch download window; text in a dialog box; label in the Options window; text in a download's progress window
+#. text in the Batch download window; text in the Options window; text in a dialog box; label in the Options window; text in a download's progress window
 #. noun: the web address (URL)
 #. column title: the web address (URL)
 	Address	Address
@@ -567,6 +580,9 @@
 #. text in the Options window
 #. Options → Network adapter: the first choice: no adapter is chosen, the system picks one for each connection
 	Any (the system chooses)	Any (the system chooses)
+#. text in the Options window
+#. Calm Options: page name: the interface, light or dark, and the language
+	Appearance	Appearance
 #. text in the Scheduler window
 	April	April
 #. window title in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); text in the Link grabber window
@@ -579,11 +595,12 @@
 #. text in the settings
 #. the list of archive passwords in the system's keychain (Credential Manager, the keyring): its name there
 	archive passwords	archive passwords
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. Options → Archives: button: edit the list of passwords tried on encrypted archives
 #. the trailing ... means it opens a window: keep it
 	Archive passwords...	Archive passwords...
-#. group box title in the Options window; text in the Options window
+#. text in the Options window; group box title in the Options window
+#. Calm Options: page name (the classic dialog's Archives tab)
 #. Options → Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
 	Archives	Archives
@@ -607,7 +624,7 @@
 #. text in requestedit.rs
 #. a download's Connection settings → Proxy: the proxy set in Options → Proxy / Socks
 	As in Options	As in Options
-#. option (radio button) in the Options window
+#. text in the Options window; option (radio button) in the Options window
 	As the system's region writes them	As the system's region writes them
 #. text in the Options window
 	Ask it with:	Ask it with:
@@ -640,7 +657,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Austria	Austria
-#. checkbox in the Options window; text in the Options window
+#. text in the Options window; checkbox in the Options window
 #. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 #. checkbox: the User-Agent is the default browser's, which MDM finds itself
 	Automatic	Automatic
@@ -670,6 +687,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Barbados	Barbados
+#. text in the Options window
+#. Calm Options → About: label before what the modern version is based on
+	Based on	Based on
 #. window title in the Batch download window
 	Batch download	Batch download
 #. text in countries.rs
@@ -724,10 +744,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	British Indian Ocean Territory	British Indian Ocean Territory
-#. text in a dialog box; text in the Link grabber window; button in the Link grabber window; button in the Options window
+#. text in the Options window; text in a dialog box; text in the Link grabber window; button in the Link grabber window; button in the Options window
 #. verb: choose a folder
 	Browse	Browse
-#. button in categories.rs; button in the Options window
+#. text in the Options window; button in categories.rs; button in the Options window
 #. the trailing ... means it opens a window: keep it
 	Browse...	Browse...
 #. text in the Options window
@@ -736,6 +756,9 @@
 #. text in setup.rs
 #. a step of the first start's setup window: the extension that hands the browser's downloads to MDM
 	Browser extension	Browser extension
+#. text in the Options window
+#. Calm Options → General: group of the browser integration settings
+	Browser integration	Browser integration
 #. text in extension.rs
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.
 #. page title in the Options window
@@ -777,7 +800,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Canada	Canada
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; button in the Download video window; text in zippreview.rs
+#. button in the Batch download window; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; button in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 	Cancel	Cancel
 #. text in errors.rs
@@ -792,7 +815,7 @@
 	Cannot read the file: {error}	Cannot read the file: {error}
 #. text in errors.rs
 	cannot resume: {detail}	cannot resume: {detail}
-#. group box title in the Options window; text in the Options window
+#. text in the Options window; group box title in the Options window
 	Capture downloads from the following browsers:	Capture downloads from the following browsers:
 #. text in extension.rs
 #. the headline of the window that offers the browser extension
@@ -800,9 +823,13 @@
 #. text in the main window (menus, toolbar, Categories pane)
 #. title of the side pane that lists the categories
 	Categories	Categories
+#. text in the Options window
+#. Calm Options: the line under the Save to page's name
+	Categories, file types and folders.	Categories, file types and folders.
 #. page title in the Options window
 	Categories, file types, folders	Categories, file types, folders
-#. text in a dialog box; text in the Options window; text in remote.rs
+#. text in the Options window; text in a dialog box; text in remote.rs
+#. noun: label before the list of categories
 #. remote control page (on a phone): label of the category choice for a new download
 	Category	Category
 #. text in categories.rs; text in a dialog box
@@ -819,13 +846,16 @@
 #. text in the Options window
 #. column title: SHA-256 certificate fingerprint
 	Certificate (SHA-256)	Certificate (SHA-256)
-#. text in a dialog box; text in the Options window
+#. text in the Options window; text in a dialog box
 #. Certificate warning: the certificate's SHA-256 fingerprint
 #. Options → Remote → Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
 	Certificate (SHA-256): {fingerprint}	Certificate (SHA-256): {fingerprint}
 #. text in the Options window
 #. Options → DNS over TLS: label before the name the server's certificate shows
 	Certificate name:	Certificate name:
+#. text in the Options window
+#. Calm Options → Sites logins: group of the allowed HTTPS certificates
+	Certificates	Certificates
 #. text in the Options window
 #. Options → Sites Logins: button: opens the list of allowed HTTPS site certificates
 #. the trailing ... means it is still going on: keep it
@@ -845,12 +875,15 @@
 #. text in rssdlg.rs
 #. RSS feeds window, at the bottom: "Check feeds every [30] minutes"
 	Check feeds every	Check feeds every
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs
+#. text in the Options window; window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs
 #. Helpers: button: look for newer versions of MDM's own helpers now, and install them
 	Check for updates	Check for updates
 #. checkbox in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. check box in the update window: look for a new version every time MDM starts
 	Check for updates at every start	Check for updates at every start
+#. text in the Options window
+#. Calm Options → About: switch for the automatic update check (a few seconds after every start, then once a day)
+	Check for updates automatically	Check for updates automatically
 #. text in errors.rs
 #. what to do when the proxy set in Options didn't let a helper's download connect; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -876,7 +909,7 @@
 #. message or event log entry in the main window
 #. event log entry: a torrent's files are being read and checked again (Recheck)
 	Checking every piece again	Checking every piece again
-#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs
+#. text in the Options window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs
 #. Helpers: MDM is asking whether a newer version of a helper exists
 #. the trailing ... means it is still going on: keep it
 	Checking for updates...	Checking for updates...
@@ -932,7 +965,7 @@
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
 	Choose the profile's folder	Choose the profile's folder
-#. text in helpers.rs; text in the Options window
+#. text in the Options window; text in helpers.rs
 #. file picker title; {name} = yt-dlp or ffmpeg
 #. file picker title; {name} = the program to choose (yt-dlp, ffmpeg, 7-Zip)
 #. {name} = a file name (keep the braces as they are)
@@ -940,7 +973,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Christmas Island	Christmas Island
-#. button in the download list; button in the Options window
+#. text in the Options window
+#. Calm Options → Appearance, under Interface
+	Classic is the original layout.	Classic is the original layout.
+#. text in the Options window; button in the download list; button in the Options window
 #. verb: clears this filter
 	Clear	Clear
 #. message or event log entry in the main window; window title in cnl.rs
@@ -1025,6 +1061,8 @@
 #. the trailing ... means it is still going on: keep it
 	Connecting...	Connecting...
 #. text in the Options window
+#. Calm Options: page name (the classic dialog's Connection tab)
+#. Calm Options → Proxy: the list of how downloads connect (no proxy, the system's, a script, manual)
 #. tab title: connection settings
 	Connection	Connection
 #. text in a download's Properties window
@@ -1046,6 +1084,9 @@
 #. page title in the Options window
 	Connections and Limits	Connections and Limits
 #. text in the Options window
+#. Calm Options: the line under the Connection page's name
+	Connections, limits, DNS and site rules.	Connections, limits, DNS and site rules.
+#. text in the Options window
 	Connections:	Connections:
 #. text in a dialog box
 #. Certificate warning: question before Continue once / Always for this site / Cancel
@@ -1054,10 +1095,13 @@
 	Continue once	Continue once
 #. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Contributors	Contributors
+#. text in the Options window
+#. Calm Options: the line under the Remote page's name
+	Control MDM from a phone on your network.	Control MDM from a phone on your network.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Cook Islands	Cook Islands
-#. group box title in the Options window
+#. text in the Options window; group box title in the Options window
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
 	Cookies for video sites	Cookies for video sites
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -1118,6 +1162,9 @@
 #. a country's name (where a download's server is)
 	Curaçao	Curaçao
 #. text in the Options window
+#. Calm Options → Downloads → User-Agent: the one typed in the box instead of the automatic one
+	Custom	Custom
+#. text in the Options window
 	Customize "Download progress" dialog	Customize "Download progress" dialog
 #. text in the Options window
 	Customize keys to prevent or force downloading with MDM	Customize keys to prevent or force downloading with MDM
@@ -1147,20 +1194,26 @@
 #. a download's status, whole (the Status cell's tip): its archive's test found it damaged; "Redownload" is the right-click command
 	Damaged: its archive test found errors. Right-click → Redownload downloads it again	Damaged: its archive test found errors. Right-click → Redownload downloads it again
 #. text in the Options window
+#. Calm Options → Appearance → Theme: always dark
+	Dark	Dark
+#. text in the Options window
 	Date order:	Date order:
-#. page title in the Options window
+#. text in the Options window; page title in the Options window
 	Dates and times	Dates and times
 #. text in the Options window
 #. a date's order: day first (30/10/2026)
 	Day, month, year	Day, month, year
-#. page title in the Options window; text in the Options window
+#. text in the Options window; page title in the Options window
 	Debrid service accounts	Debrid service accounts
+#. text in the Options window
+#. Calm Options: the line under the Accounts page's name
+	Debrid services.	Debrid services.
 #. text in the Scheduler window
 	December	December
 #. text in standard windows
 #. a spin box's arrow, for screen readers: one less
 	Decrease	Decrease
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. button: put back the default list
 	Default	Default
 #. text in the Options window
@@ -1170,7 +1223,7 @@
 	Default download settings	Default download settings
 #. text in the Options window
 	Default max. conn. number	Default max. conn. number
-#. text in the main window's messages (deleting downloads' files); button in a dialog box; button in the Options window; button in rssdlg.rs; text in torrent downloads
+#. text in the Options window; text in the main window's messages (deleting downloads' files); button in a dialog box; button in the Options window; button in rssdlg.rs; text in torrent downloads
 #. button: deletes the category
 #. verb: delete the item
 	Delete	Delete
@@ -1210,6 +1263,12 @@
 #. text in the Add torrent window
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 	DHT off	DHT off
+#. text in the Options window
+#. Calm Options → Downloads: group of the dialogs a download shows
+	Dialogs	Dialogs
+#. text in the Options window
+#. Calm Options: the line under the Downloads page's name
+	Dialogs and what happens when a link arrives.	Dialogs and what happens when a link arrives.
 #. text in errors.rs
 #. {error} = an error message (keep the braces as they are)
 	disk error: {error}	disk error: {error}
@@ -1229,7 +1288,7 @@
 	DNS settings	DNS settings
 #. text in the Options window
 	DNS:	DNS:
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 	Do not start downloading, only add files to the queue	Do not start downloading, only add files to the queue
 #. text in a dialog box
 	Do you want to create it?	Do you want to create it?
@@ -1261,10 +1320,10 @@
 #. text in the Options window; text in a download's progress window
 #. button: close the window (the device is paired)
 	Done	Done
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. button (short): move the account down the list
 	Down	Down
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs
+#. text in the Options window; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs
 	Download	Download
 #. message or event log entry in the main window
 #. {name} = a file name (keep the braces as they are)
@@ -1272,6 +1331,9 @@
 #. window title in gallerydlg.rs
 #. window title: download an image gallery's files (gallery-dl)
 	Download a gallery	Download a gallery
+#. text in the Options window
+#. Calm Options → About: button that downloads the new version and installs it
+	Download and install	Download and install
 #. window title in a dialog box; text in a dialog box; text in the Options window
 	Download complete	Download complete
 #. text in the Options window
@@ -1295,7 +1357,7 @@
 	Download Later	Download Later
 #. window title in a dialog box
 	Download later	Download later
-#. window title in a dialog box; text in the Options window; checkbox in the Options window; text in the Scheduler window
+#. text in the Options window; window title in a dialog box; checkbox in the Options window; text in the Scheduler window
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 	Download limits	Download limits
 #. text in the Scheduler's download limits
@@ -1316,7 +1378,7 @@
 #. text in a download's progress window
 #. tab title: how the download is going
 	Download status	Download status
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 #. Options → Accounts: checkbox: links of the file hosts these services support are downloaded through the accounts
 	Download supported file-host links through these accounts	Download supported file-host links through these accounts
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -1387,7 +1449,12 @@
 #. text in helpers.rs
 #. Helpers: a newer version of a helper is being downloaded; {percent} = how far, a number
 	Downloading the update... {percent}%	Downloading the update... {percent}%
-#. text in the download list; text in the Options window
+#. text in the Options window
+#. Calm Options → About, while the update downloads: {version} like "0.5.3"
+#. {version} = a version number (keep the braces as they are)
+	Downloading {version}	Downloading {version}
+#. text in the Options window; text in the download list
+#. Calm Options: page name (the classic dialog's Downloads tab)
 #. tab title: download settings
 	Downloads	Downloads
 #. text in the Scheduler window
@@ -1448,12 +1515,12 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Ecuador	Ecuador
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. verb: edit the item
 	Edit	Edit
 #. text in the Options window
 	Edit exception	Edit exception
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. the trailing ... means it opens a window: keep it
 	Edit list ...	Edit list ...
 #. text in the Options window
@@ -1461,7 +1528,7 @@
 #. text in the Options window
 #. window title: changing one site rule
 	Edit site rule	Edit site rule
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. verb: edit the item
 #. the trailing ... means it opens a window: keep it
 	Edit...	Edit...
@@ -1575,7 +1642,7 @@
 #. button in extracting archives (a download's log, the Archive password window)
 #. button: extract the archive with the password typed
 	Extract	Extract
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 #. Options → Archives check box (a Link grabber package has its own "Extract when done")
 	Extract archives when their download completes	Extract archives when their download completes
 #. text in the Options window
@@ -1590,6 +1657,9 @@
 #. text in extracting archives (a download's log, the Archive password window)
 #. the trailing ... means it is still going on: keep it
 	Extracting the archive...	Extracting the archive...
+#. text in the Options window
+#. Calm Options: the line under the Archives page's name
+	Extracting, and the link grabber.	Extracting, and the link grabber.
 #. message or event log entry in the main window
 #. a download's status: its archive is being extracted (#37)
 #. the trailing ... means it is still going on: keep it
@@ -1653,6 +1723,7 @@
 #. text in a download's progress window
 	File size	File size
 #. text in the Options window
+#. Calm Options: page name (the classic dialog's File types tab)
 #. tab title
 	File types	File types
 #. text in categories.rs
@@ -1660,7 +1731,8 @@
 #. text in preview.rs
 #. label in the preview pane: whether the downloaded file is still where it was saved
 	File:	File:
-#. text in a download's progress window; text in the Add torrent window
+#. text in the Options window; text in a download's progress window; text in the Add torrent window
+#. Calm Options → Save to: group of the settings about the downloaded files
 #. tab title: the torrent's files
 	Files	Files
 #. window title in a dialog box
@@ -1804,7 +1876,7 @@
 	From a private window: kept in the list	From a private window: kept in the list
 #. message or event log entry in the main window
 	from a torrent file	from a torrent file
-#. option (radio button) in the Options window
+#. text in the Options window; option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
 	From browser:	From browser:
 #. text in the Batch download window
@@ -1821,7 +1893,7 @@
 	From:	From:
 #. checkbox in the Options window
 	ftp	ftp
-#. tooltip (why a control is greyed) in the Options window
+#. text in the Options window; tooltip (why a control is greyed) in the Options window
 #. Options → Proxy / Socks: why the "ftp" box of an HTTP proxy is greyed
 	FTP downloads don't go through an HTTP proxy. Choose SOCKS5 or SOCKS4 to send them through the proxy.	FTP downloads don't go through an HTTP proxy. Choose SOCKS5 or SOCKS4 to send them through the proxy.
 #. text in the Options window
@@ -1846,7 +1918,8 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Gambia	Gambia
-#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in a download's progress window
+#. message or event log entry in the main window; text in the Options window; text in the download list (sizes, speeds, status); text in a download's progress window
+#. Calm Options: page name (the classic dialog's General tab)
 #. category name: files of no particular kind
 #. tab title: general settings
 #. tab title: general information
@@ -1860,7 +1933,7 @@
 #. text in extracting archives (a download's log, the Archive password window)
 #. button: opens 7-Zip's website (7-Zip is a program's name)
 	Get 7-Zip	Get 7-Zip
-#. button in the Options window
+#. text in the Options window; button in the Options window
 	Get System	Get System
 #. text in the Add torrent window
 #. still going on; {n} = the seconds it has taken so far ("s" = seconds)
@@ -1886,6 +1959,9 @@
 #. text in errors.rs
 #. a download's error; {message} = Google Drive's own explanation, in the language Google chose (often: too many people downloaded the file lately)
 	Google Drive won't give this file now: {message} (signing in to Google in your browser often helps; otherwise, try again later)	Google Drive won't give this file now: {message} (signing in to Google in your browser often helps; otherwise, try again later)
+#. text in the Options window
+#. Calm Options → About: the license's name
+	GPL-3.0 or later	GPL-3.0 or later
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Greece	Greece
@@ -1933,7 +2009,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Heard Island and McDonald Islands	Heard Island and McDonald Islands
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. noun: button that opens the help
 	Help	Help
 #. window title in helpers.rs
@@ -1961,7 +2037,7 @@
 #. text in a download's progress window; text in standard windows
 #. tooltip of a button in a download's progress window: hides the window to the notification area (system tray); the download goes on
 	Hide to the notification area	Hide to the notification area
-#. checkbox in the Link grabber window; text in the Link grabber window; checkbox in the Options window
+#. text in the Options window; checkbox in the Link grabber window; text in the Link grabber window; checkbox in the Options window
 #. Link grabber check box (IDM's "Hide HTML files"): links to web pages are not shown
 	Hide web pages	Hide web pages
 #. text in the Options window
@@ -1974,6 +2050,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Hong Kong	Hong Kong
+#. text in the Options window
+#. Calm Options: the line under the Regional page's name
+	How dates and times are written.	How dates and times are written.
 #. text in extension.rs
 #. button in the browser extension's window, on Safari's row: open the steps that turn the extension on
 	How to Add	How to Add
@@ -2017,7 +2096,7 @@
 #. what to do when a helper's server couldn't be reached; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
 	If you use a proxy, set it in Options → {proxy}. Or download {name} yourself and choose it in {helpers} → {other}.	If you use a proxy, set it in Options → {proxy}. Or download {name} yourself and choose it in {helpers} → {other}.
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 	Ignore file modification time changes when resuming a download	Ignore file modification time changes when resuming a download
 #. message or event log entry in the main window; text in the Options window
 	Import	Import
@@ -2079,10 +2158,16 @@
 #. text in helpers.rs
 #. the first start's video helpers: beside a helper that is there already (MDM's own copy or the system's)
 	Installed	Installed
-#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in the Options window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. Check for updates, after Update now downloaded it: unpacking and putting the new version in place
 #. the trailing ... means it is still going on: keep it
 	Installing the update...	Installing the update...
+#. text in the Options window
+#. Calm Options → Appearance: the main window's layout, Classic or Calm
+	Interface	Interface
+#. text in the Options window
+#. Calm Options: the line under the Appearance page's name
+	Interface, theme and language.	Interface, theme and language.
 #. text in the Options window
 #. Options → Archives: where extracted files go
 	Into a folder named after it, when it holds several things	Into a folder named after it, when it holds several things
@@ -2217,7 +2302,7 @@
 #. window title in the Options window
 #. window title: the keys that force or prevent downloading with MDM
 	Keys	Keys
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. the trailing ... means it opens a window: keep it
 	Keys...	Keys...
 #. text in countries.rs
@@ -2235,7 +2320,8 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Kyrgyzstan	Kyrgyzstan
-#. text in langpick.rs; text in setup.rs
+#. text in the Options window; text in langpick.rs; text in setup.rs
+#. Calm Options → Appearance: the interface's language (the button opens the language list)
 #. window title (the interface language)
 	Language	Language
 #. text in countries.rs
@@ -2244,6 +2330,10 @@
 #. message or event log entry in the main window
 #. RSS: a feed bigger than MDM reads (5 MB)
 	larger than a feed can be	larger than a feed can be
+#. text in the Options window
+#. Calm Options → About, under "Check for updates": {time} when the last check ran
+#. {time} = a time of day (keep the braces as they are)
+	Last checked {time}.	Last checked {time}.
 #. text in the Batch download window
 	Last file:	Last file:
 #. text in the Options window
@@ -2261,13 +2351,16 @@
 	Latvia	Latvia
 #. text in the Options window
 	Launch Mister Download Manager on startup	Launch Mister Download Manager on startup
+#. text in the Options window
+#. Calm Options → File types: group of the sites and addresses left to the browser
+	Leave to the browser	Leave to the browser
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lebanon	Lebanon
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lesotho	Lesotho
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 #. Options → Remote check box (off by default)
 	Let phones and computers on the local network control MDM	Let phones and computers on the local network control MDM
 #. text in helpers.rs
@@ -2282,11 +2375,17 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Libya	Libya
+#. text in the Options window
+#. Calm Options → About: label before the license's name
+	License	License
 #. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Licenses and credits	Licenses and credits
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Liechtenstein	Liechtenstein
+#. text in the Options window
+#. Calm Options → Appearance → Theme: always light
+	Light	Light
 #. checkbox in a dialog box
 	Limit all downloads together to	Limit all downloads together to
 #. text in a download's progress window
@@ -2295,6 +2394,9 @@
 #. text in the Add torrent window
 #. Torrent settings: an upload speed limit for all torrents together, followed by a box with the speed and "KBytes/sec"
 	Limit uploading for all torrents to	Limit uploading for all torrents to
+#. text in the Options window
+#. Calm Options → Connection: group of the download limits
+	Limits	Limits
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: a header's name has a space or another character names can't have; {line} is the line's number
 	Line {line}: a header's name has letters, digits and dashes only	Line {line}: a header's name has letters, digits and dashes only
@@ -2308,7 +2410,7 @@
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: a line of request headers isn't "Name: value"; {line} is its number
 	Line {line}: write a header as Name: value	Line {line}: write a header as Name: value
-#. message or event log entry in the main window; window title in the Link grabber window; group box title in the Options window
+#. message or event log entry in the main window; text in the Options window; window title in the Link grabber window; group box title in the Options window
 #. Options → Archives: group box title
 	Link grabber	Link grabber
 #. text in the Link grabber window
@@ -2355,7 +2457,7 @@
 #. noun: the user name for the server (an input box follows)
 #. noun: the user name and password section
 	Login	Login
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 #. Options → Archives → Link grabber check box (IDM's Download all links looks every link up)
 	Look links up when they arrive (name, size, online)	Look links up when they arrive (name, size, online)
 #. text in the Add torrent window; button in the Download video window
@@ -2450,7 +2552,7 @@
 	Map the port on the router (UPnP)	Map the port on the router (UPnP)
 #. text in the Scheduler window
 	March	March
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 	Mark downloaded files as coming from the internet	Mark downloaded files as coming from the internet
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2468,7 +2570,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Mauritius	Mauritius
-#. group box title in the Options window
+#. text in the Options window; group box title in the Options window
 	Max. connections number	Max. connections number
 #. text in standard windows
 #. a window's title-bar button: makes the window fill the screen
@@ -2517,6 +2619,9 @@
 	MDM has no copy for this system: install Node.js or Deno, or use another program	MDM has no copy for this system: install Node.js or Deno, or use another program
 #. text in softgl.rs
 	MDM has no data folder	MDM has no data folder
+#. text in the Options window
+#. Calm Options → About, under "The update is installed": MDM closes by itself in a moment, the new version starts
+	MDM restarts in a moment to finish. Downloads resume where they were.	MDM restarts in a moment to finish. Downloads resume where they were.
 #. text in remote.rs
 #. remote control page (on a phone): no pairing code is shown in MDM; "Pair a device" is MDM's button
 	MDM shows no code now. Click Pair a device there first.	MDM shows no code now. Click Pair a device there first.
@@ -2594,6 +2699,9 @@
 	Missing	Missing
 #. message or event log entry in the main window; window title in a dialog box; text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Mister Download Manager	Mister Download Manager
+#. text in the Options window
+#. Calm Options → About: what the modern version is based on
+	Mister Download Manager by its contributors	Mister Download Manager by its contributors
 #. text in unix.rs
 #. Linux, at start, on the terminal and in a message box: a library the window needs isn't installed; {libraries} = its file names (libxkbcommon-x11.so.0…), left as they are
 	Mister Download Manager can't open its window: this system lacks {libraries}.	Mister Download Manager can't open its window: this system lacks {libraries}.
@@ -2625,7 +2733,7 @@
 #. text in the Options window
 #. \\n starts a new line: break lines where they fit the translation
 	Mister Download Manager writes every connection straight into the final\nfile (a sparse part file next to it), so no temporary directory and no\nassembling step are needed.	Mister Download Manager writes every connection straight into the final\nfile (a sparse part file next to it), so no temporary directory and no\nassembling step are needed.
-#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in the Options window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {version} = a version number (keep the braces as they are)
 	Mister Download Manager {version} is available (released {date}).	Mister Download Manager {version} is available (released {date}).
 #. text in helpers.rs
@@ -2638,6 +2746,12 @@
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 	Mo	Mo
+#. text in the Options window
+#. Calm Options → About: the pill after the program's name (this is the modern version)
+	Modern	Modern
+#. text in the Options window
+#. Calm Options → About: label before the name of who made the modern version
+	Modern version by	Modern version by
 #. text in a download's progress window
 #. Zip preview's column: when the file was last changed, as the ZIP says
 	Modified	Modified
@@ -2733,7 +2847,7 @@
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: words that make the rule skip an article
 	Must not contain:	Must not contain:
-#. option (radio button) in the Options window
+#. text in the Options window; option (radio button) in the Options window
 	My own way:	My own way:
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2770,12 +2884,16 @@
 #. a country's name (where a download's server is)
 	Netherlands	Netherlands
 #. text in the Options window
+#. Calm Options → Connection: group of DNS and Site rules
+	Network	Network
+#. text in the Options window
+#. Calm Options → Proxy: group of the network adapter setting
 	Network adapter:	Network adapter:
 #. text in errors.rs
 	network error	network error
 #. text in the Options window
 	Never show it on these sites:	Never show it on these sites:
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. button: create a new item
 	New	New
 #. message or event log entry in the main window
@@ -2848,6 +2966,9 @@
 #. text in the Scheduler window
 #. tooltip on the Scheduler's weekdays when none is ticked
 	No day is ticked: the queue will not start	No day is ticked: the queue will not start
+#. text in the Options window
+#. Calm Options → Remote: shown in place of the empty list of paired devices
+	No devices paired yet	No devices paired yet
 #. message or event log entry in the main window
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.
 #. text in preview.rs
@@ -2915,6 +3036,9 @@
 	No proxy	No proxy
 #. text in the Options window
 	No proxy/socks	No proxy/socks
+#. text in the Options window
+#. Calm Options: shown when the search field matches no setting
+	No setting matches	No setting matches
 #. text in the Options window
 #. Site rules window: the title in the empty list of rules
 	No site rules yet	No site rules yet
@@ -3039,7 +3163,7 @@
 	Numbers	Numbers
 #. text in the Scheduler window
 	October	October
-#. option (radio button) in the Options window
+#. text in the Options window; option (radio button) in the Options window
 	Off	Off
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Connect over uTP too" is greyed in Torrent settings: the proxy is on
@@ -3057,7 +3181,7 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 	Offline ({status})	Offline ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 	OK	OK
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3196,10 +3320,13 @@
 #. window title in the Options window
 #. window title: Options → Remote → Pair a device...
 	Pair a device	Pair a device
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. Options → Remote button: shows a code (and a QR code) that pairs a phone
 #. the trailing ... means it opens a window: keep it
 	Pair a device...	Pair a device...
+#. text in the Options window
+#. Calm Options → Remote: under "No devices paired yet"
+	Pair a phone or a computer to control MDM from it.	Pair a phone or a computer to control MDM from it.
 #. text in remote.rs
 #. remote control page (on a phone): title of the pairing screen
 	Pair with Mister Download Manager	Pair with Mister Download Manager
@@ -3230,13 +3357,16 @@
 #. text in the Download video window
 #. label in Download video before the choice to download only a part of the video or sound (from one time to another)
 	Part	Part
-#. text in the Batch download window; text in a dialog box; label in the Options window; text in the Options window; text in a download's Properties window
+#. text in the Batch download window; text in the Options window; text in a dialog box; label in the Options window; text in a download's Properties window
 	Password	Password
 #. text in the Link grabber window; text in the Options window; text in requestedit.rs
 #. Link grabber: the package's archives' password (a label before its box)
 #. Options → Add an account: label before the field for the password at the debrid service
 #. Site rule: label before the proxy's password, beside its user name
 	Password:	Password:
+#. text in the Options window
+#. Calm Options: the line under the Sites logins page's name
+	Passwords, cookies and certificates.	Passwords, cookies and certificates.
 #. text in the Add torrent window
 #. "Look up" is the button that reads the torrent: use its translation
 	Paste a magnet link or choose a .torrent file, then Look up.	Paste a magnet link or choose a .torrent file, then Look up.
@@ -3288,7 +3418,7 @@
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (plain DNS)"
 	plain DNS	plain DNS
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. verb: plays the sound
 	Play	Play
 #. text in regional.rs; text in the Scheduler window
@@ -3297,7 +3427,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Poland	Poland
-#. label in the Options window
+#. text in the Options window; label in the Options window
 	Port	Port
 #. text in the Options window
 #. Options → Remote → Status: another program uses the port; {port} = its number
@@ -3342,21 +3472,25 @@
 #. text in a download's progress window
 	Property	Property
 #. text in the Options window
+#. Calm Options: page name (the classic dialog's Proxy / Socks tab)
 #. Site rules: column title: the rule's proxy (empty: the one in Options → Proxy / Socks; "No proxy"; or its address)
 	Proxy	Proxy
 #. text in errors.rs; text in the Options window
 #. tab title
 	Proxy / Socks	Proxy / Socks
-#. page title in the Options window
+#. text in the Options window; page title in the Options window
 	Proxy / socks configuration	Proxy / socks configuration
 #. text in the settings
 #. the proxy's password in the system's keychain (Credential Manager, the keyring): its name there, followed by the proxy's address
 	proxy server	proxy server
-#. label in the Options window
+#. text in the Options window; label in the Options window
 	Proxy server address	Proxy server address
 #. text in requestedit.rs
 #. Site rule: label before the proxy's user name (its login), under the proxy's address
 	Proxy user:	Proxy user:
+#. text in the Options window
+#. Calm Options: the line under the Proxy page's name
+	Proxy, SOCKS and the network adapter.	Proxy, SOCKS and the network adapter.
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the proxy choice
 	Proxy:	Proxy:
@@ -3454,6 +3588,7 @@
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a download link that expired. The sentence is the cell's hover tip
 	Refresh the address	Refresh the address
 #. text in the Options window
+#. Calm Options: page name (the classic dialog's Regional tab)
 #. tab title: how dates and times are written (date order, 12- or 24-hour clock)
 	Regional	Regional
 #. text in rssdlg.rs
@@ -3468,12 +3603,13 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Remember this path for "{category}" category	Remember this path for "{category}" category
 #. text in the Options window
+#. Calm Options: page name (the classic dialog's Remote tab)
 #. tab title: control MDM from a phone or another computer on the local network
 	Remote	Remote
 #. text in the Options window
 #. Options page title: control MDM from a phone or another computer on the local network
 	Remote control	Remote control
-#. button in the Options window; text in remote.rs; button in rssdlg.rs
+#. text in the Options window; button in the Options window; text in remote.rs; button in rssdlg.rs
 #. verb: remove the item
 #. remote control page (on a phone): button: remove a download from the list
 #. RSS feeds window: unsubscribe from the selected feed
@@ -3503,8 +3639,15 @@
 #. text in crashui.rs
 #. crash report window button: start MDM again
 	Restart MDM	Restart MDM
-#. button in the Options window; text in the Options window
+#. text in the Options window
+#. Calm Options → About: button that closes MDM so the new version starts
+	Restart now	Restart now
+#. text in the Options window; button in the Options window
 	Restore the built-in categories	Restore the built-in categories
+#. text in the Options window
+#. Calm Options → Save to: button that brings back the built-in categories (asks first)
+#. the trailing ... means it is still going on: keep it
+	Restore...	Restore...
 #. text in a download's Properties window
 #. {result} = how the last attempt ended (a status or an error message)
 	Result: {result}	Result: {result}
@@ -3550,6 +3693,9 @@
 	Sa	Sa
 #. text in extension.rs
 	Safari turns "Allow unsigned extensions" off each time it quits: do steps 1 to 6 again after restarting it.	Safari turns "Allow unsigned extensions" off each time it quits: do steps 1 to 6 again after restarting it.
+#. text in the Options window
+#. Calm Options → Downloads: group of the virus checking setting
+	Safety	Safety
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Saint Barthélemy	Saint Barthélemy
@@ -3591,7 +3737,8 @@
 #. Options → Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Save every download in "{category}" category's folder	Save every download in "{category}" category's folder
-#. text in gallerydlg.rs; text in the Options window; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in gallerydlg.rs; text in the Add torrent window; text in the Download video window
+#. Calm Options: page name (the classic dialog's Save to tab)
 #. tab title: where downloads are saved
 	Save to	Save to
 #. group box title in the Options window
@@ -3622,6 +3769,9 @@
 #. noun: the tool that starts and stops queues on time
 #. noun: opens the Scheduler (the tool that starts queues on time)
 	Scheduler	Scheduler
+#. text in the Options window
+#. Calm Options: the placeholder of the field that finds a setting on any page
+	Search settings	Search settings
 #. text in langpick.rs
 	Search:	Search:
 #. text in the Batch download window
@@ -3646,7 +3796,7 @@
 	Select or unselect one more download	Select or unselect one more download
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Select or unselect the download with the dotted outline	Select or unselect the download with the dotted outline
-#. group box title in the Options window
+#. text in the Options window; group box title in the Options window
 	Select sounds for Mister Download Manager events	Select sounds for Mister Download Manager events
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Select the downloads in the box	Select the downloads in the box
@@ -3678,7 +3828,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Serbia	Serbia
-#. text in a dialog box; text in the Options window; text in a download's progress window
+#. text in the Options window; text in a dialog box; text in a download's progress window
 #. label before where a download's server is (its country and round trip)
 	Server	Server
 #. text in the Options window; text in a download's Properties window
@@ -3694,7 +3844,7 @@
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Use the proxy" is greyed in Torrent settings
 	Set a SOCKS5 proxy in Options → Proxy / Socks (Manual, Type SOCKS5) first	Set a SOCKS5 proxy in Options → Proxy / Socks (Manual, Type SOCKS5) first
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 	Set file creation date as provided by the server	Set file creation date as provided by the server
 #. button in extension.rs; button in the Options window
 #. button in the browser extension's window: register MDM's helper with the browsers
@@ -3710,7 +3860,7 @@
 #. a check of Test browser integration: setting it up failed; {error} is the system's own message, in English
 #. {error} = an error message (keep the braces as they are)
 	Setting it up failed: {error}	Setting it up failed: {error}
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. button: opens the DNS's details (how it's asked, its servers, a test)
 #. the trailing ... means it opens a window: keep it
 	Settings...	Settings...
@@ -3760,7 +3910,7 @@
 	Show all downloads	Show all downloads
 #. text in a download's progress window
 	Show details >>	Show details >>
-#. checkbox in the Options window; checkbox in a download's progress window
+#. text in the Options window; checkbox in the Options window; checkbox in a download's progress window
 	Show download complete dialog	Show download complete dialog
 #. text in the Options window
 	Show download progress dialog when a download starts	Show download progress dialog when a download starts
@@ -3783,13 +3933,13 @@
 	Show normally	Show normally
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Show or hide the preview pane	Show or hide the preview pane
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 	Show queue selection panel on closing batch download dialogs	Show queue selection panel on closing batch download dialogs
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 	Show queue selection panel on pressing "Download Later" button	Show queue selection panel on pressing "Download Later" button
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 	Show start download dialog	Show start download dialog
-#. checkbox in the Options window; checkbox in the Scheduler window
+#. text in the Options window; checkbox in the Options window; checkbox in the Scheduler window
 	Show warning before stopping downloads	Show warning before stopping downloads
 #. text in a download's progress window
 	Shown while the torrent is downloading.	Shown while the torrent is downloading.
@@ -3876,6 +4026,9 @@
 #. text in the Options window
 #. tab title: user names and passwords for sites
 	Sites Logins	Sites Logins
+#. text in the Options window
+#. Calm Options: page name (the classic dialog's Sites Logins tab)
+	Sites logins	Sites logins
 #. text in helpers.rs
 	Sites send their best quality as separate video and audio, and ffmpeg joins them. On this system MDM uses yours: install ffmpeg with your package manager.	Sites send their best quality as separate video and audio, and ffmpeg joins them. On this system MDM uses yours: install ffmpeg with your package manager.
 #. text in helpers.rs
@@ -3933,9 +4086,12 @@
 #. page title in the Options window
 	Sound settings	Sound settings
 #. text in the Options window
+#. Calm Options: page name (the classic dialog's Sounds tab)
 #. the kind of file the Open dialog lists (sound files)
 #. tab title: sound settings
 	Sounds	Sounds
+#. text in the Options window
+	Source	Source
 #. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Source code	Source code
 #. text in the Link grabber window
@@ -3990,13 +4146,16 @@
 #. Link grabber button: download the ticked links now
 #. remote control page (on a phone): button: start a download or a queue
 	Start	Start
+#. text in the Options window
+#. Calm Options → File types: group of the file types downloaded at once
+	Start automatically	Start automatically
 #. button in a dialog box
 	Start Download	Start Download
 #. text in the Scheduler window; checkbox in the Scheduler window
 	Start download at	Start download at
 #. checkbox in the Scheduler window
 	Start download on Mister Download Manager startup	Start download on Mister Download Manager startup
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 	Start downloading immediately while displaying "Download File Info" dialog	Start downloading immediately while displaying "Download File Info" dialog
 #. text in a dialog box
 #. Download File Info, on hover over the number of files picked in Zip preview (#1775): {files} how many ("3 files"), {size} their size together, {folder} the folder they go into (named after the archive)
@@ -4038,9 +4197,15 @@
 #. tooltip of "Exact cut, encoded again" in Download video: what it does
 	Starts and ends exactly at From and To: ffmpeg encodes the part again, which takes longer	Starts and ends exactly at From and To: ffmpeg encodes the part again, which takes longer
 #. text in the Options window
+#. Calm Options → General: group of the settings for starting MDM and its icon in the notification area (menu bar on macOS)
+	Startup and the notification area	Startup and the notification area
+#. text in the Options window
+#. Calm Options: the line under the General page's name
+	Startup, the notification area and the browsers.	Startup, the notification area and the browsers.
+#. text in the Options window
 #. column title: the account's state (premium, days left)
 	State	State
-#. text in the Link grabber window; group box title in the Options window; text in a download's progress window; text in the Scheduler window
+#. text in the Options window; text in the Link grabber window; group box title in the Options window; text in a download's progress window; text in the Scheduler window
 #. noun: label before the download's state
 #. column title: the download's state
 	Status	Status
@@ -4149,6 +4314,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Syria	Syria
+#. text in the Options window
+#. Calm Options → Appearance → Theme: follow the system's light or dark setting
+	System	System
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Taiwan	Taiwan
@@ -4160,9 +4328,9 @@
 	Tanzania	Tanzania
 #. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Tell a friend	Tell a friend
-#. group box title in the Options window
+#. text in the Options window; group box title in the Options window
 	Temporary directory	Temporary directory
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. button: asks the chosen DNS for an address, to see it works
 	Test	Test
 #. message or event log entry in the main window
@@ -4173,9 +4341,12 @@
 #. window title in the Options window
 #. window title: Options → General → Test browser integration
 	Test browser integration	Test browser integration
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. the trailing ... means it opens a window: keep it
 	Test browser integration...	Test browser integration...
+#. text in the Options window
+#. Calm Options → Proxy: the row of the Test button, which sends one request through the proxy
+	Test the proxy	Test the proxy
 #. text in archtest.rs
 #. in a download's log: the archive's damaged parts were downloaded again, and its test now finds no error
 	Tested again: the archive has no errors now	Tested again: the archive has no errors now
@@ -4396,6 +4567,9 @@
 	The list could not be saved: {error}	The list could not be saved: {error}
 #. text in whereis.rs
 	the local network	the local network
+#. text in the Options window
+#. Calm Options → About: the line that says what the modern version is
+	The more modern looking version of Mister Download Manager: the same fast engine, the same features, a cleaner interface.	The more modern looking version of Mister Download Manager: the same fast engine, the same features, a cleaner interface.
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name exceeds the length limit
 	The name is too long	The name is too long
@@ -4558,10 +4732,13 @@
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
 	The trackers could not be added: {error}	The trackers could not be added: {error}
-#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in the Options window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {error} = an error message (keep the braces as they are)
 	The update couldn't be installed: {error}	The update couldn't be installed: {error}
-#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in the Options window
+#. Calm Options → About: the update is in place
+	The update is installed	The update is installed
+#. text in the Options window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	The update is open in your system's package installer.	The update is open in your system's package installer.
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
@@ -4571,6 +4748,9 @@
 #. text in errors.rs
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 	the ZIP changed on the server since its files were listed: open its Zip preview again	the ZIP changed on the server since its files were listed: open its Zip preview again
+#. text in the Options window
+#. Calm Options → Appearance: light or dark (System follows the system's setting)
+	Theme	Theme
 #. message or event log entry in the main window
 #. the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
 	Themes and colour schemes	Themes and colour schemes
@@ -4855,6 +5035,9 @@
 #. text in errors.rs
 #. {name} = a file name (keep the braces as they are)
 	Try again later, or download {name} yourself and choose it in {helpers} → {other}.	Try again later, or download {name} yourself and choose it in {helpers} → {other}.
+#. text in the Options window
+#. Calm Options: under "No setting matches"
+	Try another word.	Try another word.
 #. text in extracting archives (a download's log, the Archive password window)
 #. the trailing ... means it is still going on: keep it
 	Trying the saved archive passwords...	Trying the saved archive passwords...
@@ -4908,7 +5091,7 @@
 	Tuvalu	Tuvalu
 #. text in helpers.rs
 	Two free helpers make it work. Get them now, and saving a video is one click away when you find one.	Two free helpers make it work. Get them now, and saving a video is one click away when you find one.
-#. label in the Options window; text in the Options window
+#. text in the Options window; label in the Options window
 #. Options → Proxy / Socks → Manual: label before the kind of proxy (HTTP, HTTPS, SOCKS5, SOCKS4)
 	Type	Type
 #. text in rssdlg.rs
@@ -4995,7 +5178,7 @@
 #. text in finish.rs
 #. Snooze menu of the Download complete window: show no Download complete window until MDM is started again
 	Until MDM restarts	Until MDM restarts
-#. button in the Options window
+#. text in the Options window; button in the Options window
 #. button (short): move the account up the list (accounts are asked in the list's order)
 	Up	Up
 #. text in helpers.rs
@@ -5021,7 +5204,10 @@
 #. Helpers: MDM updated its own copy of a helper lately; {version} = the new version
 #. {version} = a version number (keep the braces as they are)
 	Updated to {version}	Updated to {version}
-#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in the Options window
+#. Calm Options → About: heading of the update check
+	Updates	Updates
+#. text in the Options window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {error} = an error message (keep the braces as they are)
 	Updates could not be checked: {error}	Updates could not be checked: {error}
 #. text in a dialog box
@@ -5040,7 +5226,7 @@
 #. {name} = a file name (keep the braces as they are)
 #. the trailing ... means it is still going on: keep it
 	Use another program for {name}...	Use another program for {name}...
-#. text in errors.rs; button in helpers.rs; text in the Options window
+#. text in the Options window; text in errors.rs; button in helpers.rs
 #. Video helpers: button: pick a program (yt-dlp or ffmpeg) already on the computer
 #. Options → Archives: button: pick the 7-Zip command line program to extract 7z and RAR archives with (PeaZip's own 7z.exe, a portable copy), instead of the one MDM finds
 #. the trailing ... means it opens a window: keep it
@@ -5051,7 +5237,7 @@
 	Use automatic configuration script	Use automatic configuration script
 #. text in torrent downloads
 	Use existing torrent files	Use existing torrent files
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 	Use FTP in PASV mode	Use FTP in PASV mode
 #. text in helpers.rs
 #. Video helpers: button: go back to the copy MDM downloads and checks itself
@@ -5061,7 +5247,7 @@
 #. Helpers: the "Use MDM's own copy" button's name for a screen reader; {name} = the helper (Node.js)
 #. {name} = a file name (keep the braces as they are)
 	Use MDM's own copy of {name}	Use MDM's own copy of {name}
-#. checkbox in the Options window
+#. text in the Options window; checkbox in the Options window
 #. Options → Sites Logins: checkbox under Cookies for video sites: yt-dlp also reads the person's own yt-dlp config file
 	Use my yt-dlp config file	Use my yt-dlp config file
 #. text in the Batch download window
@@ -5093,7 +5279,7 @@
 #. text in the Options window
 #. Options → Add an account: label before the field for the user name at the debrid service
 	User name:	User name:
-#. page title in the Options window; text in the Options window
+#. text in the Options window; page title in the Options window
 	User names and passwords for servers/sites	User names and passwords for servers/sites
 #. text in the Options window
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
@@ -5105,7 +5291,7 @@
 	User-Agent:	User-Agent:
 #. text in the Options window
 	User:	User:
-#. label in the Options window
+#. text in the Options window; label in the Options window
 	UserName	UserName
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Connect over uTP too" is greyed in Torrent settings: incoming connections are off
@@ -5139,6 +5325,10 @@
 #. text in the download list (sizes, speeds, status)
 #. a download's status while the finished file is checked against its checksum; {percent} how much is checked, e.g. "45%"
 	Verifying... ({percent})	Verifying... ({percent})
+#. text in the Options window
+#. Calm Options → About: {version} like "0.5.2"
+#. {version} = a version number (keep the braces as they are)
+	Version {version}	Version {version}
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {version} = a version number (keep the braces as they are)
 	Version {version} ({commit})	Version {version} ({commit})
@@ -5230,6 +5420,9 @@
 #. text in the Options window
 #. Options → Archives: a label before the list of where extracted files go
 	What an archive holds goes:	What an archive holds goes:
+#. text in the Options window
+#. Calm Options: the line under the File types page's name
+	What starts downloading on its own.	What starts downloading on its own.
 #. text in crashui.rs
 #. crash report window: label of the box where the user describes what they did
 	What were you doing when it happened? (optional)	What were you doing when it happened? (optional)
@@ -5240,6 +5433,9 @@
 	When	When
 #. text in the Options window
 	When it is off, downloads go on in the main window's list. Double-click one there to see its progress.	When it is off, downloads go on in the main window's list. Double-click one there to see its progress.
+#. text in the Options window
+#. Calm Options → Downloads: group of the settings for adding downloads
+	While adding	While adding
 #. text in the Batch download window
 	Wildcard size	Wildcard size
 #. text in the Scheduler window
@@ -5275,7 +5471,7 @@
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: under the boxes; | separates alternatives, * and ? are wildcards, 1x2 is season 1 episode 2
 	Words: all of them; | between alternatives; * and ?. Episodes: 1x2;1x5-8;2x1-. Each episode once.	Words: all of them; | between alternatives; * and ?. Episodes: 1x2;1x5-8;2x1-. Each episode once.
-#. group box title in the Options window
+#. text in the Options window; group box title in the Options window
 	Write dates and times	Write dates and times
 #. text in remote.rs
 #. remote control page (on a phone): pairing failed and the code is void now
@@ -5304,14 +5500,14 @@
 #. button in helpers.rs
 #. the first start's helpers: download every missing helper (yt-dlp, ffmpeg, Node.js) at once (the recommended answer)
 	Yes, download them (recommended)	Yes, download them (recommended)
-#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in the Options window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {version} = a version number (keep the braces as they are)
 	You have the latest version of Mister Download Manager ({version}).	You have the latest version of Mister Download Manager ({version}).
-#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in the Options window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. Check for updates, under the new version's line, when MDM was installed by the Linux system's package manager (pacman, ...), which MDM can't update itself
 #. {version} = a version number (keep the braces as they are)
 	You have version {version}, from your system's package manager: update it there.	You have version {version}, from your system's package manager: update it there.
-#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in the Options window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {version} = a version number (keep the braces as they are)
 	You have version {version}.	You have version {version}.
 #. text in extension.rs
@@ -5325,6 +5521,9 @@
 #. text in the settings
 #. Options → DNS: the name of a DNS the user typed in, in messages: "your DNS (DNS over TLS)"
 	your DNS ({how})	your DNS ({how})
+#. text in the Options window
+#. Calm Options → About, while the update downloads
+	Your downloads keep going.	Your downloads keep going.
 #. text in errors.rs
 #. a download's error: the signed-in Google account may not download this Drive file
 	your Google account has no access to this file, or its owner turned off downloading	your Google account has no access to this file, or its owner turned off downloading
@@ -6754,7 +6953,7 @@ menu	By Transfer &Rate	By Transfer &Rate
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 menu	C&ustomize URL List...	C&ustomize URL List...
-#. menu command in the main window
+#. menu command in the main window; menu command in the Options window
 #. View → Interface: the modern layout (a sidebar, cards and live speed)
 menu	Calm	Calm
 #. menu command in the main window
@@ -6766,7 +6965,7 @@ menu	Check for &updates...	Check for &updates...
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 menu	Choose a font &file...	Choose a font &file...
-#. menu command in the main window
+#. menu command in the main window; menu command in the Options window
 #. View → Theme: MDM's own look, the default (IDM's layout, Windows 11's controls)
 #. View → Interface: the classic layout (IDM's toolbar, tree and columns)
 menu	Classic	Classic
