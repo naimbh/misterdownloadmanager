@@ -18,6 +18,22 @@ mod calm_add;
 #[path = "complete_calm.rs"]
 mod complete_calm;
 
+#[path = "calm_msg.rs"]
+mod calm_msg;
+
+/// Whether the message boxes and questions are drawn in the Calm design (View → Interface →
+/// Calm, `calm_msg.rs`): the app says so each frame, before its windows are drawn.
+static CALM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The interface chosen (Calm or classic), for the message boxes and questions.
+pub fn set_calm(on: bool) {
+    CALM.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn calm() -> bool {
+    CALM.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub enum Outcome<T> {
     Open,
     Done(T),
@@ -2811,6 +2827,18 @@ pub fn cert_warning(
     let fp = format_fingerprint(&info.sha256);
     // i18n: window title when a server's HTTPS certificate is refused
     let title = crate::i18n::t("Security Alert");
+    if calm() {
+        let site_line = crate::i18n::fmt(
+            crate::i18n::t("Site: {site}"),
+            &[("site", &crate::i18n::ltr(&site))],
+        );
+        let fp_line = crate::i18n::fmt(
+            crate::i18n::t("Certificate (SHA-256): {fingerprint}"),
+            &[("fingerprint", &fp)],
+        );
+        return calm_msg::cert_warning(ctx, &site_line, reason, &fp, &fp_line, nth);
+    }
+    calm_msg::leave("Security Alert", nth.unwrap_or(Nth::FIRST));
     let body = |ui: &mut Ui, o: Pos2| {
         let p = ui.painter().clone();
         let mut y = o.y + 18.0;
@@ -3700,6 +3728,10 @@ pub fn grow_to(ctx: &egui::Context, key: &str, lines: usize, planned: usize) {
 /// A notice with OK, sized to its text (crate::i18n::t("Cannot find …")): one line when it
 /// fits, wrapped and taller when it doesn't (a long path or reason is never cut off).
 pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcome<()> {
+    if calm() {
+        return calm_msg::message(ctx, id, title, text);
+    }
+    calm_msg::leave(title, Nth::FIRST);
     // Tahoma −11 averages about 5.5 px a character; the box is kept between 260 and 480 px.
     let width = (text.chars().count() as f32 * 5.6 + 40.0).clamp(260.0, 480.0);
     let extra = grow_extra(ctx, id);
@@ -3781,6 +3813,10 @@ impl LimitNotice {
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+        if calm() {
+            return self.calm(ctx);
+        }
+        calm_msg::leave("Download limits", Nth::FIRST);
         window(
             ctx,
             "limit-notice",
@@ -3857,6 +3893,17 @@ impl TurnOffCountdown {
             TurnOff::Sleep => crate::i18n::t("The computer will go to sleep in {n} seconds."),
             TurnOff::Hibernate => crate::i18n::t("The computer will hibernate in {n} seconds."),
         };
+        if calm() {
+            let line = crate::i18n::fmt(
+                sentence,
+                &[(
+                    "n",
+                    &crate::i18n::integer(left.as_secs() + u64::from(left.subsec_millis() > 0)),
+                )],
+            );
+            return self.calm(ctx, &line, left.is_zero());
+        }
+        calm_msg::leave("Mister Download Manager", Nth::FIRST);
         question(
             ctx,
             "turn-off",
@@ -4024,8 +4071,78 @@ impl ConfirmDelete {
         }
     }
 
-    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<(bool, bool)> {
+    /// The question: about the one download, or how many.
+    fn asked(&self) -> String {
         let n = self.ids.len() as u64;
+        if n == 1 && self.unfinished {
+            crate::i18n::t(
+                "The selected download is not complete. Are you sure you want to delete
+it from Mister Download Manager list of downloads?",
+            )
+            .to_owned()
+        } else if n == 1 {
+            // The whole name (two similar names must stay apart): the box grows.
+            let name = self.name.clone();
+            crate::i18n::fmt(
+                crate::i18n::t(
+                    "Are you sure you want to delete \"{name}\" from Mister Download Manager list of downloads?",
+                ),
+                // A file name keeps its own direction (an Arabic one reads right to left).
+                &[("name", &crate::i18n::isolate(&name))],
+            )
+        } else {
+            // Two or more (one download has its own sentences above); the singular form
+            // is for languages whose "one" form also counts 21, 31…
+            crate::i18n::fmt(
+                // i18n: never shown for a single download
+                &crate::i18n::tn(
+                    n,
+                    "Are you sure you want to delete {n} download from Mister Download Manager list of downloads?",
+                    "Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?",
+                ),
+                &[("n", &crate::i18n::integer(n))],
+            )
+        }
+    }
+
+    /// The box's caption: the file, or how many.
+    fn files_label(&self) -> String {
+        let n = self.ids.len() as u64;
+        if n == 1 {
+            crate::i18n::t("Also delete the file from disk").to_owned()
+        } else {
+            crate::i18n::fmt(
+                // i18n: never shown for a single file
+                &crate::i18n::tn(
+                    n,
+                    "Also delete the {n} file from disk",
+                    "Also delete the {n} files from disk",
+                ),
+                &[("n", &crate::i18n::integer(n))],
+            )
+        }
+    }
+
+    /// Under the box while it is ticked: how many finished files go too (#1563).
+    fn finished_line(&self) -> Option<String> {
+        (self.files && self.finished > 0).then(|| {
+            crate::i18n::fmt(
+                // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
+                &crate::i18n::tn(
+                    self.finished,
+                    "This also deletes {n} finished file.",
+                    "This also deletes {n} finished files.",
+                ),
+                &[("n", &crate::i18n::integer(self.finished))],
+            )
+        })
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<(bool, bool)> {
+        if calm() {
+            return self.calm(ctx);
+        }
+        calm_msg::leave("Confirm deletion of downloads", Nth::FIRST);
         let extra = grow_extra(ctx, "confirm-delete");
         // The finished files' line under the box, while it is ticked (#1563).
         let warned = grow_extra(ctx, "confirm-delete-finished");
@@ -4039,65 +4156,16 @@ impl ConfirmDelete {
             |ui, o| {
                 let p = ui.painter().clone();
                 let black = winui::LIGHT_TEXT();
-                let text = if n == 1 && self.unfinished {
-                    crate::i18n::t(
-                        "The selected download is not complete. Are you sure you want to delete
-it from Mister Download Manager list of downloads?",
-                    )
-                    .to_owned()
-                } else if n == 1 {
-                    // The whole name (two similar names must stay apart): the box grows.
-                    let name = self.name.clone();
-                    crate::i18n::fmt(
-                        crate::i18n::t(
-                            "Are you sure you want to delete \"{name}\" from Mister Download Manager list of downloads?",
-                        ),
-                        // A file name keeps its own direction (an Arabic one reads right to left).
-                        &[("name", &crate::i18n::isolate(&name))],
-                    )
-                } else {
-                    // Two or more (one download has its own sentences above); the singular form
-                    // is for languages whose "one" form also counts 21, 31…
-                    crate::i18n::fmt(
-                        // i18n: never shown for a single download
-                        &crate::i18n::tn(
-                            n,
-                            "Are you sure you want to delete {n} download from Mister Download Manager list of downloads?",
-                            "Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?",
-                        ),
-                        &[("n", &crate::i18n::integer(n))],
-                    )
-                };
+                let text = self.asked();
                 let lines =
                     winui::paragraph(&p, o.x + 11.0, o.y + 21.0, &text, black, o.x + 362.0, 13.0);
                 grow_to(ui.ctx(), "confirm-delete", lines, 3);
                 let o = o + vec2(0.0, extra);
-                let files = if n == 1 {
-                    crate::i18n::t("Also delete the file from disk").to_owned()
-                } else {
-                    crate::i18n::fmt(
-                        // i18n: never shown for a single file
-                        &crate::i18n::tn(
-                            n,
-                            "Also delete the {n} file from disk",
-                            "Also delete the {n} files from disk",
-                        ),
-                        &[("n", &crate::i18n::integer(n))],
-                    )
-                };
+                let files = self.files_label();
                 winui::checkbox_light(ui, o + vec2(24.0, 60.0), &mut self.files, &files, true);
                 // Ticked, the finished downloads' files go too: said, so none is lost by
                 // surprise (#1563); under the box, beside its caption.
-                let warn = if self.files && self.finished > 0 {
-                    let text = crate::i18n::fmt(
-                        // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
-                        &crate::i18n::tn(
-                            self.finished,
-                            "This also deletes {n} finished file.",
-                            "This also deletes {n} finished files.",
-                        ),
-                        &[("n", &crate::i18n::integer(self.finished))],
-                    );
+                let warn = if let Some(text) = self.finished_line() {
                     let lines = winui::paragraph(
                         &p,
                         o.x + 40.0,
@@ -4679,6 +4747,10 @@ pub fn next_confirmation() -> Option<Confirmation> {
     QUESTIONS.lock().unwrap().pop_front()
 }
 pub fn show_confirmation(ctx: &egui::Context, ask: &Confirmation) -> Outcome<bool> {
+    if calm() {
+        return calm_msg::confirmation(ctx, ask.title, &ask.text);
+    }
+    calm_msg::leave(ask.title, Nth::FIRST);
     let id = "torrent-file-permission";
     let extra = grow_extra(ctx, id);
     question(
@@ -4985,6 +5057,10 @@ impl Duplicate {
                 3,
             )
         };
+        if calm() {
+            return self.calm(ctx, id, title, said, answers);
+        }
+        calm_msg::leave(title, self.nth);
         let short = 20.0 * (3 - answers) as f32;
         question_nth(
             ctx,
@@ -5158,6 +5234,10 @@ impl Confirm {
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
         let text = self.text.clone();
         let key = format!("confirm-{}", self.title);
+        if calm() {
+            return self.calm(ctx, &key);
+        }
+        calm_msg::leave(self.title, Nth::FIRST);
         let extra = grow_extra(ctx, &key);
         question(
             ctx,
@@ -5240,6 +5320,10 @@ impl DeleteCategory {
             crate::i18n::t("Delete the category \"{category}\"? Its files stay where they are."),
             &[("category", &crate::i18n::isolate(&self.category.shown()))],
         );
+        if calm() {
+            return self.calm(ctx, &text);
+        }
+        calm_msg::leave("Delete category", Nth::FIRST);
         question(
             ctx,
             key,
@@ -5341,6 +5425,10 @@ impl CreateFolder {
 
     /// `Done` once the folder exists (created on Yes); `Closed` on No, Escape or the close box.
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+        if calm() {
+            return self.calm(ctx);
+        }
+        calm_msg::leave("Create folder", self.nth);
         let folder = self.folder.display().to_string();
         question_nth(
             ctx,
@@ -5397,37 +5485,44 @@ impl CreateFolder {
                     None,
                 )
                 .clicked();
-                // Made beside the window (#743): a drive slow to answer doesn't hold it.
-                let made = self.making.as_ref().and_then(|m| m.answer(&self.folder));
-                if made.is_some() {
-                    self.making = None;
-                }
-                if let Some(Err(e)) = &made {
-                    self.error = Some(crate::i18n::fmt(
-                        crate::i18n::t("The folder could not be created: {error}"),
-                        &[("error", e)],
-                    ));
-                }
-                if no || winui::escape_pressed(ui) {
-                    Outcome::Closed
-                } else if made == Some(Ok(())) {
-                    Outcome::Done(())
-                } else {
-                    if (yes || winui::enter_pressed(ui)) && self.making.is_none() {
-                        let making = crate::launch::Asked::default();
-                        let _ = making.get(
-                            &self.folder,
-                            std::time::Duration::MAX,
-                            std::time::Duration::ZERO,
-                            Some(ui.ctx()),
-                            |f| std::fs::create_dir_all(f).map_err(|e| e.to_string()),
-                        );
-                        self.making = Some(making);
-                    }
-                    Outcome::Open
-                }
+                self.answered(ui, yes, no)
             },
         )
+    }
+}
+
+impl CreateFolder {
+    /// Yes (`yes`, or Enter) makes the folder beside the window; `Done` once it is there.
+    fn answered(&mut self, ui: &Ui, yes: bool, no: bool) -> Outcome<()> {
+        // Made beside the window (#743): a drive slow to answer doesn't hold it.
+        let made = self.making.as_ref().and_then(|m| m.answer(&self.folder));
+        if made.is_some() {
+            self.making = None;
+        }
+        if let Some(Err(e)) = &made {
+            self.error = Some(crate::i18n::fmt(
+                crate::i18n::t("The folder could not be created: {error}"),
+                &[("error", e)],
+            ));
+        }
+        if no || winui::escape_pressed(ui) {
+            Outcome::Closed
+        } else if made == Some(Ok(())) {
+            Outcome::Done(())
+        } else {
+            if (yes || winui::enter_pressed(ui)) && self.making.is_none() {
+                let making = crate::launch::Asked::default();
+                let _ = making.get(
+                    &self.folder,
+                    std::time::Duration::MAX,
+                    std::time::Duration::ZERO,
+                    Some(ui.ctx()),
+                    |f| std::fs::create_dir_all(f).map_err(|e| e.to_string()),
+                );
+                self.making = Some(making);
+            }
+            Outcome::Open
+        }
     }
 }
 
@@ -5464,6 +5559,10 @@ impl ExistingFiles {
                 "and {n} other files",
             )
         });
+        if calm() {
+            return self.calm(ctx, more.as_deref());
+        }
+        calm_msg::leave("Files already there", Nth::FIRST);
         question(
             ctx,
             "existing-files",

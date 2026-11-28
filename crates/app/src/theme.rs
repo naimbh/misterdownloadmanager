@@ -257,10 +257,14 @@ pub fn follow_system(ctx: &egui::Context) -> bool {
 /// (gamma 0.75, matched by measuring the ink of the prototype's and Calm's text). Dark mode and
 /// Classic keep [`apply_mode`]'s rendering. Run each frame; changes the atlas only on a change.
 pub fn calm_text_weight(ctx: &egui::Context, calm: bool) {
-    let tf = if dark_surface() {
+    let tf = if dark_surface() && calm {
+        // A touch heavier than egui's dark default (about gamma 0.5): Geist on a dark page
+        // read thin on a Retina screen.
+        egui::epaint::FontColorTransferFunction::Gamma(0.42)
+    } else if dark_surface() {
         egui::epaint::FontColorTransferFunction::DARK_MODE_DEFAULT
     } else if calm {
-        egui::epaint::FontColorTransferFunction::Gamma(0.75)
+        egui::epaint::FontColorTransferFunction::Gamma(0.62)
     } else {
         egui::epaint::FontColorTransferFunction::LIGHT_MODE_DEFAULT
     };

@@ -398,9 +398,9 @@ struct CalmState {
 const SIDE_W: f32 = 236.0;
 const BAR_H: f32 = 52.0;
 const FOOT_H: f32 = 27.0;
-const ROW_H: f32 = 44.0;
+const ROW_H: f32 = 50.0;
 /// A running download's card (a flat row is `ROW_H`), 5 apart.
-const CARD_H: f32 = 46.0;
+const CARD_H: f32 = 52.0;
 
 /// A row of the list as Calm draws it, made before drawing (the model isn't borrowed while the
 /// list is laid out and clicked).
@@ -943,11 +943,11 @@ impl App {
                     side.left() + 20.0,
                     *y + 19.0,
                     &label.to_uppercase(),
-                    font(10.5),
+                    medium(11.0),
                     p.ink3,
-                    0.08,
+                    0.06,
                 );
-                *y += 31.0;
+                *y += 32.0;
             };
             let count = |v: View| self.items.iter().filter(|i| self.in_view(v, i)).count();
             let nav = |ui: &Ui,
@@ -962,7 +962,7 @@ impl App {
                        chosen: &mut Option<(Cmd, Option<u64>)>,
                        cur_view: &mut View| {
                 let r =
-                    Rect::from_min_size(pos2(side.left() + 10.0, *y), vec2(side_w - 20.0, 29.0));
+                    Rect::from_min_size(pos2(side.left() + 10.0, *y), vec2(side_w - 20.0, 32.0));
                 let resp = ui.interact(r, Id::unique(("calm-nav", key)), Sense::click());
                 let current = view.is_some_and(|v| v == *cur_view);
                 if current {
@@ -984,14 +984,14 @@ impl App {
                     key,
                     icon,
                     ic_ink,
-                    Rect::from_center_size(pos2(r.left() + 18.0, r.center().y), vec2(15.0, 15.0)),
+                    Rect::from_center_size(pos2(r.left() + 18.0, r.center().y), vec2(16.5, 16.5)),
                     1.8,
                 );
                 text_mid(
                     &painter,
                     r.left() + 35.0,
                     r.center().y,
-                    &[(label, 12.5, fg)],
+                    &[(label, 13.5, fg)],
                     r.width() - 70.0,
                     current,
                 );
@@ -1000,7 +1000,7 @@ impl App {
                         pos2(r.right() - 10.0, r.center().y),
                         Align2::RIGHT_CENTER,
                         n.to_string(),
-                        font(11.5),
+                        font(12.0),
                         if current { p.accent_text } else { p.ink3 },
                     );
                 }
@@ -1012,7 +1012,7 @@ impl App {
                         *chosen = Some((c, None));
                     }
                 }
-                *y += 30.0;
+                *y += 33.0;
             };
             let mut cur = self.view;
             // i18n: Calm sidebar: section heading for the views of the list
@@ -3785,8 +3785,8 @@ fn draw_row(
     // File icon.
     // The prototype's tile: 25.7 × 30, 9 from the row's left, centred.
     let icon = Rect::from_min_size(
-        pos2(rr.left() + 9.1, rr.center().y - 15.0),
-        vec2(25.7, 30.0),
+        pos2(rr.left() + 9.0, rr.center().y - 16.0),
+        vec2(27.4, 32.0),
     );
     paint_file_icon(ui, lp, icon, &r.name);
     // Status column and the row's buttons.
@@ -3794,15 +3794,15 @@ fn draw_row(
     let acts_w = if mini { 0.0 } else { 60.0 };
     // As the prototype's grid: the buttons' 60, a 10 gap, the row's 8 padding.
     let status_right = rr.right() - acts_w - if mini { 10.0 } else { 18.0 };
-    let text_left = rr.left() + 45.0;
+    let text_left = rr.left() + 48.0;
     let text_right = status_right - if mini { 96.0 } else { 150.0 };
     let cy = rr.center().y;
     let name_w = (text_right - text_left).max(40.0);
     text_mid(
         lp,
         text_left,
-        cy - 8.0,
-        &[(r.name.as_str(), 13.0, p.ink)],
+        cy - 9.5,
+        &[(r.name.as_str(), 14.0, p.ink)],
         name_w,
         Weight::Medium,
     );
@@ -3811,27 +3811,27 @@ fn draw_row(
     let mut meta: Vec<(String, f32, Color32)> = Vec::new();
     let num = |meta: &mut Vec<(String, f32, Color32)>, b: u64| {
         let (n, u) = bytes(b);
-        meta.push((n, 11.5, p.ink2));
-        meta.push((format!(" {u}"), 10.5, p.ink3));
+        meta.push((n, 12.5, p.ink2));
+        meta.push((format!(" {u}"), 11.0, p.ink3));
     };
     let dot = |meta: &mut Vec<(String, f32, Color32)>| {
-        meta.push(("  ·  ".into(), 11.5, alpha(p.ink3, 0.7)))
+        meta.push(("  ·  ".into(), 12.5, alpha(p.ink3, 0.7)))
     };
     // The prototype's numbers (bright ones) are medium; units and words regular.
     match r.status {
         Status::Downloading | Status::Stopped => {
             num(&mut meta, r.done);
             if let Some(s) = r.size {
-                meta.push((format!(" {} ", crate::i18n::t("of")), 11.0, p.ink3));
+                meta.push((format!(" {} ", crate::i18n::t("of")), 12.0, p.ink3));
                 num(&mut meta, s);
             }
             dot(&mut meta);
             if r.status == Status::Downloading && r.live {
-                meta.push((mb(r.rate), 11.5, p.ink2));
-                meta.push((" MB/s".into(), 10.5, p.ink3));
+                meta.push((mb(r.rate), 12.5, p.ink2));
+                meta.push((" MB/s".into(), 11.0, p.ink3));
             } else {
                 // i18n: Calm list: a stopped download's details
-                meta.push((crate::i18n::t("paused").to_owned(), 11.5, p.ink3));
+                meta.push((crate::i18n::t("paused").to_owned(), 12.0, p.ink3));
             }
         }
         Status::Error => meta.push((r.error.clone(), 11.5, p.bad)),
@@ -3851,7 +3851,7 @@ fn draw_row(
             num(&mut meta, r.size.unwrap_or(r.done));
             if !r.finished.is_empty() {
                 dot(&mut meta);
-                meta.push((r.finished.clone(), 11.5, p.ink3));
+                meta.push((r.finished.clone(), 12.0, p.ink3));
             }
         }
     }
@@ -3865,7 +3865,7 @@ fn draw_row(
             (t.as_str(), *s, *c, w)
         })
         .collect();
-    let meta_w = text_mid_w(lp, text_left, cy + 9.0, &refs, name_w * 0.7);
+    let meta_w = text_mid_w(lp, text_left, cy + 10.5, &refs, name_w * 0.7);
     // The source: a lock for https on a running row, a badge, the domain (and the path while
     // it downloads), copied on click.
     let mut sx = text_left + meta_w;
@@ -3878,12 +3878,12 @@ fn draw_row(
                 "lock",
                 ic::LOCK,
                 p.ok,
-                Rect::from_center_size(pos2(sx + 6.0, cy + 9.0), vec2(11.0, 11.0)),
+                Rect::from_center_size(pos2(sx + 6.0, cy + 10.5), vec2(11.0, 11.0)),
                 2.0,
             );
             sx += 15.0;
         }
-        let badge = Rect::from_center_size(pos2(sx + 6.5, cy + 9.0), vec2(13.0, 13.0));
+        let badge = Rect::from_center_size(pos2(sx + 6.5, cy + 10.5), vec2(13.0, 13.0));
         lp.rect_filled(badge, CornerRadius::same(4), p.accent);
         paint_icon(
             ui,
@@ -3897,14 +3897,14 @@ fn draw_row(
         sx += 18.0;
         let parts: Vec<(&str, f32, Color32, Weight)> = if card {
             vec![
-                (host.as_str(), 11.5, p.ink2, Weight::Medium),
-                (path.as_str(), 11.5, p.ink3, Weight::Regular),
+                (host.as_str(), 12.0, p.ink2, Weight::Medium),
+                (path.as_str(), 12.0, p.ink3, Weight::Regular),
             ]
         } else {
-            vec![(host.as_str(), 11.5, p.ink3, Weight::Regular)]
+            vec![(host.as_str(), 12.0, p.ink3, Weight::Regular)]
         };
-        let sw = text_mid_w(lp, sx, cy + 9.0, &parts, text_right - sx);
-        let src_r = Rect::from_min_max(pos2(badge.left(), cy + 2.0), pos2(sx + sw, cy + 16.0));
+        let sw = text_mid_w(lp, sx, cy + 10.5, &parts, text_right - sx);
+        let src_r = Rect::from_min_max(pos2(badge.left(), cy + 3.5), pos2(sx + sw, cy + 17.5));
         let sresp = ui.interact(src_r, Id::unique(("calm-src", r.id)), Sense::click());
         if sresp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);

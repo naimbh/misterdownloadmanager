@@ -3964,6 +3964,22 @@ impl App {
                 }
             }
             "delete-completed" => self.run(Cmd::DeleteCompleted, None, ctx),
+            // The message boxes and questions (screenshots of their Calm look): Redownload's
+            // question on the first download, a notice, and Download limits' notice.
+            "ask-redownload" if first.is_some() => self.run(Cmd::Redownload, first, ctx),
+            "notice" => {
+                self.notice = Some(cant_move_notice(&crate::i18n::fmt(
+                    crate::i18n::t("The folder could not be created: {error}"),
+                    &[("error", "Permission denied")],
+                )));
+            }
+            "limit-notice" => {
+                self.limit_notice = Some(dialogs::LimitNotice::new(
+                    500,
+                    4,
+                    std::time::Duration::from_secs(5400),
+                ));
+            }
             // File Properties' Refresh download address on the first download, OK pressed:
             // `properties-address:<address>` (checks of a slow disk: the window never waits for
             // its resume state to be rewritten).
@@ -14163,6 +14179,7 @@ impl App {
         // The windows that come up by themselves wait while a full-screen app, a presentation or
         // the locked screen is on (#1773): the system asked, each such window below asks whether
         // it may show, and those no longer asked for leave the line at the end.
+        crate::dialogs::set_calm(self.settings.interface == "calm");
         let now = Instant::now();
         self.hold.on = self.settings.hold_popups;
         self.hold.begin(now, crate::hold::system);
