@@ -539,12 +539,23 @@ pub(crate) fn tip(ui: &Ui, p: &Pal, anchor: Rect, text: &str) {
         egui::Order::Tooltip,
         Id::unique("calm-tip"),
     ));
-    let g = painter.layout_no_wrap(text.to_owned(), font(11.5), p.tip_ink);
-    let size = g.size() + vec2(16.0, 8.0);
     let screen = ui.ctx().content_rect();
+    // A long address wraps (three lines at most) so the tip never gets wider than the window.
+    let mut job = egui::text::LayoutJob::simple(
+        text.to_owned(),
+        font(11.5),
+        p.tip_ink,
+        (screen.width() - 24.0).clamp(40.0, 520.0),
+    );
+    job.wrap.max_rows = 3;
+    job.wrap.break_anywhere = true;
+    let g = painter.layout_job(job);
+    let size = g.size() + vec2(16.0, 8.0);
     let mut at = pos2(anchor.center().x - size.x / 2.0, anchor.bottom() + 6.0);
+    // min then max, not clamp: clamp panics if the window is narrower than the tip.
     at.x =
-        at.x.clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
+        at.x.min(screen.right() - size.x - 4.0)
+            .max(screen.left() + 4.0);
     let r = Rect::from_min_size(at, size);
     painter.rect_filled(
         r.translate(vec2(0.0, 2.0)),
@@ -3737,7 +3748,7 @@ fn draw_row(
             StrokeKind::Inside,
         );
         if let Some(f) = r.frac.filter(|_| r.status != Status::Error) {
-            let fw = (rr.width() * f as f32).clamp(0.0, rr.width());
+            let fw = (rr.width() * f as f32).min(rr.width()).max(0.0);
             if fw > 1.0 {
                 let fill = Rect::from_min_size(rr.min, vec2(fw, rr.height()));
                 let fc = if alt { alpha(p.accent, 0.15) } else { p.soft };
@@ -4015,4 +4026,29 @@ fn draw_row(
         return Some(RowEvent::Click(toggle));
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tip for a very long address in a narrow window used to panic in `clamp`.
+    #[test]
+    fn a_long_tip_in_a_narrow_window_does_not_panic() {
+        let ctx = egui::Context::default();
+        let p = pal();
+        let long = format!("https://example.com/{}", "a".repeat(4000));
+        for width in [120.0, 300.0, 900.0] {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 200.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                let anchor = Rect::from_min_size(pos2(10.0, 10.0), vec2(40.0, 16.0));
+                tip(ui, &p, anchor, &long);
+                tip(ui, &p, anchor, "short");
+            });
+            out.textures_delta.clear();
+        }
+    }
 }
