@@ -2088,13 +2088,18 @@ fn font_definitions(code: &str, all: bool) -> egui::FontDefinitions {
             }
         }
     }
-    // Calm's own type (View → Interface → Calm): Geist, bundled, regular and semibold, each a
+    // Calm's own type (View → Interface → Calm): Geist, bundled, regular, medium and semibold, each a
     // family of its own; the scripts and symbols below follow it as everywhere.
     for (key, family, bytes) in [
         (
             "geist",
             "calm",
             &include_bytes!("../assets/fonts/geist/Geist-Regular.ttf")[..],
+        ),
+        (
+            "geist-medium",
+            "calm-medium",
+            &include_bytes!("../assets/fonts/geist/Geist-Medium.ttf")[..],
         ),
         (
             "geist-semibold",

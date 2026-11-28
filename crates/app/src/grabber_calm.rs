@@ -508,7 +508,7 @@ impl Grabber {
         let name = crate::i18n::isolate(&pk.name);
         let max = row.right() - 12.0 - what_w - 12.0 - nx;
         let g =
-            crate::app::calm::line_galley_in(&painter, &[(name.as_str(), 13.0, p.ink)], max, true);
+            crate::app::calm::line_galley_in(&painter, &[(name.as_str(), 13.0, p.ink)], max, crate::app::calm::Weight::Medium);
         let nr = Rect::from_min_size(pos2(nx, (cy - g.size().y / 2.0).round()), g.size());
         let cut = g.elided;
         painter.galley(nr.min, g, p.ink);

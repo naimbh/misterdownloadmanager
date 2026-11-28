@@ -167,7 +167,10 @@ pub(crate) fn paint_icon(
     rect: Rect,
     stroke: f32,
 ) {
-    let src = icon_source(name, body, ink, stroke);
+    // The SVG gets the opaque colour and the image its transparency: a see-through ink written
+    // into the SVG as #rrggbb came out dark (its channels are premultiplied).
+    let [r, g, b, a] = ink.to_srgba_unmultiplied();
+    let src = icon_source(name, body, Color32::from_rgb(r, g, b), stroke);
     let img = egui::Image::new(src);
     if let Ok(egui::load::TexturePoll::Ready { texture }) = img.load_for_size(ui.ctx(), rect.size())
     {
@@ -175,7 +178,7 @@ pub(crate) fn paint_icon(
             texture.id,
             rect,
             Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-            Color32::WHITE,
+            Color32::from_white_alpha(a),
         );
     }
 }
@@ -227,7 +230,12 @@ pub(crate) fn font(size: f32) -> FontId {
     FontId::new(size, egui::FontFamily::Name("calm".into()))
 }
 
-/// Calm's semibold (titles, names, the speed).
+/// Calm's medium (names, hosts, counts: the prototype's weight 500).
+pub(crate) fn medium(size: f32) -> FontId {
+    FontId::new(size, egui::FontFamily::Name("calm-medium".into()))
+}
+
+/// Calm's semibold (titles, the speed).
 pub(crate) fn bold(size: f32) -> FontId {
     FontId::new(size, egui::FontFamily::Name("calm-semibold".into()))
 }
@@ -241,18 +249,51 @@ pub(crate) fn line_galley(
     line_galley_in(p, parts, max_w, false)
 }
 
+/// A text's weight: `true` is semibold and `false` regular, as before Medium came.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Weight {
+    Regular,
+    Medium,
+    Bold,
+}
+
+impl From<bool> for Weight {
+    fn from(b: bool) -> Self {
+        if b { Weight::Bold } else { Weight::Regular }
+    }
+}
+
 pub(crate) fn line_galley_in(
     p: &egui::Painter,
     parts: &[(&str, f32, Color32)],
     max_w: f32,
-    strong: bool,
+    strong: impl Into<Weight>,
+) -> Arc<egui::Galley> {
+    let w = strong.into();
+    let parts: Vec<(&str, f32, Color32, Weight)> =
+        parts.iter().map(|(t, s, c)| (*t, *s, *c, w)).collect();
+    line_galley_w(p, &parts, max_w)
+}
+
+/// One line of text in sections, each with its own weight, cut with "…" past `max_w`.
+pub(crate) fn line_galley_w(
+    p: &egui::Painter,
+    parts: &[(&str, f32, Color32, Weight)],
+    max_w: f32,
 ) -> Arc<egui::Galley> {
     let mut job = LayoutJob::default();
-    for (t, s, c) in parts {
+    for (t, s, c, w) in parts {
         job.append(
             t,
             0.0,
-            TextFormat::simple(if strong { bold(*s) } else { font(*s) }, *c),
+            TextFormat::simple(
+                match w {
+                    Weight::Regular => font(*s),
+                    Weight::Medium => medium(*s),
+                    Weight::Bold => bold(*s),
+                },
+                *c,
+            ),
         );
     }
     job.wrap = TextWrapping {
@@ -271,9 +312,24 @@ pub(crate) fn text_mid(
     cy: f32,
     parts: &[(&str, f32, Color32)],
     max_w: f32,
-    bold: bool,
+    bold: impl Into<Weight>,
 ) -> f32 {
     let g = line_galley_in(p, parts, max_w, bold);
+    let at = pos2(x, (cy - g.size().y / 2.0).round());
+    let w = g.size().x;
+    p.galley(at, g, Color32::WHITE);
+    w
+}
+
+/// As `text_mid`, each section with its own weight.
+pub(crate) fn text_mid_w(
+    p: &egui::Painter,
+    x: f32,
+    cy: f32,
+    parts: &[(&str, f32, Color32, Weight)],
+    max_w: f32,
+) -> f32 {
+    let g = line_galley_w(p, parts, max_w);
     let at = pos2(x, (cy - g.size().y / 2.0).round());
     let w = g.size().x;
     p.galley(at, g, Color32::WHITE);
@@ -422,72 +478,83 @@ pub(crate) fn file_ext_label(name: &str) -> String {
     e.chars().take(4).collect::<String>().to_uppercase()
 }
 
-pub(crate) fn paper_glyph(kind: &str) -> &'static str {
+/// The kind's symbol on the paper, as the prototype draws it (24 × 28 units, its own strokes).
+pub(crate) fn paper_glyph(kind: &str, c: &str) -> String {
     match kind {
-        "disc" => {
-            r#"<circle cx="12" cy="11" r="4.6"/><circle cx="12" cy="11" r="1.3" fill="currentColor"/>"#
-        }
-        "app" => {
-            r#"<rect x="8" y="7" width="8" height="8" rx="2"/><path d="M12 8.8v3.8m-1.6-1.6L12 12.6l1.6-1.6"/>"#
-        }
-        "video" => {
-            r#"<rect x="7.4" y="7.2" width="9.2" height="7.6" rx="1.6"/><path d="M11 9.3v3.4l2.8-1.7z" fill="currentColor"/>"#
-        }
-        "audio" => {
-            r#"<path d="M10.6 14V8.4l4.4-1v5.2"/><circle cx="9.5" cy="14" r="1.4" fill="currentColor"/><circle cx="13.9" cy="12.7" r="1.4" fill="currentColor"/>"#
-        }
-        "data" => {
-            r#"<rect x="7.6" y="7.2" width="8.8" height="7.6" rx="1.2"/><path d="M7.6 9.8h8.8M7.6 12.3h8.8M10.6 7.2v7.6"/>"#
-        }
-        "archive" => {
-            r#"<path d="M12 5.6v1.4M12 8.2v1.4M12 10.8v1.2"/><rect x="10.6" y="12" width="2.8" height="3.2" rx=".8"/>"#
-        }
-        _ => r#"<path d="M8.2 8h7.6M8.2 10.4h7.6M8.2 12.8h5"/>"#,
+        "disc" => format!(
+            r#"<circle cx="12" cy="11" r="4.6" fill="none" stroke="{c}" stroke-width="1.4"/><circle cx="12" cy="11" r="1.3" fill="{c}"/>"#
+        ),
+        "app" => format!(
+            r#"<rect x="8" y="7" width="8" height="8" rx="2" fill="none" stroke="{c}" stroke-width="1.4"/><path d="M12 8.8v3.8m-1.6-1.6L12 12.6l1.6-1.6" fill="none" stroke="{c}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>"#
+        ),
+        "video" => format!(
+            r#"<rect x="7.4" y="7.2" width="9.2" height="7.6" rx="1.6" fill="none" stroke="{c}" stroke-width="1.3"/><path d="M11 9.3v3.4l2.8-1.7z" fill="{c}"/>"#
+        ),
+        "audio" => format!(
+            r#"<path d="M10.6 14V8.4l4.4-1v5.2" fill="none" stroke="{c}" stroke-width="1.3" stroke-linejoin="round"/><circle cx="9.5" cy="14" r="1.4" fill="{c}"/><circle cx="13.9" cy="12.7" r="1.4" fill="{c}"/>"#
+        ),
+        "data" => format!(
+            r#"<rect x="7.6" y="7.2" width="8.8" height="7.6" rx="1.2" fill="none" stroke="{c}" stroke-width="1.2"/><path d="M7.6 9.8h8.8M7.6 12.3h8.8M10.6 7.2v7.6" stroke="{c}" stroke-width="1"/>"#
+        ),
+        "archive" => format!(
+            r#"<path d="M12 5.6v1.4M12 8.2v1.4M12 10.8v1.2" stroke="{c}" stroke-width="1.6"/><rect x="10.6" y="12" width="2.8" height="3.2" rx=".8" fill="none" stroke="{c}" stroke-width="1.2"/>"#
+        ),
+        _ => format!(
+            r#"<path d="M8.2 8h7.6M8.2 10.4h7.6M8.2 12.8h5" stroke="{c}" stroke-width="1.3" stroke-linecap="round"/>"#
+        ),
     }
 }
 
-/// The list's file icon: a sheet of paper with a folded corner, the kind's symbol and a band
-/// with the extension.
+/// The list's file icon, as the prototype draws it: a sheet of paper (white to light grey) with
+/// a folded corner, the kind's symbol, a band with the extension, and a soft shadow under it.
+/// `rect` is the paper's box (24 × 28 units); the shadow falls just outside it.
 pub(crate) fn paint_file_icon(ui: &Ui, p: &egui::Painter, rect: Rect, name: &str) {
+    use std::cell::RefCell;
+    thread_local! {
+        static MADE: RefCell<HashMap<String, egui::ImageSource<'static>>> = RefCell::default();
+    }
     let (col, kind) = file_kind(name);
-    let col = hex(col);
-    let w = rect.width();
-    let s = w / 22.0;
-    let o = rect.min;
-    let paper = vec![
-        o + vec2(2.0 * s, 0.0),
-        o + vec2(14.5 * s, 0.0),
-        o + vec2(20.0 * s, 5.5 * s),
-        o + vec2(20.0 * s, rect.height()),
-        o + vec2(2.0 * s, rect.height()),
-    ];
-    p.add(egui::Shape::convex_polygon(
-        paper.clone(),
-        hex(0xf6f7fa),
-        Stroke::new(0.6, alpha(Color32::BLACK, 0.18)),
-    ));
-    p.add(egui::Shape::convex_polygon(
-        vec![
-            o + vec2(14.5 * s, 0.0),
-            o + vec2(20.0 * s, 5.5 * s),
-            o + vec2(14.5 * s, 5.5 * s),
-        ],
-        hex(0xcdd2db),
-        Stroke::NONE,
-    ));
-    let glyph = Rect::from_center_size(o + vec2(11.0 * s, 10.5 * s), vec2(13.0 * s, 13.0 * s));
-    paint_icon(ui, p, kind, paper_glyph(kind), col, glyph, 1.6);
-    let band = Rect::from_min_max(
-        o + vec2(2.0 * s, rect.height() - 7.5 * s),
-        o + vec2(20.0 * s, rect.height() - 1.0 * s),
-    );
-    p.rect_filled(band, CornerRadius::same(2), col);
+    let c = format!("#{col:06x}");
+    let key = format!("{kind}-{col:06x}");
+    let src = MADE.with(|m| {
+        if let Some(s) = m.borrow().get(&key) {
+            return s.clone();
+        }
+        // Two units of room on every side for the shadow (the prototype's drop-shadow 0 1px 1.5px).
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 28 32"><defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e7eaf0"/></linearGradient><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0.93" stdDeviation="0.7" flood-color="#000" flood-opacity="0.3"/></filter></defs><g filter="url(#sh)"><path d="M4.5 1h11L21 6.5V25a2 2 0 0 1-2 2H4.5a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="url(#pg)" stroke="rgba(0,0,0,.18)" stroke-width=".6"/></g><path d="M15.5 1v4a1.5 1.5 0 0 0 1.5 1.5h4z" fill="#cdd2db"/>{}<rect x="2.5" y="18.4" width="18.5" height="6.8" rx="1.4" fill="{c}"/></svg>"##,
+            paper_glyph(kind, &c)
+        );
+        let src = egui::ImageSource::Bytes {
+            uri: format!("bytes://mdm/calm/file-{key}.svg").into(),
+            bytes: egui::load::Bytes::Shared(Arc::from(svg.into_bytes().into_boxed_slice())),
+        };
+        m.borrow_mut().insert(key, src.clone());
+        src
+    });
+    let u = vec2(rect.width() / 24.0, rect.height() / 28.0);
+    let full = Rect::from_min_max(rect.min - u * 2.0, rect.max + u * 2.0);
+    let img = egui::Image::new(src);
+    if let Ok(egui::load::TexturePoll::Ready { texture }) = img.load_for_size(ui.ctx(), full.size())
+    {
+        p.image(
+            texture.id,
+            full,
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    }
+    // The extension: bold, white, letter-spaced, on the band (the prototype's 5.2 units, 700).
     let label = file_ext_label(name);
-    p.text(
-        band.center() + vec2(0.0, 0.3),
-        Align2::CENTER_CENTER,
-        label,
-        FontId::proportional(5.6 * s),
+    let mut job = LayoutJob::default();
+    let mut fmt = TextFormat::simple(bold(5.2 * u.y), Color32::WHITE);
+    fmt.extra_letter_spacing = 0.2 * u.y;
+    job.append(&label, 0.0, fmt);
+    let g = p.layout_job(job);
+    let band_c = rect.min + vec2(11.75 * u.x, 21.8 * u.y);
+    p.galley(
+        pos2(band_c.x - g.size().x / 2.0, (band_c.y - g.size().y / 2.0).round()),
+        g,
         Color32::WHITE,
     );
 }
@@ -952,10 +1019,11 @@ impl App {
             section(&painter, &mut y, crate::i18n::t("Library"));
             let lib = [
                 ("all", crate::i18n::t("All"), ic::ALL, View::All),
-                // i18n: Calm sidebar: downloads not finished yet (running, stopped, waiting)
+                // The prototype's "Downloading": everything not finished (counted without the
+                // ones waiting in the queue, which Up next counts).
                 (
                     "unfinished",
-                    crate::i18n::t("In progress"),
+                    crate::i18n::t("Downloading"),
                     ic::BOLT,
                     View::Unfinished(None),
                 ),
@@ -974,7 +1042,17 @@ impl App {
                     View::Finished(None),
                 ),
             ];
-            let lib_counts: Vec<usize> = lib.iter().map(|(.., v)| count(*v)).collect();
+            let lib_counts: Vec<usize> = lib
+                .iter()
+                .map(|(.., v)| match v {
+                    View::Unfinished(None) => self
+                        .items
+                        .iter()
+                        .filter(|i| !matches!(i.status, Status::Complete | Status::Queued))
+                        .count(),
+                    _ => count(*v),
+                })
+                .collect();
             for ((k, l, i, v), n) in lib.iter().zip(lib_counts) {
                 nav(
                     ui,
@@ -1101,8 +1179,8 @@ impl App {
                 && side.bottom() - y > 90.0
             {
                 let card = Rect::from_min_max(
-                    pos2(side.left() + 12.0, side.bottom() - 68.0),
-                    pos2(side.right() - 12.0, side.bottom() - 12.0),
+                    pos2(side.left() + 12.0, side.bottom() - 73.0),
+                    pos2(side.right() - 12.0, side.bottom() - 17.0),
                 );
                 // A soft card, as in the prototype.
                 painter.rect(
@@ -1122,7 +1200,7 @@ impl App {
                 text_mid(
                     &painter,
                     card.left() + 14.0,
-                    card.top() + 10.0,
+                    card.top() + 8.5,
                     &[(disk.as_str(), 11.5, p.ink2)],
                     card.width() * 0.6,
                     false,
@@ -1131,7 +1209,7 @@ impl App {
                 let full_txt =
                     crate::i18n::fmt(crate::i18n::t("{n}% full"), &[("n", &pct.to_string())]);
                 painter.text(
-                    pos2(card.right() - 14.0, card.top() + 10.0),
+                    pos2(card.right() - 14.0, card.top() + 8.5),
                     Align2::RIGHT_CENTER,
                     full_txt,
                     bold(11.5),
@@ -1215,7 +1293,7 @@ impl App {
             if hot {
                 tip(ui, &p, r, label);
             }
-            let ink = if enabled { ink } else { alpha(ink, 0.35) };
+            // As the prototype: every tool in its colour, whether or not it applies right now.
             paint_icon(ui, &painter, key, icon, ink, r.shrink(6.0), 1.8);
             *x += 32.0;
             enabled && resp.clicked()
@@ -1503,14 +1581,20 @@ impl App {
                 )
             };
             let tw = painter
-                .layout_no_wrap(t.clone(), bold(13.0), Color32::WHITE)
+                .layout_no_wrap(t.clone(), medium(13.0), Color32::WHITE)
                 .size()
                 .x;
             let sw = text_width(&painter, &s, 12.0);
-            let w = 6.0 + 28.0 + 12.0 + tw + 12.0 + sw + 13.0;
-            let r = Rect::from_center_size(
-                pos2(main.center().x, island_y + 19.0),
-                vec2(w.min(main.width() - 40.0), 38.0),
+            // Idle, the prototype's island has no ring: 14 of padding each side, 35 high.
+            let idle = running_n == 0;
+            let (w, h) = if idle {
+                (14.0 + tw + 12.0 + sw + 14.0, 35.0)
+            } else {
+                (6.0 + 28.0 + 12.0 + tw + 12.0 + sw + 13.0, 38.0)
+            };
+            let r = Rect::from_min_size(
+                pos2(main.center().x - w.min(main.width() - 40.0) / 2.0, island_y),
+                vec2(w.min(main.width() - 40.0), h),
             );
             island_rect = r;
             let ir = ui.interact(r, Id::unique("calm-island"), Sense::click());
@@ -1522,12 +1606,14 @@ impl App {
             }
             painter.rect_filled(
                 r.translate(vec2(0.0, 3.0)),
-                CornerRadius::same(19),
+                CornerRadius::same((h / 2.0) as u8),
                 alpha(Color32::BLACK, if p.dark { 0.35 } else { 0.18 }),
             );
-            painter.rect_filled(r, CornerRadius::same(19), p.island);
+            painter.rect_filled(r, CornerRadius::same((h / 2.0) as u8), p.island);
             let rc = pos2(r.left() + 6.0 + 14.0, r.center().y);
-            painter.circle_stroke(rc, 12.0, Stroke::new(4.0, alpha(p.island_ink2, 0.30)));
+            if !idle {
+                painter.circle_stroke(rc, 12.0, Stroke::new(4.0, alpha(p.island_ink2, 0.30)));
+            }
             if running_n > 0 && overall > 0.0 {
                 let pts = arc_points(
                     rc,
@@ -1549,14 +1635,14 @@ impl App {
                     2.2,
                 );
             }
-            let tx = r.left() + 6.0 + 28.0 + 12.0;
+            let tx = r.left() + if idle { 14.0 } else { 6.0 + 28.0 + 12.0 };
             text_mid(
                 &painter,
                 tx,
                 r.center().y,
                 &[(t.as_str(), 13.0, p.island_ink)],
                 tw + 2.0,
-                true,
+                Weight::Medium,
             );
             text_mid(
                 &painter,
@@ -1570,7 +1656,7 @@ impl App {
 
         if !mini {
             // ---- title, summary and speed ------------------------------------------------------
-            let head_top = island_y + 38.0; // the island's bottom
+            let head_top = island_y + 34.0; // the prototype's head: its title centred 94 below the toolbar's top
             let title = self.view_title();
             tracked(
                 &painter,
@@ -1759,14 +1845,14 @@ impl App {
         let list_top = if mini {
             island_y + 42.0 // the island and a little room
         } else {
-            island_y + 38.0 + 94.0 // under the head and the wave
+            island_y + 34.0 + 94.0 // under the head and the wave
         };
         let list_rect = Rect::from_min_max(
             pos2(main.left(), list_top),
             pos2(main.right(), main.bottom() - FOOT_H),
         );
         let shown: Vec<&Item> = self.view_items();
-        let infos: Vec<RowInfo> = shown
+        let mut infos: Vec<RowInfo> = shown
             .iter()
             .map(|it| RowInfo {
                 id: it.id,
@@ -1784,6 +1870,10 @@ impl App {
             })
             .collect();
         drop(shown);
+        // Unsorted, the newest first (the prototype's "Date added ↓").
+        if self.list.sort.is_none() {
+            infos.reverse();
+        }
         let ids: Vec<u64> = infos.iter().map(|r| r.id).collect();
         self.selection.retain(&ids);
         let groups = [Group::Active, Group::Next, Group::Done];
@@ -1795,7 +1885,7 @@ impl App {
         child.set_clip_rect(list_rect);
         let mut row_events: Vec<(u64, RowEvent)> = Vec::new();
         let mut sort_at: Option<Pos2> = None;
-        let (sort_col, sort_asc) = self.list.sort.unwrap_or((super::list::ADDED, true));
+        let (sort_col, sort_asc) = self.list.sort.unwrap_or((super::list::ADDED, false));
         let sort_name = match sort_col {
             0 => crate::i18n::t("Name"),
             2 => crate::i18n::t("Size"),
@@ -2176,7 +2266,7 @@ impl App {
     fn view_title(&self) -> String {
         match self.view {
             View::All => crate::i18n::t("All").to_owned(),
-            View::Unfinished(None) => crate::i18n::t("In progress").to_owned(),
+            View::Unfinished(None) => crate::i18n::t("Downloading").to_owned(),
             View::Finished(None) => crate::i18n::t("Finished").to_owned(),
             View::Unfinished(Some(c)) | View::Finished(Some(c)) | View::Cat(c) => {
                 category_name(c).to_owned()
@@ -2583,7 +2673,7 @@ fn island_pop(
                     y + 10.0,
                     &[(name.as_str(), 12.5, p.ink)],
                     w - 48.0 - lw,
-                    true,
+                    Weight::Medium,
                 );
                 pt.text(
                     pos2(card.right() - 16.0, y + 10.0),
@@ -3050,7 +3140,7 @@ impl App {
                                 row.center().y - 7.0,
                                 &[(name, 13.0, p.ink)],
                                 w - 140.0,
-                                true,
+                                Weight::Medium,
                             );
                             // i18n: Calm's command bar: under a pasted link's file name
                             text_mid(
@@ -3465,9 +3555,10 @@ fn draw_row(
         }
     }
     // File icon.
+    // The prototype's tile: 25.7 × 30, 9 from the row's left, centred.
     let icon = Rect::from_min_size(
-        pos2(rr.left() + 10.0, rr.center().y - 13.0),
-        vec2(22.0, 26.0),
+        pos2(rr.left() + 9.1, rr.center().y - 15.0),
+        vec2(25.7, 30.0),
     );
     paint_file_icon(ui, lp, icon, &r.name);
     // Status column and the row's buttons.
@@ -3475,7 +3566,7 @@ fn draw_row(
     let acts_w = if mini { 0.0 } else { 60.0 };
     // As the prototype's grid: the buttons' 60, a 10 gap, the row's 8 padding.
     let status_right = rr.right() - acts_w - if mini { 10.0 } else { 18.0 };
-    let text_left = icon.right() + 12.0;
+    let text_left = rr.left() + 45.0;
     let text_right = status_right - if mini { 96.0 } else { 150.0 };
     let cy = rr.center().y;
     let name_w = (text_right - text_left).max(40.0);
@@ -3485,7 +3576,7 @@ fn draw_row(
         cy - 8.0,
         &[(r.name.as_str(), 13.0, p.ink)],
         name_w,
-        true,
+        Weight::Medium,
     );
     // The details line: numbers bright, units faint, then the source.
     let (host, path) = host_and_path(&r.url);
@@ -3498,6 +3589,7 @@ fn draw_row(
     let dot = |meta: &mut Vec<(String, f32, Color32)>| {
         meta.push(("  ·  ".into(), 11.5, alpha(p.ink3, 0.7)))
     };
+    // The prototype's numbers (bright ones) are medium; units and words regular.
     match r.status {
         Status::Downloading | Status::Stopped => {
             num(&mut meta, r.done);
@@ -3538,9 +3630,14 @@ fn draw_row(
     if !mini {
         dot(&mut meta);
     }
-    let refs: Vec<(&str, f32, Color32)> =
-        meta.iter().map(|(t, s, c)| (t.as_str(), *s, *c)).collect();
-    let meta_w = text_mid(lp, text_left, cy + 9.0, &refs, name_w * 0.7, false);
+    let refs: Vec<(&str, f32, Color32, Weight)> = meta
+        .iter()
+        .map(|(t, s, c)| {
+            let w = if *c == p.ink2 { Weight::Medium } else { Weight::Regular };
+            (t.as_str(), *s, *c, w)
+        })
+        .collect();
+    let meta_w = text_mid_w(lp, text_left, cy + 9.0, &refs, name_w * 0.7);
     // The source: a lock for https on a running row, a badge, the domain (and the path while
     // it downloads), copied on click.
     let mut sx = text_left + meta_w;
@@ -3570,12 +3667,15 @@ fn draw_row(
             2.4,
         );
         sx += 18.0;
-        let parts: Vec<(&str, f32, Color32)> = if card {
-            vec![(host.as_str(), 11.5, p.ink2), (path.as_str(), 11.5, p.ink3)]
+        let parts: Vec<(&str, f32, Color32, Weight)> = if card {
+            vec![
+                (host.as_str(), 11.5, p.ink2, Weight::Medium),
+                (path.as_str(), 11.5, p.ink3, Weight::Regular),
+            ]
         } else {
-            vec![(host.as_str(), 11.5, p.ink3)]
+            vec![(host.as_str(), 11.5, p.ink3, Weight::Regular)]
         };
-        let sw = text_mid(lp, sx, cy + 9.0, &parts, text_right - sx, false);
+        let sw = text_mid_w(lp, sx, cy + 9.0, &parts, text_right - sx);
         let src_r = Rect::from_min_max(pos2(badge.left(), cy + 2.0), pos2(sx + sw, cy + 16.0));
         let sresp = ui.interact(src_r, Id::unique(("calm-src", r.id)), Sense::click());
         if sresp.hovered() {
