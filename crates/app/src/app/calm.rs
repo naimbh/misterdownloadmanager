@@ -2110,9 +2110,8 @@ impl App {
         }
         if let Some((kind, pos, serial)) = self.popup {
             let (entries, target) = self.popup_entries(kind);
-            match crate::chrome::popup(
+            match calm_popup(
                 &ctx,
-                crate::chrome::MenuKind::Context,
                 &format!("popup-{serial}"),
                 pos,
                 &entries,
@@ -2286,6 +2285,249 @@ fn category_name(c: Category) -> &'static str {
         Category::Torrents => crate::i18n::t("Torrents"),
         _ => crate::i18n::t("General"),
     }
+}
+
+/// Calm's menus (right-click, the menu button, sort): the prototype's card, 25-point rows that
+/// light up in the accent, shortcuts on the right, submenus opening beside on hover. The same
+/// entries and results as [`crate::chrome::popup`].
+fn calm_popup(
+    ctx: &egui::Context,
+    id: &str,
+    pos: Pos2,
+    entries: &[crate::chrome::MenuEntry<Cmd>],
+    hint: &dyn Fn(&Cmd) -> Option<&'static str>,
+) -> crate::chrome::PopupResult<Cmd> {
+    use crate::chrome::{MenuEntry, PopupResult};
+    let p = pal();
+    let path_id = Id::unique(("calm-popup-path", id));
+    let mut path: Vec<usize> = ctx.data(|d| d.get_temp(path_id)).unwrap_or_default();
+    let mut result = PopupResult::Open;
+    let mut cards: Vec<Rect> = Vec::new();
+    let screen = ctx.content_rect();
+    // Each level: its entries, where it opens.
+    let mut level: &[MenuEntry<Cmd>] = entries;
+    let mut at = pos;
+    let mut depth = 0;
+    loop {
+        let shown = |l: &str| {
+            crate::chrome::plain(crate::chrome::without_shortcut(crate::i18n::tc("menu", l))).0
+        };
+        let painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            Id::unique(("calm-popup", id, depth)),
+        ));
+        let mut w: f32 = 200.0;
+        for e in level {
+            if let MenuEntry::Item(l, c, ..) | MenuEntry::Radio(l, c, ..) = e {
+                let hw = hint(c).map_or(0.0, |h| text_width(&painter, h, 11.5) + 18.0);
+                w = w.max(text_width(&painter, &shown(l), 12.5) + hw + 52.0);
+            } else if let MenuEntry::Sub(l, ..) = e {
+                w = w.max(text_width(&painter, &shown(l), 12.5) + 60.0);
+            }
+        }
+        w = w.min(360.0);
+        let h: f32 = 8.0
+            + level
+                .iter()
+                .map(|e| {
+                    if matches!(e, MenuEntry::Sep) {
+                        7.0
+                    } else {
+                        25.0
+                    }
+                })
+                .sum::<f32>();
+        let mut card = Rect::from_min_size(at, vec2(w, h));
+        if card.right() > screen.right() - 4.0 {
+            card = card.translate(vec2(screen.right() - 4.0 - card.right(), 0.0));
+        }
+        if card.bottom() > screen.bottom() - 4.0 {
+            card = card.translate(vec2(
+                0.0,
+                (screen.bottom() - 4.0 - card.bottom()).max(screen.top() + 4.0 - card.top()),
+            ));
+        }
+        cards.push(card);
+        let pointer = ctx.input(|i| i.pointer.hover_pos());
+        let clicked = ctx.input(|i| i.pointer.primary_released());
+        let mut next: Option<(usize, Pos2)> = None;
+        // Its own layer, which takes the clicks (nothing under the menu gets them).
+        egui::Area::new(Id::unique(("calm-popup-area", id, depth)))
+            .order(egui::Order::Foreground)
+            .fixed_pos(card.min)
+            .show(ctx, |ui| {
+                let _ = ui.allocate_rect(card, Sense::click());
+                let painter = ui.painter().clone();
+                painter.rect_filled(
+                    card.translate(vec2(0.0, 6.0)),
+                    CornerRadius::same(10),
+                    alpha(Color32::BLACK, if p.dark { 0.35 } else { 0.15 }),
+                );
+                painter.rect_filled(card, CornerRadius::same(10), p.bg);
+                painter.rect_stroke(
+                    card,
+                    CornerRadius::same(10),
+                    Stroke::new(1.0, p.line2),
+                    StrokeKind::Inside,
+                );
+                let mut y = card.top() + 4.0;
+                for (k, e) in level.iter().enumerate() {
+                    if matches!(e, MenuEntry::Sep) {
+                        painter.line_segment(
+                            [
+                                pos2(card.left() + 10.0, y + 3.5),
+                                pos2(card.right() - 10.0, y + 3.5),
+                            ],
+                            Stroke::new(1.0, p.line),
+                        );
+                        y += 7.0;
+                        continue;
+                    }
+                    let row = Rect::from_min_size(pos2(card.left() + 4.0, y), vec2(w - 8.0, 25.0));
+                    y += 25.0;
+                    let (label, enabled, checked, sub) = match e {
+                        MenuEntry::Item(l, _, en, ch) | MenuEntry::Radio(l, _, en, ch) => {
+                            (*l, *en, *ch, false)
+                        }
+                        MenuEntry::Sub(l, en, _) => (*l, *en, false, true),
+                        MenuEntry::Sep => unreachable!(),
+                    };
+                    let over = enabled && pointer.is_some_and(|q| row.contains(q));
+                    let open_here = sub && path.get(depth) == Some(&k);
+                    if over || open_here {
+                        painter.rect_filled(row, CornerRadius::same(6), p.accent);
+                    }
+                    let ink = if !enabled {
+                        alpha(p.ink3, 0.6)
+                    } else if over || open_here {
+                        Color32::WHITE
+                    } else {
+                        p.ink
+                    };
+                    let soft = if over || open_here {
+                        Color32::WHITE
+                    } else {
+                        p.ink3
+                    };
+                    if checked {
+                        paint_icon(
+                            ui,
+                            &painter,
+                            "check",
+                            ic::CHECK,
+                            ink,
+                            Rect::from_center_size(
+                                pos2(row.left() + 12.0, row.center().y),
+                                vec2(12.0, 12.0),
+                            ),
+                            2.4,
+                        );
+                    }
+                    text_mid(
+                        &painter,
+                        row.left() + 24.0,
+                        row.center().y,
+                        &[(shown(label).as_str(), 12.5, ink)],
+                        w - 70.0,
+                        false,
+                    );
+                    match e {
+                        MenuEntry::Item(_, c, ..) | MenuEntry::Radio(_, c, ..) => {
+                            if let Some(hk) = hint(c) {
+                                painter.text(
+                                    pos2(row.right() - 8.0, row.center().y),
+                                    Align2::RIGHT_CENTER,
+                                    mac_keys(hk),
+                                    font(11.5),
+                                    soft,
+                                );
+                            }
+                            if over && clicked {
+                                result = PopupResult::Chosen(*c);
+                            }
+                        }
+                        MenuEntry::Sub(..) => {
+                            painter.text(
+                                pos2(row.right() - 8.0, row.center().y),
+                                Align2::RIGHT_CENTER,
+                                "›",
+                                font(14.0),
+                                soft,
+                            );
+                            if over || open_here {
+                                next = Some((k, pos2(card.right() - 4.0, row.top() - 4.0)));
+                            }
+                        }
+                        MenuEntry::Sep => {}
+                    }
+                }
+            });
+        // Hovering a row of this level closes deeper levels than its own.
+        if let Some((k, _)) = next {
+            path.truncate(depth);
+            path.push(k);
+        } else if pointer.is_some_and(|q| card.contains(q)) {
+            path.truncate(depth);
+        }
+        match next {
+            Some((k, there)) => {
+                if let MenuEntry::Sub(_, true, children) = &level[k] {
+                    level = children;
+                    at = there;
+                    depth += 1;
+                } else {
+                    break;
+                }
+            }
+            None => break,
+        }
+    }
+    let outside = ctx.input(|i| {
+        (i.pointer.any_pressed() || i.pointer.secondary_clicked())
+            && i.pointer
+                .interact_pos()
+                .is_some_and(|q| !cards.iter().any(|c| c.contains(q)))
+    });
+    if outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        result = PopupResult::Dismissed;
+    }
+    // Clicks inside the menu don't reach what's under it.
+    if cards.iter().any(|c| {
+        ctx.input(|i| i.pointer.hover_pos())
+            .is_some_and(|q| c.contains(q))
+    }) {
+        ctx.set_cursor_icon(egui::CursorIcon::Default);
+    }
+    if matches!(result, PopupResult::Open) {
+        ctx.data_mut(|d| d.insert_temp(path_id, path));
+    } else {
+        ctx.data_mut(|d| d.remove::<Vec<usize>>(path_id));
+    }
+    result
+}
+
+/// A shortcut as the Mac writes it ("Ctrl+Shift+M" → "⇧⌘M"); elsewhere as given.
+fn mac_keys(hint: &str) -> String {
+    if !cfg!(target_os = "macos") {
+        return hint.to_owned();
+    }
+    let mut mods = String::new();
+    let mut key = "";
+    for part in hint.split('+') {
+        match part {
+            "Ctrl" => mods.push('⌘'),
+            "Shift" => mods.insert(0, '⇧'),
+            "Alt" => mods.insert(0, '⌥'),
+            k => key = k,
+        }
+    }
+    let key = match key {
+        "Enter" => "↵",
+        "Delete" => "⌫",
+        "Esc" | "Escape" => "⎋",
+        k => k,
+    };
+    format!("{mods}{key}")
 }
 
 /// A pop-over card: its shadow, fill and edge; and whether a click landed outside it (and outside

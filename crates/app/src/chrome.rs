@@ -434,7 +434,7 @@ pub fn menu_letter(label: &str) -> String {
         .unwrap_or_default()
 }
 
-fn plain(label: &str) -> (String, Option<usize>) {
+pub(crate) fn plain(label: &str) -> (String, Option<usize>) {
     let mut out = String::new();
     let mut mnemonic = None;
     let mut chars = label.chars().peekable();
@@ -492,7 +492,7 @@ pub fn key_label(spec: &'static str) -> String {
 
 /// A menu label without the shortcut IDM writes into some labels ("Find (Ctrl-F)"), when the
 /// menu shows the shortcut in its own column.
-fn without_shortcut(text: &str) -> &str {
+pub(crate) fn without_shortcut(text: &str) -> &str {
     let t = text.trim_end();
     if let Some(open) = t.rfind(" (")
         && t.ends_with(')')
