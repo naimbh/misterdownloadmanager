@@ -14908,6 +14908,7 @@ impl App {
             p.tray = tray;
             p.minimize_to_tray = self.settings.minimize_to_tray;
             p.main_shown = !self.hidden;
+            p.calm = self.settings.interface == "calm";
             // Hidden: not shown (its window is gone) until the tray or the list brings it back.
             if p.hidden && tray {
                 continue;
