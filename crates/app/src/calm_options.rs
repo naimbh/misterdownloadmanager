@@ -114,7 +114,19 @@ impl OptionsDialog {
         modal: bool,
     ) -> Outcome<()> {
         let p = pal();
-        let full = Rect::from_min_size(o, vec2(SIZE[0], SIZE[1]));
+        // macOS: the title bar merged into the window (as Calm's main window), the window
+        // buttons over the navigation column; the window's whole height is then ours.
+        // (Set each frame: a reopened Options is a new window; the call only changes what differs.)
+        #[cfg(target_os = "macos")]
+        let merged =
+            crate::unix::macos_unified_titlebar_of("Mister Download Manager Configuration", true);
+        #[cfg(not(target_os = "macos"))]
+        let merged = false;
+        let full = if merged {
+            ui.ctx().content_rect()
+        } else {
+            Rect::from_min_size(o, vec2(SIZE[0], SIZE[1]))
+        };
         let painter = ui.painter().clone();
         // The navigation column.
         let nav = Rect::from_min_max(full.min, pos2(full.left() + NAV_W, full.bottom()));
@@ -122,7 +134,10 @@ impl OptionsDialog {
         painter.vline(nav.right(), nav.y_range(), Stroke::new(1.0, p.line));
         // The search field over the pages.
         let field = Rect::from_min_size(
-            pos2(nav.right() + 20.0, full.top() + 11.0),
+            pos2(
+                nav.right() + 20.0,
+                full.top() + if merged { 12.0 } else { 11.0 },
+            ),
             vec2(300.0, 28.0),
         );
         search_field(ui, &p, field, &mut self.calm.query);
@@ -133,7 +148,7 @@ impl OptionsDialog {
         );
         let finding = !self.calm.query.trim().is_empty();
         // The pages.
-        let mut y = full.top() + 12.0;
+        let mut y = full.top() + if merged { 52.0 } else { 12.0 };
         for page in ORDER {
             let row = Rect::from_min_size(pos2(nav.left() + 10.0, y), vec2(NAV_W - 20.0, 30.0));
             if nav_item(ui, &p, row, page, !finding && self.page == page) {

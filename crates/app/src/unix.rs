@@ -6849,11 +6849,18 @@ pub fn volume_total(dir: &Path) -> Option<u64> {
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub fn macos_unified_titlebar(on: bool) -> bool {
+    macos_unified_titlebar_of(crate::MAIN_TITLE, on)
+}
+
+/// [`macos_unified_titlebar`] for the window titled `title` (Calm's Options).
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_unified_titlebar_of(title: &str, on: bool) -> bool {
     use objc2::msg_send;
     use objc2::runtime::{AnyObject, Bool};
     // NSWindowStyleMaskFullSizeContentView = 1 << 15; NSWindowTitleHidden = 1, Visible = 0.
     const FULL_SIZE: usize = 1 << 15;
-    let title = objc2_foundation::NSString::from_str(crate::MAIN_TITLE);
+    let title = objc2_foundation::NSString::from_str(title);
     // SAFETY: on the main thread (`ns_app`); reads and sets the main window's own style.
     unsafe {
         let Some(app) = ns_app() else {
