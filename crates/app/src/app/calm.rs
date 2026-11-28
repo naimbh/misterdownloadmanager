@@ -198,8 +198,6 @@ pub(crate) mod ic {
     pub const MAX: &str = r#"<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>"#;
     pub const DROP: &str = r#"<path d="M12 5v9m-3.5-3.5L12 14l3.5-3.5"/><path d="M6 19h12"/>"#;
     pub const CLOSE: &str = r#"<path d="M6 6l12 12M18 6 6 18"/>"#;
-    pub const LAYERS: &str = r#"<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>"#;
-    pub const FREE: &str = r#"<circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/>"#;
     pub const SORT: &str =
         r#"<path d="M7 4v16m0 0-3.5-3.5M7 20l3.5-3.5M17 20V4m0 0-3.5 3.5M17 4l3.5 3.5"/>"#;
     pub const SEARCH: &str = r#"<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>"#;
@@ -339,9 +337,6 @@ struct CalmState {
     full_size: Option<egui::Vec2>,
     /// The open pop-over: the island's list (1) or the connections (2).
     pop: u8,
-    /// The storage pop-over: pinned by a click, and when the pointer last was over it or its card.
-    disk_pinned: bool,
-    disk_seen: Option<Instant>,
 }
 
 const SIDE_W: f32 = 236.0;
@@ -755,12 +750,14 @@ impl App {
             .is_none_or(|t| now.duration_since(t) >= Duration::from_millis(700))
         {
             st.sampled = Some(now);
-            st.wave.push(total_mb);
+            // Idle reads as a small resting value (as the prototype does), so the wave always shows.
+            st.wave.push(if total_mb < 0.05 { 0.2 } else { total_mb });
             if st.wave.len() > 60 {
                 st.wave.remove(0);
             }
             if st.wave.len() < 2 {
-                st.wave.insert(0, total_mb);
+                let first = st.wave[0];
+                st.wave.insert(0, first);
             }
         }
         st.shown += (total_mb - st.shown) * 0.12;
@@ -1104,15 +1101,16 @@ impl App {
                 && side.bottom() - y > 90.0
             {
                 let card = Rect::from_min_max(
-                    pos2(side.left() + 12.0, side.bottom() - 72.0),
+                    pos2(side.left() + 12.0, side.bottom() - 68.0),
                     pos2(side.right() - 12.0, side.bottom() - 12.0),
                 );
-                painter.line_segment(
-                    [
-                        card.left_top() + vec2(4.0, -6.0),
-                        card.right_top() + vec2(-4.0, -6.0),
-                    ],
-                    Stroke::new(1.0, p.line),
+                // A soft card, as in the prototype.
+                painter.rect(
+                    card,
+                    CornerRadius::same(12),
+                    if p.dark { p.line } else { Color32::from_white_alpha(153) },
+                    Stroke::new(1.0, p.line2),
+                    egui::StrokeKind::Inside,
                 );
                 let used = total.saturating_sub(free);
                 let pct = (used as f64 / total as f64 * 100.0).round() as u32;
@@ -1123,8 +1121,8 @@ impl App {
                     .unwrap_or_else(|| crate::i18n::t("Download disk").to_owned());
                 text_mid(
                     &painter,
-                    card.left() + 4.0,
-                    card.top() + 9.0,
+                    card.left() + 14.0,
+                    card.top() + 10.0,
                     &[(disk.as_str(), 11.5, p.ink2)],
                     card.width() * 0.6,
                     false,
@@ -1133,70 +1131,26 @@ impl App {
                 let full_txt =
                     crate::i18n::fmt(crate::i18n::t("{n}% full"), &[("n", &pct.to_string())]);
                 painter.text(
-                    pos2(card.right() - 4.0, card.top() + 9.0),
+                    pos2(card.right() - 14.0, card.top() + 10.0),
                     Align2::RIGHT_CENTER,
                     full_txt,
-                    font(11.5),
+                    bold(11.5),
                     p.accent_text,
                 );
-                // The bar: the downloads by type, everything else, and the free space.
+                // The bar: the space in use, then the free space. (No split by type: the list's
+                // files are only a sliver of what's on a disk, so a split would mislead.)
                 let bar = Rect::from_min_size(
-                    pos2(card.left() + 4.0, card.top() + 22.0),
-                    vec2(card.width() - 8.0, 8.0),
+                    pos2(card.left() + 14.0, card.top() + 25.0),
+                    vec2(card.width() - 28.0, 8.0),
                 );
                 painter.rect_filled(bar, CornerRadius::same(4), p.line);
-                let by_type: Vec<(Category, u64)> = [
-                    Category::Video,
-                    Category::Programs,
-                    Category::Music,
-                    Category::Documents,
-                    Category::Compressed,
-                ]
-                .iter()
-                .map(|c| {
-                    (
-                        *c,
-                        self.items
-                            .iter()
-                            .filter(|i| i.category == *c)
-                            .map(|i| i.size.unwrap_or(i.downloaded).max(i.downloaded))
-                            .sum::<u64>(),
-                    )
-                })
-                .collect();
-                let dl_total: u64 = by_type.iter().map(|(_, b)| *b).sum();
-                let other = used.saturating_sub(dl_total);
-                let mut segs: Vec<(String, u64, Color32)> = by_type
-                    .iter()
-                    .filter(|(_, b)| *b > 0)
-                    .map(|(c, b)| (category_name(*c).to_owned(), *b, type_color(&p, *c)))
-                    .collect();
-                // i18n: Calm sidebar: the storage bar's part not used by downloads
-                segs.push((
-                    crate::i18n::t("Everything else").to_owned(),
-                    other,
-                    alpha(p.ink3, 0.55),
-                ));
-                let mut x = bar.left();
                 let painter_clip = painter.with_clip_rect(bar);
-                for (label, b, c) in &segs {
-                    let w = (*b as f64 / total as f64 * bar.width() as f64) as f32;
-                    if w < 0.5 {
-                        continue;
-                    }
-                    let r = Rect::from_min_max(
-                        pos2(x, bar.top()),
-                        pos2((x + w - 1.0).max(x + 1.0), bar.bottom()),
-                    );
-                    painter_clip.rect_filled(r, CornerRadius::ZERO, *c);
-                    let resp =
-                        ui.interact(r, Id::unique(("calm-seg", label.as_str())), Sense::hover());
-                    if resp.hovered() {
-                        let (n, u) = bytes(*b);
-                        tip(ui, &p, r, &format!("{label} · {n} {u}"));
-                    }
-                    x += w;
-                }
+                let x = bar.left() + (used as f64 / total as f64 * bar.width() as f64) as f32;
+                painter_clip.rect_filled(
+                    Rect::from_min_max(bar.min, pos2(x, bar.bottom())),
+                    CornerRadius::same(4),
+                    if pct >= 95 { p.warn } else { p.accent },
+                );
                 // The free space: fine stripes.
                 let fr = Rect::from_min_max(pos2(x, bar.top()), bar.max);
                 let mut sx = fr.left() - fr.height();
@@ -1226,72 +1180,10 @@ impl App {
                     parts.iter().map(|(t, s, c)| (t.as_str(), *s, *c)).collect();
                 let g = line_galley(&painter, &refs, card.width());
                 painter.galley(
-                    pos2(card.center().x - g.size().x / 2.0, card.top() + 38.0),
+                    pos2(card.center().x - g.size().x / 2.0, card.top() + 40.0),
                     g,
                     p.ink3,
                 );
-                // The storage pop-over: over the card (or pinned by a click on it).
-                let card_r = ui.interact(card, Id::unique("calm-disk-card"), Sense::click());
-                if card_r.clicked() {
-                    st.disk_pinned = !st.disk_pinned;
-                }
-                let over_card = ui.rect_contains_pointer(card);
-                let pop_h = 16.0 + 96.0 + 12.0 + (segs.len() + 1) as f32 * 27.0 + 46.0;
-                let pop = Rect::from_min_size(
-                    pos2(side.left() + 12.0, card.top() - 8.0 - pop_h),
-                    vec2(280.0, pop_h),
-                );
-                let over_pop = ctx
-                    .input(|i| i.pointer.hover_pos())
-                    .is_some_and(|q| pop.contains(q));
-                if over_card || over_pop {
-                    st.disk_seen = Some(now);
-                }
-                let shown = st.disk_pinned
-                    || st
-                        .disk_seen
-                        .is_some_and(|t| now.duration_since(t) < Duration::from_millis(180));
-                if shown {
-                    let rows: Vec<(String, u64, Color32, &str)> = segs
-                        .iter()
-                        .map(|(l, b, c)| {
-                            let icon = [
-                                Category::Video,
-                                Category::Programs,
-                                Category::Music,
-                                Category::Documents,
-                                Category::Compressed,
-                            ]
-                            .into_iter()
-                            .find(|k| category_name(*k) == l.as_str())
-                            .map_or(ic::LAYERS, |k| match k {
-                                Category::Video => ic::VIDEO,
-                                Category::Programs => ic::APPS,
-                                Category::Music => ic::MUSIC,
-                                Category::Documents => ic::DOCS,
-                                _ => ic::ZIP,
-                            });
-                            (l.clone(), *b, *c, icon)
-                        })
-                        .chain(std::iter::once((
-                            crate::i18n::t("Free").to_owned(),
-                            free,
-                            p.line2,
-                            ic::FREE,
-                        )))
-                        .collect();
-                    let disk = st
-                        .disk
-                        .clone()
-                        .unwrap_or_else(|| crate::i18n::t("Download disk").to_owned());
-                    if disk_pop(&ctx, &p, pop, &disk, &rows, used, free, total, dl_total) {
-                        chosen = Some((Cmd::DeleteCompleted, None));
-                    }
-                    if ctx.input(|i| i.pointer.any_click()) && !over_card && !over_pop {
-                        st.disk_pinned = false;
-                    }
-                    ctx.request_repaint_after(Duration::from_millis(100));
-                }
             }
         }
 
@@ -1827,8 +1719,8 @@ impl App {
             // ---- speed wave ---------------------------------------------------------------------
             let wave =
                 Rect::from_min_size(pos2(main.left(), head_top + 50.0), vec2(main.width(), 44.0));
-            if st.wave.len() >= 2 && st.wave.iter().any(|v| *v > 0.05) {
-                let mx = st.wave.iter().cloned().fold(0.5, f32::max) * 1.25;
+            if st.wave.len() >= 2 {
+                let mx = st.wave.iter().cloned().fold(0.2, f32::max) * 1.25;
                 let n = st.wave.len();
                 let mut pts = Vec::with_capacity(n * 4);
                 for k in 0..n - 1 {
@@ -2632,206 +2524,6 @@ fn mac_keys(hint: &str) -> String {
         k => k,
     };
     format!("{mods}{key}")
-}
-
-/// The storage pop-over: a ring of the disk by type, used and free, a row for each part with
-/// its share, and the downloads' own size with Clear finished. True when that was pressed.
-#[allow(clippy::too_many_arguments)]
-fn disk_pop(
-    ctx: &egui::Context,
-    p: &Pal,
-    card: Rect,
-    disk: &str,
-    rows: &[(String, u64, Color32, &str)],
-    used: u64,
-    free: u64,
-    total: u64,
-    downloads: u64,
-) -> bool {
-    let mut clear = false;
-    egui::Area::new(Id::unique("calm-disk-pop"))
-        .order(egui::Order::Foreground)
-        .fixed_pos(card.min)
-        .show(ctx, |ui| {
-            let _ = ui.allocate_rect(card, Sense::hover());
-            let pt = ui.painter();
-            pt.rect_filled(
-                card.translate(vec2(0.0, 8.0)),
-                CornerRadius::same(16),
-                alpha(Color32::BLACK, if p.dark { 0.35 } else { 0.15 }),
-            );
-            pt.rect_filled(card, CornerRadius::same(16), p.bg);
-            pt.rect_stroke(
-                card,
-                CornerRadius::same(16),
-                Stroke::new(1.0, p.line2),
-                StrokeKind::Inside,
-            );
-            let gb = |b: u64| {
-                if b >= 1_000_000_000 {
-                    format!("{:.0} GB", b as f64 / 1e9)
-                } else {
-                    let (n, u) = bytes(b);
-                    format!("{n} {u}")
-                }
-            };
-            let c = pos2(card.left() + 16.0 + 48.0, card.top() + 16.0 + 48.0);
-            pt.circle_stroke(c, 40.0, Stroke::new(11.0, p.line));
-            let mut from = -std::f32::consts::FRAC_PI_2;
-            for (_, b, col, _) in rows.iter().take(rows.len().saturating_sub(1)) {
-                let sweep = std::f32::consts::TAU * (*b as f32 / total.max(1) as f32);
-                if sweep > 0.03 {
-                    pt.add(egui::Shape::line(
-                        arc_points(c, 40.0, from, sweep - 0.02),
-                        Stroke::new(11.0, *col),
-                    ));
-                }
-                from += sweep;
-            }
-            let pct = (used as f64 / total.max(1) as f64 * 100.0).round();
-            pt.text(
-                c + vec2(0.0, -5.0),
-                Align2::CENTER_CENTER,
-                format!("{pct}%"),
-                bold(19.0),
-                p.ink,
-            );
-            // i18n: Calm's storage pop-over: under the share of the disk in use ("71% used")
-            pt.text(
-                c + vec2(0.0, 12.0),
-                Align2::CENTER_CENTER,
-                crate::i18n::t("used"),
-                font(10.0),
-                p.ink3,
-            );
-            let tx = card.left() + 16.0 + 96.0 + 16.0;
-            text_mid(
-                pt,
-                tx,
-                card.top() + 44.0,
-                &[(disk, 13.0, p.ink)],
-                card.right() - tx - 12.0,
-                true,
-            );
-            // i18n: Calm's storage pop-over: "352 of 494 GB used"
-            let usage = crate::i18n::fmt(
-                crate::i18n::t("{used} of {total} used"),
-                &[
-                    ("used", &format!("{:.0}", used as f64 / 1e9)),
-                    ("total", &gb(total)),
-                ],
-            );
-            text_mid(
-                pt,
-                tx,
-                card.top() + 62.0,
-                &[(usage.as_str(), 11.5, p.ink3)],
-                card.right() - tx - 12.0,
-                false,
-            );
-            // i18n: Calm's storage pop-over: after a size, "142 GB free"
-            let free_t = format!(" {}", crate::i18n::t("free"));
-            let free_n = gb(free);
-            text_mid(
-                pt,
-                tx,
-                card.top() + 80.0,
-                &[
-                    (free_n.as_str(), 11.5, p.ok),
-                    (free_t.as_str(), 11.5, p.ink3),
-                ],
-                card.right() - tx - 12.0,
-                false,
-            );
-            let mut y = card.top() + 16.0 + 96.0 + 12.0;
-            for (name, b, col, icon) in rows {
-                paint_icon(
-                    ui,
-                    pt,
-                    &format!("disk-{name}"),
-                    icon,
-                    *col,
-                    Rect::from_center_size(pos2(card.left() + 23.0, y + 8.0), vec2(14.0, 14.0)),
-                    1.8,
-                );
-                text_mid(
-                    pt,
-                    card.left() + 40.0,
-                    y + 8.0,
-                    &[(name.as_str(), 12.0, p.ink2)],
-                    140.0,
-                    false,
-                );
-                pt.text(
-                    pos2(card.right() - 62.0, y + 8.0),
-                    Align2::RIGHT_CENTER,
-                    gb(*b),
-                    font(12.0),
-                    p.ink,
-                );
-                let share = (*b as f64 / total.max(1) as f64 * 100.0).round();
-                pt.text(
-                    pos2(card.right() - 16.0, y + 8.0),
-                    Align2::RIGHT_CENTER,
-                    format!("{share}%"),
-                    font(11.0),
-                    p.ink3,
-                );
-                let track = Rect::from_min_size(
-                    pos2(card.left() + 40.0, y + 19.0),
-                    vec2(card.width() - 56.0, 3.0),
-                );
-                pt.rect_filled(track, CornerRadius::same(2), p.line);
-                pt.rect_filled(
-                    Rect::from_min_size(
-                        track.min,
-                        vec2(track.width() * (*b as f32 / total.max(1) as f32), 3.0),
-                    ),
-                    CornerRadius::same(2),
-                    *col,
-                );
-                y += 27.0;
-            }
-            pt.line_segment(
-                [
-                    pos2(card.left() + 16.0, y + 6.0),
-                    pos2(card.right() - 16.0, y + 6.0),
-                ],
-                Stroke::new(1.0, p.line),
-            );
-            let (n, u) = bytes(downloads);
-            // i18n: Calm's storage pop-over: before the size of everything in the download list
-            let label = format!("{} ", crate::i18n::t("Downloads"));
-            let size = format!("{n} {u}");
-            text_mid(
-                pt,
-                card.left() + 16.0,
-                y + 26.0,
-                &[
-                    (label.as_str(), 11.5, p.ink3),
-                    (size.as_str(), 11.5, p.ink2),
-                ],
-                150.0,
-                false,
-            );
-            // i18n: Calm's storage pop-over: removes the finished downloads from the list
-            let ct = crate::i18n::t("Clear finished");
-            let bw = text_width(pt, ct, 11.5) + 16.0;
-            let b = Rect::from_min_size(pos2(card.right() - 12.0 - bw, y + 15.0), vec2(bw, 22.0));
-            let r = ui.interact(b, Id::unique("calm-disk-clear"), Sense::click());
-            if r.hovered() {
-                pt.rect_filled(b, CornerRadius::same(7), p.soft);
-            }
-            pt.text(
-                b.center(),
-                Align2::CENTER_CENTER,
-                ct,
-                font(11.5),
-                p.accent_text,
-            );
-            clear = r.clicked();
-        });
-    clear
 }
 
 /// A pop-over card: its shadow, fill and edge; and whether a click landed outside it (and outside
