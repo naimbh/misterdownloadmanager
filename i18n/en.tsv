@@ -1007,6 +1007,9 @@
 #. verb: clears this filter
 	Clear	Clear
 #. text in the Calm interface's main window
+#. Calm's storage pop-over: removes the finished downloads from the list
+	Clear finished	Clear finished
+#. text in the Calm interface's main window
 	click to copy	click to copy
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
@@ -1504,9 +1507,10 @@
 #. Calm Options → About, while the update downloads: {version} like "0.5.3"
 #. {version} = a version number (keep the braces as they are)
 	Downloading {version}	Downloading {version}
-#. text in the Options window; text in the download list
+#. text in the Options window; text in the download list; text in the Calm interface's main window
 #. Calm Options: page name (the classic dialog's Downloads tab)
 #. tab title: download settings
+#. Calm's storage pop-over: before the size of everything in the download list
 	Downloads	Downloads
 #. text in the Scheduler window
 #. Scheduler → Files in the queue: in the empty list, under its title
@@ -1909,6 +1913,11 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	France	France
+#. text in the Calm interface's main window
+	Free	Free
+#. text in the Calm interface's main window
+#. Calm's storage pop-over: after a size, "142 GB free"
+	free	free
 #. text in debrid.rs
 #. Options → Accounts: a debrid account without premium (it can't unlock links)
 	free account: links need premium	free account: links need premium
@@ -5489,6 +5498,8 @@
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 	Use this rule	Use this rule
+#. text in the Calm interface's main window
+	used	used
 #. text in the Options window
 	Used by the list of downloads and the Scheduler.	Used by the list of downloads and the Scheduler.
 #. text in the Options window
@@ -6177,6 +6188,8 @@
 #. RSS feeds window, under the rules: a rule's article could not be added, with why
 #. {error} = an error message (keep the braces as they are)
 	{title}: not added: {error}	{title}: not added: {error}
+#. text in the Calm interface's main window
+	{used} of {total} used	{used} of {total} used
 #. text in errors.rs
 #. an error: {what} (e.g. "ftps://", "Video pages (yt-dlp)") can't be held to the chosen network adapter yet, so it isn't sent; {adapter} its name
 	{what} can't go through a chosen network adapter ({adapter}) yet	{what} can't go through a chosen network adapter ({adapter}) yet
