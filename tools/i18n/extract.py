@@ -108,6 +108,7 @@ CONTEXT_ROLES = {
 # Where the texts of each file appear.
 PLACES = {
     "app.rs": "the main window",
+    "calm.rs": "the Calm interface's main window",
     "batch.rs": "the Batch download window",
     "checksum.rs": "the Checksum window",
     "deleter.rs": "the main window's messages (deleting downloads' files)",
@@ -356,6 +357,8 @@ def all_sinks(sources):
 def collect():
     out = Rows()
     files = [f for f in sorted(SRC.glob("*.rs")) if f.name != "i18n.rs"]
+    # The Calm interface's main window lives in app/ (a child module of app.rs).
+    files += [SRC / "app" / "calm.rs"]
     sources = {f.name: f.read_text(encoding="utf-8") for f in files}
     sinks_of = all_sinks(sources)
     for f in files:
