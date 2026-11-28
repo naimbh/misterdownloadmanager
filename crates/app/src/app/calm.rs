@@ -1515,7 +1515,7 @@ impl App {
 
         // ---- island -------------------------------------------------------------------------
         let island_y = bar.top() + 48.0;
-        let mut island_rect = Rect::NOTHING;
+        let island_rect;
         let mut speed_rect = Rect::NOTHING;
         {
             let (t, s) = if running_n > 0 {
