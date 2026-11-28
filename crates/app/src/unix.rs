@@ -4693,8 +4693,82 @@ pub fn macos_bring_window_forward(title: &str) -> Option<bool> {
         let lift = macos_window_needs_lift(active.as_bool(), hidden.as_bool(), key.as_bool());
         if lift {
             activate_for_window(app, target);
+            // Remembered: when this window closes while it is still the one in front, the
+            // other app gets the keyboard back instead of MDM's main window coming up.
+            LIFTED.store(target as usize, std::sync::atomic::Ordering::Relaxed);
         }
         Some(lift)
+    }
+}
+
+/// macOS: the visible window titled `title` put in front of every app's windows without
+/// activating MDM or taking the keyboard (`orderFrontRegardless`): a progress window shows over
+/// the browser the download came from, and typing there goes on. Returns whether it was found.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_float_window(title: &str) -> bool {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyObject, Bool};
+    let want = objc2_foundation::NSString::from_str(&crate::i18n::os_text(title));
+    // SAFETY: on the main thread (`ns_app`); iterates `[NSApp windows]` and orders one front.
+    unsafe {
+        let Some(app) = ns_app() else {
+            return false;
+        };
+        let windows: *mut AnyObject = msg_send![app, windows];
+        if windows.is_null() {
+            return false;
+        }
+        let count: usize = msg_send![windows, count];
+        for i in 0..count {
+            let win: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            if win.is_null() {
+                continue;
+            }
+            let visible: Bool = msg_send![win, isVisible];
+            let t: *mut AnyObject = msg_send![win, title];
+            if !visible.as_bool() || t.is_null() {
+                continue;
+            }
+            let same: Bool = msg_send![t, isEqualToString: &*want];
+            if same.as_bool() {
+                let _: () = msg_send![win, orderFrontRegardless];
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// The window [`macos_bring_window_forward`] last lifted over another app's (its address, only
+/// compared, never used).
+#[cfg(target_os = "macos")]
+static LIFTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// macOS: about to close a window MDM lifted over another app (a finished download's progress
+/// window). If it is still MDM's key window, MDM steps back (`deactivate`) first, so the app
+/// the user was in gets the keyboard back and MDM's main window stays where it was, instead of
+/// AppKit bringing it up as the next window of the active app.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_step_back_if_lifted() {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyObject, Bool};
+    let lifted = LIFTED.swap(0, std::sync::atomic::Ordering::Relaxed);
+    if lifted == 0 {
+        return;
+    }
+    // SAFETY: on the main thread (`ns_app`); reads NSApp's key window and active state.
+    unsafe {
+        let Some(app) = ns_app() else {
+            return;
+        };
+        let active: Bool = msg_send![app, isActive];
+        let key: *mut AnyObject = msg_send![app, keyWindow];
+        if active.as_bool() && key as usize == lifted {
+            let _: () = msg_send![app, deactivate];
+            tracing::info!("a lifted window closes in front: MDM steps back");
+        }
     }
 }
 

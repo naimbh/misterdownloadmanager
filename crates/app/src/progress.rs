@@ -402,6 +402,10 @@ pub enum Action {
     Rename(Option<String>),
     /// Close the dialog, keep downloading.
     Close,
+    /// Calm, the download finished: open its file (as the list's Open does).
+    Open,
+    /// Calm, the download finished: show its file in the file manager.
+    Reveal,
     /// Hide the dialog in the notification area, keep downloading (#63).
     Hide,
 }

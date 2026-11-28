@@ -177,7 +177,18 @@ impl Progress {
             ctx.request_repaint_after(Duration::from_millis(if gliding { 40 } else { 700 }));
         }
         let closing = matches!(action, Action::Close | Action::Cancel | Action::Hide);
-        crate::dialogs::keep_theme(ctx, vid, key, &title, pal().dark, !closing, !self.minimized);
+        // Shown in front without taking the focus (the app the download came from keeps it):
+        // never activated, floated over the other apps' windows once it is on screen.
+        crate::dialogs::keep_theme(ctx, vid, key, &title, pal().dark, !closing, false);
+        #[cfg(target_os = "macos")]
+        if !closing && !self.minimized && !crate::offscreen() {
+            let floated = key.with("floated");
+            if !ctx.data(|d| d.get_temp::<bool>(floated).unwrap_or(false))
+                && crate::unix::macos_float_window(&title)
+            {
+                ctx.data_mut(|d| d.insert_temp(floated, true));
+            }
+        }
         if self.minimized && !self.minimized_sent {
             let shown = ctx.data(|d| d.get_temp::<bool>(key.with("shown")).unwrap_or(false));
             if shown {
@@ -405,73 +416,108 @@ impl Progress {
         // ---- footer ------------------------------------------------------------------------
         let fy = y + 4.0 + 10.0;
         let mut right = x1;
-        let cancel_t = crate::i18n::t("Cancel");
-        let cw = button_width(&painter, cancel_t, false);
-        let cr = Rect::from_min_size(pos2(right - cw, fy), vec2(cw, 28.0));
-        if button(
-            ui,
-            p,
-            &painter,
-            cr,
-            ("calm-cancel", self.id),
-            cancel_t,
-            None,
-            true,
-            true,
-            true,
-        )
-        .clicked()
-        {
-            action = Action::Cancel;
-        }
-        right = cr.left() - 8.0;
-        let live = item.live_state();
-        let endless = item.endless();
-        let (label, kind) = pause_button(item.status, live, endless);
-        let label = crate::i18n::t(label);
-        let icon = if item.status == Status::Downloading {
-            IC_PAUSE
-        } else {
-            IC_PLAY
-        };
-        let pw = button_width(&painter, label, true);
-        let pr = Rect::from_min_size(pos2(right - pw, fy), vec2(pw, 28.0));
-        if button(
-            ui,
-            p,
-            &painter,
-            pr,
-            ("calm-pause", self.id),
-            label,
-            Some(icon),
-            false,
-            kind != ButtonKind::Disabled,
-            false,
-        )
-        .clicked()
-        {
-            action = pause_action(item.status == Status::Downloading, live, endless);
-        }
-        right = pr.left() - 8.0;
-        if item.got_web_page() {
-            let open_t = crate::i18n::t("Open in browser");
+        // Done: the toast's choices (Open, Show in folder) and Close, in place of Pause/Cancel.
+        let done = item.status == Status::Complete;
+        if done {
+            // i18n: Calm progress window, the download finished: closes the window
+            let close_t = crate::i18n::t("Close");
+            let cw = button_width(&painter, close_t, false);
+            let cr = Rect::from_min_size(pos2(right - cw, fy), vec2(cw, 28.0));
+            if button(ui, p, &painter, cr, ("calm-done-close", self.id), close_t, None, true, true, true)
+                .clicked()
+            {
+                action = Action::Close;
+            }
+            right = cr.left() - 8.0;
+            // i18n: Calm progress window, the download finished: opens the file
+            let open_t = crate::i18n::t("Open");
             let ow = button_width(&painter, open_t, false);
-            let orr = Rect::from_min_size(pos2(right - ow, fy), vec2(ow, 28.0));
+            let or = Rect::from_min_size(pos2(right - ow, fy), vec2(ow, 28.0));
+            if button(ui, p, &painter, or, ("calm-done-open", self.id), open_t, None, false, true, false)
+                .clicked()
+            {
+                action = Action::Open;
+            }
+            right = or.left() - 8.0;
+            // i18n: Calm progress window, the download finished: shows the file in Finder (Explorer, the file manager)
+            let reveal_t = crate::i18n::t("Show in folder");
+            let rw = button_width(&painter, reveal_t, false);
+            let rr = Rect::from_min_size(pos2(right - rw, fy), vec2(rw, 28.0));
+            if button(ui, p, &painter, rr, ("calm-done-reveal", self.id), reveal_t, None, false, true, false)
+                .clicked()
+            {
+                action = Action::Reveal;
+            }
+        }
+        if !done {
+            let cancel_t = crate::i18n::t("Cancel");
+            let cw = button_width(&painter, cancel_t, false);
+            let cr = Rect::from_min_size(pos2(right - cw, fy), vec2(cw, 28.0));
             if button(
                 ui,
                 p,
                 &painter,
-                orr,
-                ("calm-open", self.id),
-                open_t,
+                cr,
+                ("calm-cancel", self.id),
+                cancel_t,
                 None,
-                false,
                 true,
+                true,
+                true,
+            )
+            .clicked()
+            {
+                action = Action::Cancel;
+            }
+            right = cr.left() - 8.0;
+            let live = item.live_state();
+            let endless = item.endless();
+            let (label, kind) = pause_button(item.status, live, endless);
+            let label = crate::i18n::t(label);
+            let icon = if item.status == Status::Downloading {
+                IC_PAUSE
+            } else {
+                IC_PLAY
+            };
+            let pw = button_width(&painter, label, true);
+            let pr = Rect::from_min_size(pos2(right - pw, fy), vec2(pw, 28.0));
+            if button(
+                ui,
+                p,
+                &painter,
+                pr,
+                ("calm-pause", self.id),
+                label,
+                Some(icon),
+                false,
+                kind != ButtonKind::Disabled,
                 false,
             )
             .clicked()
             {
-                crate::launch::open_page(item.url.as_str());
+                action = pause_action(item.status == Status::Downloading, live, endless);
+            }
+            right = pr.left() - 8.0;
+            if item.got_web_page() {
+                let open_t = crate::i18n::t("Open in browser");
+                let ow = button_width(&painter, open_t, false);
+                let orr = Rect::from_min_size(pos2(right - ow, fy), vec2(ow, 28.0));
+                if button(
+                    ui,
+                    p,
+                    &painter,
+                    orr,
+                    ("calm-open", self.id),
+                    open_t,
+                    None,
+                    false,
+                    true,
+                    false,
+                )
+                .clicked()
+                {
+                    crate::launch::open_page(item.url.as_str());
+                }
             }
         }
         if self.tab == Tab::Status && !torrent {

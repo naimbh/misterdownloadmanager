@@ -2171,6 +2171,123 @@ impl App {
             ctx.request_repaint_after(Duration::from_millis(60));
         }
 
+        // ---- the finished toast (the prototype's): a download done, in the window's corner ---
+        if !mini && let Some((tid, since)) = self.calm_toast {
+            let now_t = ctx.input(|i| i.time);
+            // Its time starts when it is first seen (a window in the Dock or the tray draws
+            // nothing until it is looked at).
+            let since = if since.is_nan() { now_t } else { since };
+            self.calm_toast = Some((tid, since));
+            let found = self
+                .items
+                .iter()
+                .find(|i| i.id == tid)
+                .map(|i| (i.file_name.clone(), i.size.unwrap_or(i.downloaded)));
+            let age = now_t - since;
+            match found {
+                Some((name, size)) if age < 8.0 => {
+                    let painter = ctx.layer_painter(egui::LayerId::new(
+                        egui::Order::Foreground,
+                        Id::unique("calm-toast"),
+                    ));
+                    let (n, u) = bytes(size);
+                    // i18n: Calm's finished toast: under the file's name, before its size
+                    let sub = format!("{} · {n} {u}", crate::i18n::t("Downloaded"));
+                    // i18n: Calm's finished toast: opens the file
+                    let open_l = crate::i18n::t("Open");
+                    let name_w = text_width(&painter, &name, 13.0).max(text_width(&painter, &sub, 12.0));
+                    let open_w = text_width(&painter, open_l, 13.0) + 20.0;
+                    let w = (12.0 + 30.0 + 12.0 + name_w.min(360.0) + 12.0 + open_w + 8.0 + 34.0 + 10.0)
+                        .min(main.width() - 40.0);
+                    let h = 54.0;
+                    let r = Rect::from_min_size(
+                        pos2(main.right() - 20.0 - w, main.bottom() - 54.0 - h),
+                        vec2(w, h),
+                    );
+                    let resp = ui.interact(r, Id::unique("calm-toast-area"), Sense::click());
+                    // Pointed at, it stays.
+                    if resp.hovered() {
+                        self.calm_toast = Some((tid, now_t - 1.0));
+                    }
+                    painter.rect_filled(
+                        r.translate(vec2(0.0, 8.0)),
+                        CornerRadius::same(16),
+                        alpha(Color32::BLACK, if p.dark { 0.35 } else { 0.18 }),
+                    );
+                    painter.rect(
+                        r,
+                        CornerRadius::same(16),
+                        p.island,
+                        Stroke::new(1.0, p.line2),
+                        StrokeKind::Inside,
+                    );
+                    let okc = pos2(r.left() + 12.0 + 15.0, r.center().y);
+                    painter.circle_filled(okc, 15.0, p.ok);
+                    paint_icon(
+                        ui,
+                        &painter,
+                        "toast-ok",
+                        ic::CHECK,
+                        Color32::WHITE,
+                        Rect::from_center_size(okc, vec2(16.0, 16.0)),
+                        2.6,
+                    );
+                    let tx = okc.x + 15.0 + 12.0;
+                    let folder_r = Rect::from_min_size(
+                        pos2(r.right() - 10.0 - 34.0, r.center().y - 15.0),
+                        vec2(34.0, 30.0),
+                    );
+                    let open_r = Rect::from_min_size(
+                        pos2(folder_r.left() - 8.0 - open_w, r.center().y - 15.0),
+                        vec2(open_w, 30.0),
+                    );
+                    let tw = open_r.left() - 12.0 - tx;
+                    text_mid_w(&painter, tx, r.center().y - 8.5, &[(name.as_str(), 13.0, p.island_ink, Weight::Medium)], tw);
+                    text_mid(&painter, tx, r.center().y + 9.0, &[(sub.as_str(), 12.0, p.island_ink2)], tw, false);
+                    let mut clicked_btn = None;
+                    for (k, br) in [(0, open_r), (1, folder_r)] {
+                        let b = ui.interact(br, Id::unique(("calm-toast-btn", k)), Sense::click());
+                        let fill = if b.hovered() { 0.28 } else { 0.18 };
+                        painter.rect_filled(br, CornerRadius::same(9), alpha(Color32::from_gray(127), fill));
+                        if b.hovered() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                        }
+                        if b.clicked() {
+                            clicked_btn = Some(k);
+                        }
+                    }
+                    text_mid_w(
+                        &painter,
+                        open_r.center().x - (open_w - 20.0) / 2.0,
+                        open_r.center().y,
+                        &[(open_l, 13.0, p.island_ink, Weight::Medium)],
+                        open_w,
+                    );
+                    paint_icon(
+                        ui,
+                        &painter,
+                        "toast-folder",
+                        ic::FOLDER,
+                        p.island_ink,
+                        Rect::from_center_size(folder_r.center(), vec2(16.0, 16.0)),
+                        1.8,
+                    );
+                    match clicked_btn {
+                        Some(0) => {
+                            chosen = Some((Cmd::Open, Some(tid)));
+                            self.calm_toast = None;
+                        }
+                        Some(_) => {
+                            chosen = Some((Cmd::OpenFolder, Some(tid)));
+                            self.calm_toast = None;
+                        }
+                        None => ctx.request_repaint_after(Duration::from_millis(250)),
+                    }
+                }
+                _ => self.calm_toast = None,
+            }
+        }
+
         // ---- menus, keys and the chosen command --------------------------------------------
         if let Some((kind, at)) = popup_at {
             self.open_popup_asked(kind, at, &ctx);

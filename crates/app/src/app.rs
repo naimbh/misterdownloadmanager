@@ -1485,6 +1485,9 @@ pub struct App {
     update_checked_this_run: Option<i64>,
     progress: Vec<Progress>,
     complete: Vec<Complete>,
+    /// Calm: the download that just finished, shown as a toast inside the main window instead
+    /// of Download complete's own window (its id, and when it finished in egui's time).
+    pub(crate) calm_toast: Option<(u64, f64)>,
     /// Downloads just finished whose progress window shows them whole for a moment
     /// ([`progress::SHOWN_WHOLE`]) before it gives way to Download complete: each one's id, and
     /// when it finished.
@@ -2396,6 +2399,7 @@ impl App {
             cert_ask: None,
             progress: Vec::new(),
             complete: Vec::new(),
+            calm_toast: None,
             finishing: Vec::new(),
             groups_open: Default::default(),
             group_finished: Default::default(),
@@ -10265,8 +10269,24 @@ impl App {
         // completion tab), read before the window closes.
         let window = self.progress.iter().find(|p| p.id == id);
         let this_file = window.is_none_or(|p| p.shows_complete());
+        let had_window = window.is_some();
         if let Some(w) = window.and_then(Progress::when_done) {
             self.when_done(w);
+        }
+        // Calm: the progress window stays, showing its download done (closed by hand), and the
+        // main window's toast says it; no window of its own comes up, nothing takes the focus.
+        if self.settings.interface == "calm" {
+            let quiet = early.contains(&id) || self.group_finished.remove(&id);
+            if !quiet && self.settings.show_complete && this_file {
+                self.complete_window(id);
+            }
+            return;
+        }
+        // A progress window that came up over another app hands the keyboard back as it closes,
+        // so the main window doesn't come up in its place.
+        #[cfg(target_os = "macos")]
+        if had_window && !crate::offscreen() {
+            crate::unix::macos_step_back_if_lifted();
         }
         self.progress.retain(|p| p.id != id);
         if early.contains(&id) {
@@ -10286,6 +10306,12 @@ impl App {
     fn complete_window(&mut self, id: u64) {
         if self.snooze.active(unix_now()) {
             self.snoozed_finished += 1;
+            return;
+        }
+        // Calm: no window of its own; a toast in the main window says it (it shows when the
+        // window is looked at, and never brings the window up).
+        if self.settings.interface == "calm" {
+            self.calm_toast = Some((id, f64::NAN));
             return;
         }
         if let Some(i) = self.items.iter().find(|i| i.id == id) {
@@ -15152,6 +15178,12 @@ impl App {
                 progress::Action::Keep => self.keep_by_hand(id),
                 progress::Action::Resume => self.start(id, true),
                 progress::Action::Cancel => self.cancel_download(id),
+                progress::Action::Open => self.open_item(id),
+                progress::Action::Reveal => {
+                    if let Some(i) = self.items.iter().find(|i| i.id == id) {
+                        crate::dialogs::show_in_folder(&i.dest);
+                    }
+                }
                 progress::Action::Rename(name) => {
                     if let Some(item) = self.item(id) {
                         item.rename_on_complete = name;
