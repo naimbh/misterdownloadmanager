@@ -6731,6 +6731,9 @@ menu	Aqua	Aqua
 #. menu command in the main window
 menu	Arrange files	Arrange files
 #. menu command in the main window
+#. Calm's sort menu: smallest, oldest or A first
+menu	Ascending	Ascending
+#. menu command in the main window
 #. View → Theme: a style theme's name (KDE Plasma's look, the Linux desktop), a name: keep "Breeze" as written
 menu	Breeze	Breeze
 #. menu command in the main window
@@ -6805,11 +6808,17 @@ menu	Cu&t	Cu&t
 #. menu command in the main window
 menu	Dark Mode support	Dark Mode support
 #. menu command in the main window
+#. Calm's sort menu: by when each download was added
+menu	Date added	Date added
+#. menu command in the main window
 #. verb: deletes the category
 #. verb: deletes the queue
 menu	Delete	Delete
 #. menu command in the main window
 menu	Delete from queue	Delete from queue
+#. menu command in the main window
+#. Calm's sort menu: largest, newest or Z first
+menu	Descending	Descending
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 menu	Direct3D	Direct3D
@@ -6914,6 +6923,9 @@ menu	Mister Download Manager &Home Page	Mister Download Manager &Home Page
 #. menu command in the main window
 menu	Move/Rename (Ctrl-M)	Move/Rename (Ctrl-M)
 #. menu command in the main window
+#. Calm's sort menu: by the file's name
+menu	Name	Name
+#. menu command in the main window
 #. View → Theme: the system's own colours (its accent colour, its high contrast)
 menu	Native	Native
 #. menu command in the main window
@@ -6958,6 +6970,9 @@ menu	OpenGL's first frame didn't show within 10 seconds	OpenGL's first frame did
 #. menu command in the main window
 #. View → Draw with: a greyed note; why MDM no longer draws with OpenGL: MDM crashed or was closed while starting with it
 menu	OpenGL's last start ended before its first frame	OpenGL's last start ended before its first frame
+#. menu command in the main window
+#. Calm's sort menu: by how far each download has come
+menu	Progress	Progress
 #. menu command in the main window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window
@@ -7015,6 +7030,9 @@ menu	Show &drop target	Show &drop target
 #. menu command in the main window
 menu	Show Mister Download Manager	Show Mister Download Manager
 #. menu command in the main window
+#. Calm's sort menu: by the file's size
+menu	Size	Size
+#. menu command in the main window
 #. View → Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) failed on this computer, so Windows' own software renderer (WARP, keep the name) draws
 menu	Software (llvmpipe) didn't start here: WARP draws	Software (llvmpipe) didn't start here: WARP draws
 #. menu command in the main window
@@ -7023,6 +7041,9 @@ menu	Software (llvmpipe) draws from the next start	Software (llvmpipe) draws fro
 #. menu command in the main window
 #. View → Draw with: a greyed note; what draws the windows: Mesa's software renderer, llvmpipe (keep the name), because no graphics card here has a driver MDM can draw with
 menu	Software (llvmpipe): no graphics card here has a driver for MDM	Software (llvmpipe): no graphics card here has a driver for MDM
+#. menu command in the main window
+#. Calm's sort menu: by the download's speed
+menu	Speed	Speed
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Speed &Limiter	Speed &Limiter
@@ -7055,6 +7076,8 @@ menu	The graphics card was lost twice in 10 minutes	The graphics card was lost t
 #. menu command in the main window
 #. View menu: submenu choosing MDM's look (colours, sizes, icons): Classic, Native…
 menu	Theme	Theme
+#. menu command in the main window
+menu	Time left	Time left
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it

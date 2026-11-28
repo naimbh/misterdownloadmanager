@@ -196,6 +196,9 @@ pub(crate) mod ic {
     pub const STOP_QUEUE: &str = r#"<path d="M3 5h12M3 10h12M3 15h7"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" fill="currentColor"/>"#;
     pub const MINI: &str = r#"<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>"#;
     pub const MAX: &str = r#"<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>"#;
+    pub const DROP: &str = r#"<path d="M12 5v9m-3.5-3.5L12 14l3.5-3.5"/><path d="M6 19h12"/>"#;
+    pub const SORT: &str =
+        r#"<path d="M7 4v16m0 0-3.5-3.5M7 20l3.5-3.5M17 20V4m0 0-3.5 3.5M17 4l3.5 3.5"/>"#;
     pub const SEARCH: &str = r#"<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>"#;
     pub const MENU: &str = r#"<path d="M4 7h16M4 12h16M4 17h16"/>"#;
     pub const SIDE: &str =
@@ -327,6 +330,8 @@ struct CalmState {
     /// The download volume's name ("Macintosh HD").
     disk: Option<String>,
     total_at: Option<Instant>,
+    /// The mini window's size was set at start (it opens at the size it was left at).
+    mini_sized: bool,
     /// The window's size before the mini window.
     full_size: Option<egui::Vec2>,
 }
@@ -335,7 +340,8 @@ const SIDE_W: f32 = 236.0;
 const BAR_H: f32 = 52.0;
 const FOOT_H: f32 = 27.0;
 const ROW_H: f32 = 44.0;
-const GROUP_H: f32 = 30.0;
+/// A running download's card (a flat row is `ROW_H`), 5 apart.
+const CARD_H: f32 = 46.0;
 
 /// A row of the list as Calm draws it, made before drawing (the model isn't borrowed while the
 /// list is laid out and clicked).
@@ -481,6 +487,28 @@ pub(crate) fn paint_file_icon(ui: &Ui, p: &egui::Painter, rect: Rect, name: &str
         FontId::proportional(5.6 * s),
         Color32::WHITE,
     );
+}
+
+/// Text with its letters spaced by `em` of its size (the prototype's letter-spacing): small
+/// capitals for headings (+0.08 em), tight titles (−0.03 em). Its left edge at `x`, middle at `cy`;
+/// returns its width.
+pub(crate) fn tracked(
+    p: &egui::Painter,
+    x: f32,
+    cy: f32,
+    text: &str,
+    f: FontId,
+    c: Color32,
+    em: f32,
+) -> f32 {
+    let mut job = LayoutJob::default();
+    let mut fmt = TextFormat::simple(f.clone(), c);
+    fmt.extra_letter_spacing = em * f.size;
+    job.append(text, 0.0, fmt);
+    let g = p.layout_job(job);
+    let w = g.size().x;
+    p.galley(pos2(x, (cy - g.size().y / 2.0).round()), g, c);
+    w
 }
 
 /// Empty space that moves the window when dragged and zooms it on a double click (the top row
@@ -755,6 +783,10 @@ impl App {
         // Background.
         painter.rect_filled(full, CornerRadius::ZERO, p.bg);
         let mini = self.settings.calm_mini;
+        if mini && !st.mini_sized {
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(440.0, 600.0)));
+        }
+        st.mini_sized = true;
         let side_w = if self.show_categories && !mini {
             SIDE_W
         } else {
@@ -796,7 +828,7 @@ impl App {
                 chosen = Some((Cmd::CalmSidebar, None));
             }
             let logo = Rect::from_min_size(
-                pos2(side.left() + 14.0, side.top() + BAR_H + 2.0),
+                pos2(side.left() + 14.0, side.top() + 48.0),
                 vec2(26.0, 26.0),
             );
             let img = egui::Image::new(egui::include_image!("../../assets/icons/app/mdm-64.png"));
@@ -820,16 +852,18 @@ impl App {
                 name_w,
                 true,
             );
-            let mut y = logo.bottom() + 14.0;
+            let mut y = side.top() + 80.0;
             let section = |painter: &egui::Painter, y: &mut f32, label: &str| {
-                painter.text(
-                    pos2(side.left() + 20.0, *y + 8.0),
-                    Align2::LEFT_CENTER,
-                    label.to_uppercase(),
-                    font(10.0),
+                tracked(
+                    painter,
+                    side.left() + 20.0,
+                    *y + 19.0,
+                    &label.to_uppercase(),
+                    font(10.5),
                     p.ink3,
+                    0.08,
                 );
-                *y += 20.0;
+                *y += 31.0;
             };
             let count = |v: View| self.items.iter().filter(|i| self.in_view(v, i)).count();
             let nav = |ui: &Ui,
@@ -939,7 +973,6 @@ impl App {
                     &mut cur,
                 );
             }
-            y += 6.0;
             // i18n: Calm sidebar: section heading for file types
             section(&painter, &mut y, crate::i18n::t("Types"));
             let types = [
@@ -991,7 +1024,6 @@ impl App {
                     &mut cur,
                 );
             }
-            y += 6.0;
             // i18n: Calm sidebar: section heading for the scheduler and settings
             section(&painter, &mut y, crate::i18n::t("Tools"));
             nav(
@@ -1187,7 +1219,7 @@ impl App {
         // Clear of the window buttons when the sidebar is hidden (macOS).
         let mut x = bar.left()
             + if side_w == 0.0 && cfg!(target_os = "macos") {
-                78.0
+                86.0
             } else {
                 14.0
             };
@@ -1479,7 +1511,7 @@ impl App {
         }
 
         // ---- island -------------------------------------------------------------------------
-        let island_y = bar.bottom() + 4.0;
+        let island_y = bar.top() + 48.0;
         {
             let (t, s) = if running_n > 0 {
                 let done_by = chrono_like_clock(left_all);
@@ -1499,29 +1531,41 @@ impl App {
                 .size()
                 .x;
             let sw = text_width(&painter, &s, 12.0);
-            let w = 6.0 + 24.0 + 10.0 + tw + 12.0 + sw + 14.0;
+            let w = 6.0 + 28.0 + 12.0 + tw + 12.0 + sw + 13.0;
             let r = Rect::from_center_size(
-                pos2(main.center().x, island_y + 17.0),
-                vec2(w.min(main.width() - 40.0), 34.0),
+                pos2(main.center().x, island_y + 19.0),
+                vec2(w.min(main.width() - 40.0), 38.0),
             );
             painter.rect_filled(
                 r.translate(vec2(0.0, 3.0)),
-                CornerRadius::same(17),
+                CornerRadius::same(19),
                 alpha(Color32::BLACK, if p.dark { 0.35 } else { 0.18 }),
             );
-            painter.rect_filled(r, CornerRadius::same(17), p.island);
-            let rc = pos2(r.left() + 6.0 + 12.0, r.center().y);
-            painter.circle_stroke(rc, 10.0, Stroke::new(3.5, alpha(p.island_ink2, 0.35)));
+            painter.rect_filled(r, CornerRadius::same(19), p.island);
+            let rc = pos2(r.left() + 6.0 + 14.0, r.center().y);
+            painter.circle_stroke(rc, 12.0, Stroke::new(4.0, alpha(p.island_ink2, 0.30)));
             if running_n > 0 && overall > 0.0 {
                 let pts = arc_points(
                     rc,
-                    10.0,
+                    12.0,
                     -std::f32::consts::FRAC_PI_2,
                     std::f32::consts::TAU * overall.clamp(0.0, 1.0),
                 );
-                painter.add(egui::Shape::line(pts, Stroke::new(3.5, p.accent)));
+                painter.add(egui::Shape::line(pts, Stroke::new(4.0, p.accent)));
             }
-            let tx = r.left() + 6.0 + 24.0 + 10.0;
+            // The arrow into the tray inside the ring (the prototype's).
+            if running_n > 0 {
+                paint_icon(
+                    ui,
+                    &painter,
+                    "isl-drop",
+                    ic::DROP,
+                    p.accent,
+                    Rect::from_center_size(rc, vec2(13.0, 13.0)),
+                    2.2,
+                );
+            }
+            let tx = r.left() + 6.0 + 28.0 + 12.0;
             text_mid(
                 &painter,
                 tx,
@@ -1542,21 +1586,22 @@ impl App {
 
         if !mini {
             // ---- title, summary and speed ------------------------------------------------------
-            let head_top = island_y + 38.0;
+            let head_top = island_y + 38.0; // the island's bottom
             let title = self.view_title();
-            text_mid(
+            tracked(
                 &painter,
                 main.left() + 26.0,
-                head_top + 16.0,
-                &[(title.as_str(), 22.0, p.ink)],
-                main.width() * 0.5,
-                true,
+                head_top + 12.5,
+                &title,
+                bold(24.0),
+                p.ink,
+                -0.03,
             );
             let summary = self.calm_summary(running_n, &lanes);
             text_mid(
                 &painter,
                 main.left() + 26.0,
-                head_top + 40.0,
+                head_top + 39.5,
                 &[(summary.as_str(), 12.0, p.ink3)],
                 main.width() - 300.0,
                 false,
@@ -1582,7 +1627,7 @@ impl App {
                     ui,
                     &painter,
                     num_x,
-                    head_top + 18.0,
+                    head_top + 13.5,
                     &num,
                     bold(24.0),
                     s1,
@@ -1590,7 +1635,7 @@ impl App {
                 );
             } else {
                 painter.text(
-                    pos2(num_x, head_top + 18.0),
+                    pos2(num_x, head_top + 13.5),
                     Align2::LEFT_CENTER,
                     &num,
                     bold(24.0),
@@ -1598,7 +1643,7 @@ impl App {
                 );
             }
             painter.text(
-                pos2(right, head_top + 22.0),
+                pos2(right, head_top + 17.0),
                 Align2::RIGHT_CENTER,
                 "MB/s",
                 font(12.0),
@@ -1615,7 +1660,10 @@ impl App {
                     .x
                     + 14.0
             };
-            let cap_y = head_top + 40.0;
+            let cap_y = head_top + 44.0;
+            // The number and its caption make one block; the bars stand left of it.
+            let cap_w = word_w + text_width(&painter, &conns_txt, 11.5);
+            let block_left = num_x.min(right - cap_w);
             painter.text(
                 pos2(right - word_w, cap_y),
                 Align2::RIGHT_CENTER,
@@ -1645,12 +1693,12 @@ impl App {
                 let n = lanes.len().min(40);
                 let bw = 3.0;
                 let gap = 2.0;
-                let lx = num_x - 14.0 - n as f32 * (bw + gap);
+                let lx = block_left - 14.0 - n as f32 * (bw + gap);
                 for (k, l) in lanes.iter().take(n).enumerate() {
                     let h = 5.0 + 21.0 * (l / maxl).clamp(0.15, 1.0);
                     let r = Rect::from_min_max(
-                        pos2(lx + k as f32 * (bw + gap), head_top + 30.0 - h),
-                        pos2(lx + k as f32 * (bw + gap) + bw, head_top + 30.0),
+                        pos2(lx + k as f32 * (bw + gap), head_top + 48.0 - h),
+                        pos2(lx + k as f32 * (bw + gap) + bw, head_top + 48.0),
                     );
                     let (t1, b1) = (
                         s2,
@@ -1666,7 +1714,7 @@ impl App {
 
             // ---- speed wave ---------------------------------------------------------------------
             let wave =
-                Rect::from_min_size(pos2(main.left(), head_top + 54.0), vec2(main.width(), 44.0));
+                Rect::from_min_size(pos2(main.left(), head_top + 50.0), vec2(main.width(), 44.0));
             if st.wave.len() >= 2 && st.wave.iter().any(|v| *v > 0.05) {
                 let mx = st.wave.iter().cloned().fold(0.5, f32::max) * 1.25;
                 let n = st.wave.len();
@@ -1705,9 +1753,9 @@ impl App {
         // ---- the list -----------------------------------------------------------------------
         // Below the island, the head and the wave (the mini window: the island alone).
         let list_top = if mini {
-            island_y + 42.0
+            island_y + 42.0 // the island and a little room
         } else {
-            island_y + 38.0 + 54.0 + 44.0
+            island_y + 38.0 + 94.0 // under the head and the wave
         };
         let list_rect = Rect::from_min_max(
             pos2(main.left(), list_top),
@@ -1742,6 +1790,16 @@ impl App {
         );
         child.set_clip_rect(list_rect);
         let mut row_events: Vec<(u64, RowEvent)> = Vec::new();
+        let mut sort_at: Option<Pos2> = None;
+        let (sort_col, sort_asc) = self.list.sort.unwrap_or((super::list::ADDED, true));
+        let sort_name = match sort_col {
+            0 => crate::i18n::t("Name"),
+            2 => crate::i18n::t("Size"),
+            3 => crate::i18n::t("Progress"),
+            4 => crate::i18n::t("Time left"),
+            5 => crate::i18n::t("Speed"),
+            _ => crate::i18n::t("Date added"),
+        };
         egui::ScrollArea::vertical()
             .id_salt("calm-list")
             .auto_shrink([false, false])
@@ -1749,13 +1807,67 @@ impl App {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 let w = ui.available_width();
                 let lp = ui.painter().clone();
+                let mut first = true;
                 for g in groups {
                     let rows: Vec<&RowInfo> =
                         infos.iter().filter(|r| group_of(r.status) == g).collect();
                     if rows.is_empty() {
                         continue;
                     }
-                    let (gr, _) = ui.allocate_exact_size(vec2(w, GROUP_H), Sense::hover());
+                    // The first heading has the list's top room above it (and the sort button).
+                    let (gh, label_y) = if first { (44.0, 27.0) } else { (35.0, 21.5) };
+                    let (gr, _) = ui.allocate_exact_size(vec2(w, gh), Sense::hover());
+                    // The sort button, at the first heading's right.
+                    if first && !mini {
+                        let arrow = if sort_asc { "↑" } else { "↓" };
+                        let tw =
+                            text_width(&lp, sort_name, 11.5) + 6.0 + text_width(&lp, arrow, 11.5);
+                        let br = Rect::from_min_max(
+                            pos2(
+                                gr.right() - 14.0 - 8.0 - tw - 17.0 - 8.0,
+                                gr.top() + label_y - 11.0,
+                            ),
+                            pos2(gr.right() - 14.0, gr.top() + label_y + 11.0),
+                        );
+                        let resp = ui.interact(br, Id::unique("calm-sort"), Sense::click());
+                        let ink = if resp.hovered() { p.ink } else { p.ink3 };
+                        if resp.hovered() {
+                            lp.rect_filled(br, CornerRadius::same(7), p.line);
+                        }
+                        paint_icon(
+                            ui,
+                            &lp,
+                            "sort",
+                            ic::SORT,
+                            ink,
+                            Rect::from_center_size(
+                                pos2(br.left() + 14.0, br.center().y),
+                                vec2(12.0, 12.0),
+                            ),
+                            2.0,
+                        );
+                        let tx = br.left() + 25.0;
+                        let nw = text_mid(
+                            &lp,
+                            tx,
+                            br.center().y,
+                            &[(sort_name, 11.5, ink)],
+                            200.0,
+                            false,
+                        );
+                        text_mid(
+                            &lp,
+                            tx + nw + 5.0,
+                            br.center().y,
+                            &[(arrow, 11.5, ink)],
+                            20.0,
+                            false,
+                        );
+                        if resp.clicked() {
+                            sort_at = Some(br.left_bottom() + vec2(0.0, 4.0));
+                        }
+                    }
+                    first = false;
                     let label = match g {
                         // i18n: Calm list: heading of the running, stopped and failed downloads
                         Group::Active => crate::i18n::t("Downloading"),
@@ -1764,16 +1876,17 @@ impl App {
                         // i18n: Calm list: heading of the finished downloads
                         Group::Done => crate::i18n::t("Finished"),
                     };
-                    let lw = text_width(&lp, &label.to_uppercase(), 10.5);
-                    lp.text(
-                        pos2(gr.left() + 22.0, gr.bottom() - 9.0),
-                        Align2::LEFT_CENTER,
-                        label.to_uppercase(),
+                    let lw = tracked(
+                        &lp,
+                        gr.left() + 22.0,
+                        gr.top() + label_y,
+                        &label.to_uppercase(),
                         font(10.5),
                         p.ink3,
+                        0.08,
                     );
                     lp.text(
-                        pos2(gr.left() + 22.0 + lw + 8.0, gr.bottom() - 9.0),
+                        pos2(gr.left() + 22.0 + lw + 8.0, gr.top() + label_y),
                         Align2::LEFT_CENTER,
                         rows.len().to_string(),
                         font(10.5),
@@ -1782,12 +1895,15 @@ impl App {
                     for (k, r) in rows.iter().enumerate() {
                         let card = g == Group::Active;
                         let (outer, _) = ui.allocate_exact_size(
-                            vec2(w, ROW_H + if card { 4.0 } else { 0.0 }),
+                            vec2(w, if card { CARD_H + 5.0 } else { ROW_H }),
                             Sense::hover(),
                         );
                         let rr = Rect::from_min_max(
                             pos2(outer.left() + 14.0, outer.top()),
-                            pos2(outer.right() - 14.0, outer.top() + ROW_H),
+                            pos2(
+                                outer.right() - 14.0,
+                                outer.top() + if card { CARD_H } else { ROW_H },
+                            ),
                         );
                         if let Some(ev) = draw_row(
                             ui,
@@ -1818,6 +1934,9 @@ impl App {
                 }
                 ui.add_space(12.0);
             });
+        if let Some(at) = sort_at {
+            popup_at = Some((Popup::CalmSort, at));
+        }
         for (id, ev) in row_events {
             match ev {
                 RowEvent::Click(toggle) => {
@@ -2126,7 +2245,8 @@ fn draw_row(
     // Status column and the row's buttons.
     // The mini window has no room for the buttons' own column: they cover the status.
     let acts_w = if mini { 0.0 } else { 60.0 };
-    let status_right = rr.right() - acts_w - if mini { 10.0 } else { 6.0 };
+    // As the prototype's grid: the buttons' 60, a 10 gap, the row's 8 padding.
+    let status_right = rr.right() - acts_w - if mini { 10.0 } else { 18.0 };
     let text_left = icon.right() + 12.0;
     let text_right = status_right - if mini { 96.0 } else { 150.0 };
     let cy = rr.center().y;
@@ -2187,7 +2307,9 @@ fn draw_row(
             }
         }
     }
-    dot(&mut meta);
+    if !mini {
+        dot(&mut meta);
+    }
     let refs: Vec<(&str, f32, Color32)> =
         meta.iter().map(|(t, s, c)| (t.as_str(), *s, *c)).collect();
     let meta_w = text_mid(lp, text_left, cy + 9.0, &refs, name_w * 0.7, false);

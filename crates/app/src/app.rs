@@ -536,6 +536,10 @@ enum Cmd {
     Interface(&'static str),
     /// Calm: show or hide the sidebar.
     CalmSidebar,
+    /// Calm's sort button: sort the list by this column (`list::TITLES`), or by nothing.
+    CalmSort(Option<usize>),
+    /// Calm's sort button: ascending (true) or descending.
+    CalmSortDir(bool),
     /// View → Theme → Open themes folder.
     OpenThemesFolder,
     /// View → Theme → Add a theme file: a theme or a Base16 or pywal colour scheme, copied
@@ -1229,6 +1233,8 @@ enum Popup {
     Node(Option<View>),
     /// Calm's menu button: every menu of the menu bar, as submenus.
     AppMenu,
+    /// Calm's sort button: what the list is sorted by.
+    CalmSort,
 }
 
 /// Hidden to the tray, the window's memory is given back 2 s after it hid (its last frames done),
@@ -9383,6 +9389,17 @@ impl App {
                 self.show_categories = !self.show_categories;
                 ctx.request_repaint();
             }
+            Cmd::CalmSort(col) => {
+                let asc = self.list.sort.is_some_and(|(_, a)| a);
+                self.list.sort = col.map(|c| (c, asc));
+                self.dirty = true;
+                ctx.request_repaint();
+            }
+            Cmd::CalmSortDir(asc) => {
+                self.list.sort = Some((self.list.sort.map_or(list::ADDED, |(c, _)| c), asc));
+                self.dirty = true;
+                ctx.request_repaint();
+            }
             Cmd::Theme(id) => {
                 self.settings.theme = id.to_owned();
                 // A theme file is read beside the window's thread (#1292), and applied as it is
@@ -11153,6 +11170,37 @@ impl App {
                 None,
             ),
             Popup::Node(node) => (self.node_entries(node), None),
+            Popup::CalmSort => {
+                use MenuEntry::Radio;
+                let (col, asc) = self.list.sort.unwrap_or((list::ADDED, true));
+                let on = |c: usize| col == c;
+                (
+                    vec![
+                        // i18n: Calm's sort menu: by the file's name
+                        Radio("Name", Cmd::CalmSort(Some(0)), true, on(0)),
+                        // i18n: Calm's sort menu: by the file's size
+                        Radio("Size", Cmd::CalmSort(Some(2)), true, on(2)),
+                        // i18n: Calm's sort menu: by how far each download has come
+                        Radio("Progress", Cmd::CalmSort(Some(3)), true, on(3)),
+                        Radio("Time left", Cmd::CalmSort(Some(4)), true, on(4)),
+                        // i18n: Calm's sort menu: by the download's speed
+                        Radio("Speed", Cmd::CalmSort(Some(5)), true, on(5)),
+                        // i18n: Calm's sort menu: by when each download was added
+                        Radio(
+                            "Date added",
+                            Cmd::CalmSort(Some(list::ADDED)),
+                            true,
+                            on(list::ADDED),
+                        ),
+                        MenuEntry::Sep,
+                        // i18n: Calm's sort menu: smallest, oldest or A first
+                        Radio("Ascending", Cmd::CalmSortDir(true), true, asc),
+                        // i18n: Calm's sort menu: largest, newest or Z first
+                        Radio("Descending", Cmd::CalmSortDir(false), true, !asc),
+                    ],
+                    None,
+                )
+            }
             Popup::AppMenu => {
                 let titles = chrome::menu_titles();
                 let subs = titles
