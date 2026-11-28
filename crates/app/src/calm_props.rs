@@ -8,7 +8,7 @@ use egui::{Color32, Id, Pos2, Rect, Ui, pos2, vec2};
 
 use super::{Properties, file_type};
 use crate::app::calm::{Pal, pal, text_mid, tip};
-use crate::calm_sheet::{self as sheet, CTL_H, FOOT_H, Header, Kind, ROW_H, Sheet};
+use crate::calm_form::{self as sheet, CTL_H, FOOT_H, Header, Kind, ROW_H, Sheet};
 use crate::dialogs::{Outcome, window};
 use crate::model::{Item, Status};
 use crate::winui;

@@ -10,7 +10,7 @@ use egui::{Color32, Id, Pos2, Rect, Ui, pos2, vec2};
 use super::{AddUrl, FILE_INFO, FileInfo, NewUrl, Outcome, Start, display_path, resolve_path};
 use super::{dialog_size, window, window_nth};
 use crate::app::calm::{Pal, ic, pal, text_mid, tip, type_color};
-use crate::calm_sheet::{
+use crate::calm_form::{
     self as sheet, CTL_H, Choice, FOOT_H, Header, IC_CHEVRON, IC_FOLDER, IC_PLUS, Kind, ROW_H,
     Sheet,
 };
