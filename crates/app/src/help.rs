@@ -16,7 +16,7 @@ use crate::winui::{self, ButtonKind, r};
 pub const REPO: &str = "https://github.com/naimbh/misterdownloadmanager";
 /// The creator's GitHub Sponsors page: Help → Support MDM, About's last line. The website, the
 /// extension's popup and the repository's Sponsor button (.github/FUNDING.yml) point there too.
-pub const SPONSORS: &str = "https://github.com/sponsors/anefzaoui";
+pub const SPONSORS: &str = "https://github.com/naimbh/misterdownloadmanager";
 const LATEST: &str = "https://api.github.com/repos/naimbh/misterdownloadmanager/releases/latest";
 /// The repository on GitHub (`owner/name`): its release pages when GitHub's API refuses for its
 /// rate limit (#1337).
@@ -30,10 +30,12 @@ pub const CHECK_AFTER_START: std::time::Duration = std::time::Duration::from_sec
 
 /// The official website: the home page and the user guide, docs/*.md made into pages by
 /// tools/website/build.py. GitHub (REPO) keeps what is GitHub's: issues, releases, the source.
+#[allow(dead_code)] // the original's website: this version links to its own repository
 pub const SITE: &str = "https://misterdownloadmanager.com";
 
 /// The website's languages besides English, its folders (`/de/help/`): tools/website/sitei18n.py's
 /// LANGS, which a test keeps this list equal to. English is at the root.
+#[allow(dead_code)]
 const SITE_LANGS: &[&str] = &[
     "es", "pt-br", "pt", "fr", "de", "ru", "ar", "zh-hans", "ja", "ko", "tr", "it", "id", "vi",
     "hi", "fa", "pl", "uk", "nl", "th", "bn",
@@ -42,6 +44,7 @@ const SITE_LANGS: &[&str] = &[
 /// The website's folder for the interface language `code` (a catalog's code: `de`, `pt-br`,
 /// `es-mx`…): the language itself, else its base language (`es-mx` reads `/es/`, `fr-ca`
 /// `/fr/`), else none, English. `zh-hant` stays English: the site has Simplified Chinese only.
+#[allow(dead_code)]
 fn site_lang(code: &str) -> Option<&'static str> {
     let code = code.to_ascii_lowercase();
     let base = code.split(['-', '_']).next().unwrap_or_default();
@@ -57,25 +60,25 @@ fn site_lang(code: &str) -> Option<&'static str> {
 /// `"README.md#tutorials"`; the guide's contents are README.md), `""` the home page. The mapping
 /// is build.py's: docs/README.md is /help/, docs/<page>.md /help/<page>.html.
 pub fn page_url(doc: &str, lang: &str) -> String {
+    let _ = lang;
+    // This version's own pages: the guide in this repository's docs/ (in English), the home
+    // page its README.
     let (file, anchor) = match doc.split_once('#') {
         Some((file, anchor)) => (file, format!("#{anchor}")),
         None => (doc, String::new()),
     };
-    let path = match file {
-        "" => "/".to_owned(),
-        "README.md" => "/help/".to_owned(),
-        page => format!("/help/{}.html", page.strip_suffix(".md").unwrap_or(page)),
-    };
-    let folder = site_lang(lang).map(|l| format!("/{l}")).unwrap_or_default();
-    format!("{SITE}{folder}{path}{anchor}")
+    match file {
+        "" => format!("{REPO}#readme"),
+        page => format!("{REPO}/blob/main/docs/{page}{anchor}"),
+    }
 }
 
 /// The website's page that thanks everyone who sent a pull request, opened an issue or joined a
 /// conversation (About's **Contributors**), in the language `lang` when the site has it. Not a
 /// guide page: [`page_url`] would map it under `/help/`.
 fn contributors_page(lang: &str) -> String {
-    let folder = site_lang(lang).map(|l| format!("/{l}")).unwrap_or_default();
-    format!("{SITE}{folder}/contributors.html")
+    let _ = lang;
+    format!("{REPO}/graphs/contributors")
 }
 
 /// Open a page of the user guide on the website, in the interface language when the site has
@@ -1227,7 +1230,7 @@ impl TellFriend {
             crate::i18n::t(
                 "I download with Mister Download Manager: fast, free, and it looks like the download manager you already know. {link}",
             ),
-            &[("link", SITE)],
+            &[("link", REPO)],
         )
     }
 
@@ -1733,45 +1736,16 @@ mod tests {
     }
 
     #[test]
-    fn help_pages_are_the_websites_in_the_interface_language() {
+    fn help_pages_are_this_versions_own() {
         let at = |doc, lang| page_url(doc, lang);
-        assert_eq!(
-            at("README.md", "en"),
-            "https://misterdownloadmanager.com/help/"
-        );
-        assert_eq!(
-            at("README.md#tutorials", "en"),
-            "https://misterdownloadmanager.com/help/#tutorials"
-        );
-        assert_eq!(
-            at("video.md", "de"),
-            "https://misterdownloadmanager.com/de/help/video.html"
-        );
+        let docs = "https://github.com/naimbh/misterdownloadmanager/blob/main/docs";
+        assert_eq!(at("README.md", "en"), format!("{docs}/README.md"));
+        assert_eq!(at("README.md#tutorials", "de"), format!("{docs}/README.md#tutorials"));
         assert_eq!(
             at("queues-and-scheduler.md#the-scheduler-window", "ar"),
-            "https://misterdownloadmanager.com/ar/help/queues-and-scheduler.html#the-scheduler-window"
+            format!("{docs}/queues-and-scheduler.md#the-scheduler-window")
         );
-        assert_eq!(at("", "fr"), "https://misterdownloadmanager.com/fr/");
-        assert_eq!(at("", "en"), "https://misterdownloadmanager.com/");
-        // The site's folders: its own codes, a region read as its language, else English.
-        for (lang, folder) in [
-            ("pt-br", "/pt-br"),
-            ("pt", "/pt"),
-            ("zh-hans", "/zh-hans"),
-            ("es-mx", "/es"),
-            ("fr-ca", "/fr"),
-            ("zh-hant", ""),
-            ("sv", ""),
-            ("ca-es-valencia", ""),
-            ("he", ""),
-            ("", ""),
-        ] {
-            assert_eq!(
-                at("options.md", lang),
-                format!("https://misterdownloadmanager.com{folder}/help/options.html"),
-                "{lang}"
-            );
-        }
+        assert_eq!(at("", "fr"), "https://github.com/naimbh/misterdownloadmanager#readme");
     }
 
     /// The repository's root.
@@ -1795,26 +1769,10 @@ mod tests {
     }
 
     #[test]
-    fn the_contributors_page_is_the_websites_in_every_language() {
-        // English is at the root (SITE_LANGS leaves it out); the others get their folder, as
-        // page_url's pages do.
-        assert_eq!(
-            contributors_page("en"),
-            "https://misterdownloadmanager.com/contributors.html"
-        );
+    fn the_contributors_page_is_this_versions_repository() {
         assert_eq!(
             contributors_page("de"),
-            "https://misterdownloadmanager.com/de/contributors.html"
-        );
-        // A regional code reads its base language.
-        assert_eq!(
-            contributors_page("es-mx"),
-            "https://misterdownloadmanager.com/es/contributors.html"
-        );
-        // The site has Simplified Chinese only.
-        assert_eq!(
-            contributors_page("zh-hant"),
-            "https://misterdownloadmanager.com/contributors.html"
+            "https://github.com/naimbh/misterdownloadmanager/graphs/contributors"
         );
     }
 

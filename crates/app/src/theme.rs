@@ -479,6 +479,12 @@ const SCRIPT_FONTS: &[(&str, &[&str], &[&str])] = &[
     ("hangul", &["AppleSDGothicNeo.ttc"], &["ko"]),
     ("khmer", &["Supplemental/Khmer Sangam MN.ttf"], &["km"]),
     ("lao", &["Supplemental/Lao Sangam MN.ttf"], &["lo"]),
+    // Bangla in macOS's own interface font for it (Kohinoor Bangla), not Arial Unicode's.
+    (
+        "bangla",
+        &["KohinoorBangla.ttc", "Supplemental/Bangla Sangam MN.ttc"],
+        &["bn", "as"],
+    ),
     ("ethiopic", &["Supplemental/Kefa.ttc", "Kefa.ttc"], &["am"]),
     (
         "cherokee",
@@ -1133,6 +1139,13 @@ const MACOS_FALLBACK_FONTS: &[FallbackFont] = &[
         key: "lao",
         ranges: &[(0x0E80, 0x0EFF)],
         files: &["Supplemental/Lao Sangam MN.ttf"],
+    },
+    // Bangla (and Assamese) in a file name: Kohinoor Bangla, macOS's own Bangla interface font,
+    // ahead of Arial Unicode's plainer letters.
+    FallbackFont {
+        key: "bangla",
+        ranges: &[(0x0980, 0x09FF)],
+        files: &["KohinoorBangla.ttc", "Supplemental/Bangla Sangam MN.ttc"],
     },
     FallbackFont {
         key: "ethiopic",

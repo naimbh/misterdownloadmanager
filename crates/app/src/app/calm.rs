@@ -1890,6 +1890,9 @@ impl App {
         );
         child.set_clip_rect(list_rect);
         let mut row_events: Vec<(u64, RowEvent)> = Vec::new();
+        // Each row's place this frame, for selecting by dragging a box over them (as IDM's list).
+        let mut row_rects: Vec<(u64, Rect)> = Vec::new();
+        let mut band_pick: Option<(Vec<u64>, bool)> = None;
         let mut sort_at: Option<Pos2> = None;
         let (sort_col, sort_asc) = self.list.sort.unwrap_or((super::list::ADDED, false));
         let sort_name = match sort_col {
@@ -2019,6 +2022,7 @@ impl App {
                         ) {
                             row_events.push((r.id, ev));
                         }
+                        row_rects.push((r.id, rr));
                     }
                 }
                 if infos.is_empty() {
@@ -2033,7 +2037,67 @@ impl App {
                     );
                 }
                 ui.add_space(12.0);
+                // Selecting by dragging: a press anywhere in the list (a row takes only clicks)
+                // and a drag draw a box; every row it touches is selected (with ⌘/Ctrl or Shift,
+                // added to what was).
+                let content = ui.min_rect().union(ui.clip_rect());
+                let band = ui.interact(content, Id::unique("calm-band"), Sense::drag());
+                let band_id = Id::unique("calm-band-from");
+                if band.drag_started()
+                    && let Some(q) = band.interact_pointer_pos()
+                {
+                    // Kept in the list's own coordinates, so scrolling while dragging is fine.
+                    let from = q - content.min;
+                    ui.data_mut(|d| d.insert_temp(band_id, from));
+                }
+                if band.dragged()
+                    && let (Some(from), Some(q)) = (
+                        ui.data(|d| d.get_temp::<egui::Vec2>(band_id)),
+                        band.interact_pointer_pos(),
+                    )
+                {
+                    let r = Rect::from_two_pos(content.min + from, q);
+                    let picked: Vec<u64> = row_rects
+                        .iter()
+                        .filter(|(_, rr)| rr.intersects(r))
+                        .map(|(id, _)| *id)
+                        .collect();
+                    let add = ui.input(|i| i.modifiers.command || i.modifiers.shift);
+                    band_pick = Some((picked, add));
+                    let clip = ui.painter().with_clip_rect(ui.clip_rect());
+                    clip.rect(
+                        r,
+                        CornerRadius::same(4),
+                        alpha(p.accent, 0.12),
+                        Stroke::new(1.0, alpha(p.accent, 0.6)),
+                        StrokeKind::Inside,
+                    );
+                    // Near the list's top or bottom edge, it scrolls on.
+                    let edge = ui.clip_rect();
+                    if q.y > edge.bottom() - 24.0 {
+                        ui.scroll_with_delta(vec2(0.0, -12.0));
+                    } else if q.y < edge.top() + 24.0 {
+                        ui.scroll_with_delta(vec2(0.0, 12.0));
+                    }
+                    ui.ctx().request_repaint();
+                }
+                if band.drag_stopped() {
+                    ui.data_mut(|d| d.remove::<egui::Vec2>(band_id));
+                }
             });
+        if let Some((picked, add)) = band_pick {
+            if add {
+                let mut all: Vec<u64> = self.selection.ids().to_vec();
+                for id in picked {
+                    if !all.contains(&id) {
+                        all.push(id);
+                    }
+                }
+                self.selection.set_many(&all);
+            } else {
+                self.selection.set_many(&picked);
+            }
+        }
         if let Some(at) = sort_at {
             popup_at = Some((Popup::CalmSort, at));
         }
