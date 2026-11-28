@@ -1313,6 +1313,7 @@ impl App {
             }
         }
         // i18n: Calm: tooltip of the button listing every menu (Tasks, File, Downloads, View, Help)
+        let menu_btn = Rect::from_center_size(pos2(x + 15.0, cy), vec2(30.0, 30.0));
         if !mini
             && btn(
                 ui,
@@ -1324,7 +1325,12 @@ impl App {
                 true,
             )
         {
-            popup_at = Some((Popup::AppMenu, pos2(x - 32.0, bar.bottom() - 6.0)));
+            // A second click closes it.
+            if matches!(self.popup, Some((Popup::AppMenu, ..))) {
+                self.popup = None;
+            } else {
+                popup_at = Some((Popup::AppMenu, pos2(x - 32.0, bar.bottom() - 6.0)));
+            }
         }
         let sep = |x: &mut f32| {
             painter.line_segment(
@@ -2171,12 +2177,16 @@ impl App {
         }
         if let Some((kind, pos, serial)) = self.popup {
             let (entries, target) = self.popup_entries(kind);
+            // The menu button's menu belongs to its button: a press on it isn't "outside", and
+            // the menu closes once the pointer has left both for a moment.
+            let owner = if matches!(kind, Popup::AppMenu) { Some(menu_btn) } else { None };
             match calm_popup(
                 &ctx,
                 &format!("popup-{serial}"),
                 pos,
                 &entries,
                 &|c: &Cmd| c.hint(),
+                owner,
             ) {
                 crate::chrome::PopupResult::Open | crate::chrome::PopupResult::Neighbor(_) => {}
                 crate::chrome::PopupResult::Chosen(c) => {
@@ -2382,6 +2392,7 @@ fn calm_popup(
     pos: Pos2,
     entries: &[crate::chrome::MenuEntry<Cmd>],
     hint: &dyn Fn(&Cmd) -> Option<&'static str>,
+    owner: Option<Rect>,
 ) -> crate::chrome::PopupResult<Cmd> {
     use crate::chrome::{MenuEntry, PopupResult};
     let p = pal();
@@ -2568,14 +2579,33 @@ fn calm_popup(
             None => break,
         }
     }
+    let mine = |q: Pos2| cards.iter().any(|c| c.contains(q)) || owner.is_some_and(|o| o.contains(q));
     let outside = ctx.input(|i| {
         (i.pointer.any_pressed() || i.pointer.secondary_clicked())
-            && i.pointer
-                .interact_pos()
-                .is_some_and(|q| !cards.iter().any(|c| c.contains(q)))
+            && i.pointer.interact_pos().is_some_and(|q| !mine(q))
     });
     if outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         result = PopupResult::Dismissed;
+    }
+    // Away from the menu, its submenus close; a button's menu closes too after a moment.
+    let away = ctx.input(|i| i.pointer.hover_pos()).is_none_or(|q| !mine(q));
+    let left_id = Id::unique(("calm-popup-left", id));
+    if away {
+        path.clear();
+        if owner.is_some() {
+            let now = ctx.input(|i| i.time);
+            let since: f64 = ctx.data_mut(|d| *d.get_temp_mut_or(left_id, now));
+            if now - since > 0.35 {
+                result = PopupResult::Dismissed;
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(60));
+            }
+        }
+    } else {
+        ctx.data_mut(|d| d.remove::<f64>(left_id));
+    }
+    if !matches!(result, PopupResult::Open) {
+        ctx.data_mut(|d| d.remove::<f64>(left_id));
     }
     // Clicks inside the menu don't reach what's under it.
     if cards.iter().any(|c| {
@@ -3843,4 +3873,49 @@ mod tests {
             out.textures_delta.clear();
         }
     }
+    /// The menu button's menu: a press on its button isn't "outside" (so a second click can
+    /// close it), and it closes once the pointer has been away from both for a moment.
+    #[test]
+    fn the_button_menu_closes_when_the_pointer_leaves() {
+        use crate::chrome::{MenuEntry, PopupResult};
+        let ctx = egui::Context::default();
+        let entries = vec![
+            MenuEntry::Item("Find", Cmd::Find, true, false),
+            MenuEntry::Sub("Tasks", true, vec![MenuEntry::Item("Batch", Cmd::Batch, true, false)]),
+        ];
+        let owner = Rect::from_min_size(pos2(10.0, 10.0), vec2(30.0, 30.0));
+        let mut frame = |t: f64, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
+                time: Some(t),
+                events,
+                ..Default::default()
+            };
+            let mut res = PopupResult::Open;
+            let mut out = ctx.run_ui(input, |ui| {
+                res = calm_popup(ui.ctx(), "t", pos2(10.0, 44.0), &entries, &|_| None, Some(owner));
+            });
+            out.textures_delta.clear();
+            res
+        };
+        let at = |x: f32, y: f32| egui::Event::PointerMoved(pos2(x, y));
+        let press = |x: f32, y: f32, down: bool| egui::Event::PointerButton {
+            pos: pos2(x, y),
+            button: egui::PointerButton::Primary,
+            pressed: down,
+            modifiers: egui::Modifiers::NONE,
+        };
+        // Over the button, then a press on it: still open (the button's own click decides).
+        assert!(matches!(frame(0.0, vec![at(20.0, 20.0)]), PopupResult::Open));
+        assert!(matches!(frame(0.1, vec![press(20.0, 20.0, true)]), PopupResult::Open));
+        assert!(matches!(frame(0.15, vec![press(20.0, 20.0, false)]), PopupResult::Open));
+        // Over the menu: open, however long.
+        assert!(matches!(frame(0.2, vec![at(40.0, 60.0)]), PopupResult::Open));
+        assert!(matches!(frame(2.0, vec![]), PopupResult::Open));
+        // Away: open for a moment, then closed.
+        assert!(matches!(frame(2.1, vec![at(600.0, 500.0)]), PopupResult::Open));
+        assert!(matches!(frame(2.3, vec![]), PopupResult::Open));
+        assert!(matches!(frame(2.6, vec![]), PopupResult::Dismissed));
+    }
+
 }
