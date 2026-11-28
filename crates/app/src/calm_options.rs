@@ -401,7 +401,7 @@ const ZIP: &str = r#"<path d="M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1
 const WEB: &str = r#"<g transform="scale(1.5)"><circle cx="8" cy="8" r="6.25"/><path d="M1.9 8h12.2M8 1.75c1.9 1.8 2.8 3.9 2.8 6.25S9.9 12.45 8 14.25M8 1.75C6.1 3.55 5.2 5.65 5.2 8s.9 4.45 2.8 6.25"/></g>"#;
 const LOOK: &str = r#"<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9.5 5v14"/><path d="M6 8.5h1.5M6 11h1.5"/>"#;
 const INFO: &str = r#"<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8h.01"/>"#;
-const CHEVRON: &str = r#"<path d="m7 10 5 5 5-5"/>"#;
+pub(crate) const CHEVRON: &str = r#"<path d="m7 10 5 5 5-5"/>"#;
 
 fn nav_item(ui: &mut Ui, p: &Pal, rc: Rect, page: usize, current: bool) -> bool {
     let resp = ui.interact(rc, Id::unique(("calm-opt-nav", page)), Sense::click());
@@ -514,13 +514,13 @@ struct Card {
 
 /// The page being laid out: its title, groups, cards and rows, top to bottom; with a search, only
 /// the rows whose words match, under their page's and group's names.
-struct Rows<'u> {
-    ui: &'u mut Ui,
-    p: Pal,
+pub(crate) struct Rows<'u> {
+    pub(crate) ui: &'u mut Ui,
+    pub(crate) p: Pal,
     q: String,
-    x: f32,
-    w: f32,
-    y: f32,
+    pub(crate) x: f32,
+    pub(crate) w: f32,
+    pub(crate) y: f32,
     /// The page's title and line, drawn with its first row shown (while searching).
     title: Option<(String, String)>,
     group: Option<String>,
@@ -539,8 +539,29 @@ struct Rows<'u> {
 const PAD: f32 = 14.0;
 
 impl Rows<'_> {
+    /// The rows of a page of another Calm window (the Scheduler's), `w` wide from `x`, the
+    /// first at `y`; `key` keeps its controls' ids apart from other pages'.
+    pub(crate) fn new<'u>(ui: &'u mut Ui, p: Pal, x: f32, w: f32, y: f32, key: &str) -> Rows<'u> {
+        Rows {
+            ui,
+            p,
+            q: String::new(),
+            x,
+            w,
+            y,
+            title: None,
+            group: None,
+            card: None,
+            shown: 0,
+            any: false,
+            pages: 0,
+            n: 0,
+            key: key.to_owned(),
+        }
+    }
+
     /// The id of the next row's control `kind`.
-    fn next_id(&self, kind: &str) -> Id {
+    pub(crate) fn next_id(&self, kind: &str) -> Id {
         Id::unique(("calm-opt", kind, self.key.as_str(), self.n + 1))
     }
 
@@ -548,7 +569,7 @@ impl Rows<'_> {
         !self.q.is_empty()
     }
 
-    fn page(&mut self, title: &str, sub: &str) {
+    pub(crate) fn page(&mut self, title: &str, sub: &str) {
         self.key = title.to_owned();
         self.shown = 0;
         self.title = Some((title.to_owned(), sub.to_owned()));
@@ -596,12 +617,12 @@ impl Rows<'_> {
         self.ui.painter().layout_job(job)
     }
 
-    fn group(&mut self, label: &str) {
+    pub(crate) fn group(&mut self, label: &str) {
         self.close_card();
         self.group = Some(label.to_owned());
     }
 
-    fn close_card(&mut self) {
+    pub(crate) fn close_card(&mut self) {
         if let Some(card) = self.card.take() {
             let rc = Rect::from_min_max(pos2(self.x, card.top), pos2(self.x + self.w, self.y));
             let (fill, edge) = card_look(&self.p);
@@ -618,7 +639,7 @@ impl Rows<'_> {
         }
     }
 
-    fn end_page(&mut self) {
+    pub(crate) fn end_page(&mut self) {
         self.close_card();
         self.group = None;
         self.title = None;
@@ -668,7 +689,7 @@ impl Rows<'_> {
     /// A row: its label and description at the left, a control `ctl_w` wide at the right
     /// (`ctl` draws it into its rect); `on` false greys the label. None when a search hides it.
     #[allow(clippy::too_many_arguments)]
-    fn item<R>(
+    pub(crate) fn item<R>(
         &mut self,
         label: &str,
         desc: &str,
@@ -721,7 +742,7 @@ impl Rows<'_> {
     }
 
     /// A row with its control under its words, as wide as the card (a list, a text box).
-    fn block<R>(
+    pub(crate) fn block<R>(
         &mut self,
         label: &str,
         desc: &str,
@@ -757,7 +778,7 @@ impl Rows<'_> {
     }
 
     /// A line of words alone (a note), in `ink`.
-    fn note(&mut self, text: &str, ink: Color32) {
+    pub(crate) fn note(&mut self, text: &str, ink: Color32) {
         if text.is_empty() || !self.matches(&[text]) {
             return;
         }
@@ -797,7 +818,7 @@ impl Rows<'_> {
     // -- rows of one kind --
 
     /// A switch row; true when it was flipped.
-    fn switch(&mut self, label: &str, desc: &str, v: &mut bool, enabled: bool) -> bool {
+    pub(crate) fn switch(&mut self, label: &str, desc: &str, v: &mut bool, enabled: bool) -> bool {
         let p = self.p;
         let id = self.next_id("switch");
         self.item(label, desc, None, enabled, 32.0, 19.0, |ui, rc| {
@@ -807,7 +828,7 @@ impl Rows<'_> {
     }
 
     /// A row of buttons (label, enabled); the one clicked.
-    fn buttons(
+    pub(crate) fn buttons(
         &mut self,
         label: &str,
         desc: &str,
@@ -817,7 +838,7 @@ impl Rows<'_> {
         self.buttons_ink(label, desc, None, on, btns)
     }
 
-    fn buttons_ink(
+    pub(crate) fn buttons_ink(
         &mut self,
         label: &str,
         desc: &str,
@@ -845,7 +866,7 @@ impl Rows<'_> {
     }
 
     /// A row with a drop-down list; the item chosen.
-    fn select(
+    pub(crate) fn select(
         &mut self,
         label: &str,
         desc: &str,
@@ -896,7 +917,7 @@ impl Rows<'_> {
     }
 
     /// A row with segments; the one chosen.
-    fn seg(
+    pub(crate) fn seg(
         &mut self,
         label: &str,
         desc: &str,
@@ -913,7 +934,7 @@ impl Rows<'_> {
     }
 
     /// A row with a text box `width` wide.
-    fn input(
+    pub(crate) fn input(
         &mut self,
         label: &str,
         desc: &str,
@@ -931,7 +952,7 @@ impl Rows<'_> {
 
     /// A row with a number box.
     #[allow(clippy::too_many_arguments)]
-    fn number(
+    pub(crate) fn number(
         &mut self,
         label: &str,
         desc: &str,
@@ -949,7 +970,7 @@ impl Rows<'_> {
 
     /// A row that is a sentence with number or text boxes in it (`slots`: name, width), the
     /// switch `check` before it when given. The boxes' rects, in `slots`' order.
-    fn sentence(
+    pub(crate) fn sentence(
         &mut self,
         template: &str,
         slots: &[(&str, f32)],
@@ -1021,7 +1042,7 @@ impl Rows<'_> {
 }
 
 /// A card's fill and edge (`.scard`).
-fn card_look(p: &Pal) -> (Color32, Color32) {
+pub(crate) fn card_look(p: &Pal) -> (Color32, Color32) {
     if p.dark {
         (p.line, p.line)
     } else {
@@ -1045,7 +1066,7 @@ fn dashed_box(painter: &egui::Painter, rc: Rect, ink: Color32) {
 
 // ---- controls ---------------------------------------------------------------------------------
 
-fn switch(ui: &mut Ui, p: &Pal, rc: Rect, v: &mut bool, enabled: bool, id: Id) -> bool {
+pub(crate) fn switch(ui: &mut Ui, p: &Pal, rc: Rect, v: &mut bool, enabled: bool, id: Id) -> bool {
     let resp = ui.interact(
         rc,
         id,
@@ -1084,7 +1105,7 @@ fn switch(ui: &mut Ui, p: &Pal, rc: Rect, v: &mut bool, enabled: bool, id: Id) -
     flipped
 }
 
-fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
+pub(crate) fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
     let l = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
     Color32::from_rgba_premultiplied(
         l(a.r(), b.r()),
@@ -1098,11 +1119,11 @@ fn alpha_mul(c: Color32, a: f32) -> Color32 {
     c.gamma_multiply(a)
 }
 
-fn button_w(ui: &Ui, label: &str) -> f32 {
+pub(crate) fn button_w(ui: &Ui, label: &str) -> f32 {
     (text_width(ui.painter(), label, 12.0) + 24.0).ceil()
 }
 
-fn button(
+pub(crate) fn button(
     ui: &mut Ui,
     p: &Pal,
     rc: Rect,
@@ -1158,7 +1179,7 @@ fn button(
     resp
 }
 
-fn seg_w(ui: &Ui, items: &[&str]) -> f32 {
+pub(crate) fn seg_w(ui: &Ui, items: &[&str]) -> f32 {
     items
         .iter()
         .map(|s| text_width(ui.painter(), s, 12.0) + 20.0)
@@ -1167,7 +1188,7 @@ fn seg_w(ui: &Ui, items: &[&str]) -> f32 {
         + 4.0
 }
 
-fn seg(
+pub(crate) fn seg(
     ui: &mut Ui,
     p: &Pal,
     rc: Rect,
@@ -1231,12 +1252,12 @@ fn open_key() -> Id {
     Id::unique("calm-opt-select-open")
 }
 
-fn select_open(ui: &Ui) -> bool {
+pub(crate) fn select_open(ui: &Ui) -> bool {
     ui.ctx().data(|d| d.get_temp::<Id>(open_key())).is_some()
 }
 
 /// A drop-down list: the current item and a chevron; a click lists the items under it.
-fn select(
+pub(crate) fn select(
     ui: &mut Ui,
     p: &Pal,
     rc: Rect,
@@ -1384,7 +1405,7 @@ fn select(
     chosen.filter(|i| *i != at)
 }
 
-fn input_frame(ui: &Ui, p: &Pal, rc: Rect, enabled: bool, focused: bool, bad: bool) {
+pub(crate) fn input_frame(ui: &Ui, p: &Pal, rc: Rect, enabled: bool, focused: bool, bad: bool) {
     let painter = ui.painter();
     if focused {
         painter.rect_filled(rc.expand(3.0), CornerRadius::same(10), p.soft2);
@@ -1405,7 +1426,7 @@ fn input_frame(ui: &Ui, p: &Pal, rc: Rect, enabled: bool, focused: bool, bad: bo
     );
 }
 
-fn input(
+pub(crate) fn input(
     ui: &mut Ui,
     p: &Pal,
     rc: Rect,
@@ -1431,7 +1452,7 @@ fn input(
 /// A whole number box in `min..=max`, as the classic one: digits only, Up and Down step it, left
 /// it comes back into the range; red while out of it.
 #[allow(clippy::too_many_arguments)]
-fn number(
+pub(crate) fn number(
     ui: &mut Ui,
     p: &Pal,
     rc: Rect,
@@ -1707,7 +1728,7 @@ fn table(
 }
 
 /// The empty state in a table's place: its title and line, in a dashed box.
-fn empty(ui: &Ui, p: &Pal, rc: Rect, title: &str, line: &str) {
+pub(crate) fn empty(ui: &Ui, p: &Pal, rc: Rect, title: &str, line: &str) {
     let painter = ui.painter();
     dashed_box(painter, rc, p.line2);
     painter.text(
@@ -1727,7 +1748,7 @@ fn empty(ui: &Ui, p: &Pal, rc: Rect, title: &str, line: &str) {
 }
 
 /// A label without the colon a classic caption ends with ("Port:" → "Port").
-fn bare(s: &str) -> &str {
+pub(crate) fn bare(s: &str) -> &str {
     s.trim_end().trim_end_matches([':', '：']).trim_end()
 }
 

@@ -14853,6 +14853,7 @@ impl App {
         }
         if let Some(mut s) = self.scheduler.take() {
             let mut actions = Vec::new();
+            s.calm = self.settings.interface == "calm";
             let open = s.show(
                 ctx,
                 &mut self.icons,
@@ -15158,6 +15159,7 @@ impl App {
                 keep.push(c);
                 continue;
             }
+            c.calm = self.settings.interface == "calm";
             match c.show(ctx) {
                 Outcome::Open => keep.push(c),
                 Outcome::Done(()) | Outcome::Closed => {
