@@ -43,6 +43,8 @@ const IC_DOWN: &str = r#"<path d="m6 9 6 6 6-6"/>"#;
 /// What only the Calm layout keeps between frames.
 #[derive(Default)]
 pub(super) struct View {
+    /// The window has been drawn once (it opens with the details folded).
+    opened: bool,
     /// This download's speed (MB/s) sampled every 0.7 s, oldest first (the wave).
     wave: Vec<f32>,
     sampled: Option<Instant>,
@@ -76,6 +78,11 @@ impl Progress {
         snap: Option<&Snapshot>,
     ) -> Action {
         crate::crash::window("progress");
+        // Calm's window opens compact: the connections are a click away (Show details).
+        if !self.calm_view.opened {
+            self.calm_view.opened = true;
+            self.details = false;
+        }
         let frac = item.fraction();
         let title = window_title(frac, &item.file_name);
         let segments: Vec<(u64, u64)> = match snap {
