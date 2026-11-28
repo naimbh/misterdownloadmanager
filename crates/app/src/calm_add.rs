@@ -11,11 +11,12 @@ use egui::{Color32, CornerRadius, Id, Pos2, Rect, Sense, Stroke, StrokeKind, Ui,
 use super::{AddUrl, FILE_INFO, FileInfo, NewUrl, Outcome, Start, display_path};
 use super::{window, window_nth};
 use crate::app::calm::{
-    Pal, Weight, alpha, bold, bytes, eta, font, ic, line_galley_in, line_galley_w, paint_file_icon,
-    paint_icon, pal, text_mid, text_width, tip, type_color,
+    Pal, alpha, bytes, eta, font, ic, line_galley_in, paint_file_icon, paint_icon, pal, text_mid,
+    text_width, tip, type_color,
 };
 use crate::calm_form::{
     self as sheet, CTL_H, Choice, FOOT_H, Header, IC_CHEVRON, IC_PLUS, Kind, ROW_H, Sheet,
+    foot_button, medium_w, soft_frame, title_text,
 };
 use crate::model::Category;
 use crate::winui;
@@ -73,147 +74,6 @@ fn short_folder(dir: &Path) -> String {
         return dir.display().to_string();
     }
     parts[parts.len().saturating_sub(2)..].join(" / ")
-}
-
-/// The file's name at the top: semibold, letters drawn a little closer (the prototype's
-/// −0.01 em), cut with "…" past `max_w`.
-fn title_text(painter: &egui::Painter, x: f32, cy: f32, text: &str, ink: Color32, max_w: f32) {
-    let mut job = egui::text::LayoutJob::default();
-    let mut fmt = egui::TextFormat::simple(bold(14.0), ink);
-    fmt.extra_letter_spacing = -0.14;
-    job.append(text, 0.0, fmt);
-    job.wrap = egui::text::TextWrapping {
-        max_width: max_w.max(4.0),
-        max_rows: 1,
-        break_anywhere: true,
-        overflow_character: Some('…'),
-    };
-    let g = painter.layout_job(job);
-    painter.galley(pos2(x, (cy - g.size().y / 2.0).round()), g, ink);
-}
-
-/// A medium-weight label's width (the sheet's buttons).
-fn medium_w(painter: &egui::Painter, text: &str, size: f32) -> f32 {
-    line_galley_w(
-        painter,
-        &[(text, size, Color32::WHITE, Weight::Medium)],
-        f32::INFINITY,
-    )
-    .size()
-    .x
-}
-
-/// The soft box behind Save to and Name: an accent edge and ring while it has the keys.
-fn soft_frame(painter: &egui::Painter, p: &Pal, rc: Rect, focused: bool) {
-    painter.rect_filled(rc, CornerRadius::same(10), p.line);
-    if focused {
-        painter.rect_stroke(
-            rc,
-            CornerRadius::same(10),
-            Stroke::new(3.0, p.soft),
-            StrokeKind::Outside,
-        );
-        painter.rect_stroke(
-            rc,
-            CornerRadius::same(10),
-            Stroke::new(1.0, p.accent),
-            StrokeKind::Inside,
-        );
-    }
-}
-
-/// The foot's buttons: medium-weight words, the accent one, a frame or none (`kind`); `why` is
-/// said on hover while it is greyed.
-#[allow(clippy::too_many_arguments)]
-fn foot_button(
-    ui: &Ui,
-    p: &Pal,
-    rc: Rect,
-    id: Id,
-    label: &str,
-    kind: Kind,
-    enabled: bool,
-    why: Option<&str>,
-) -> egui::Response {
-    let sense = if enabled {
-        Sense::click()
-    } else {
-        Sense::hover()
-    };
-    let resp = ui.interact(rc, id, sense);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
-    let hot = enabled && resp.hovered();
-    let down = hot && resp.is_pointer_button_down_on();
-    let painter = ui.painter();
-    let r = if down { rc.shrink(0.5) } else { rc };
-    let ink = match kind {
-        Kind::Primary => {
-            let fill = if hot {
-                p.accent.lerp_to_gamma(Color32::BLACK, 0.12)
-            } else {
-                p.accent
-            };
-            let fill = if enabled {
-                fill
-            } else {
-                fill.gamma_multiply(0.45)
-            };
-            painter.rect_filled(r, CornerRadius::same(8), fill);
-            if enabled {
-                Color32::WHITE
-            } else {
-                alpha(Color32::WHITE, 0.8)
-            }
-        }
-        Kind::Normal | Kind::Ghost => {
-            if hot {
-                painter.rect_filled(r, CornerRadius::same(8), p.line);
-            }
-            if kind == Kind::Normal {
-                painter.rect_stroke(
-                    r,
-                    CornerRadius::same(8),
-                    Stroke::new(1.0, p.line2),
-                    StrokeKind::Inside,
-                );
-            }
-            if !enabled {
-                p.ink3
-            } else if hot {
-                p.ink
-            } else {
-                p.ink2
-            }
-        }
-    };
-    let g = line_galley_w(
-        painter,
-        &[(label, 13.0, ink, Weight::Medium)],
-        r.width() - 12.0,
-    );
-    painter.galley(
-        pos2(
-            r.center().x - g.size().x / 2.0,
-            (r.center().y - g.size().y / 2.0).round(),
-        ),
-        g,
-        ink,
-    );
-    if resp.has_focus() {
-        painter.rect_stroke(
-            rc.expand(2.0),
-            CornerRadius::same(10),
-            Stroke::new(2.0, p.accent),
-            StrokeKind::Outside,
-        );
-    }
-    if !enabled
-        && resp.hovered()
-        && let Some(why) = why.filter(|w| !w.is_empty())
-    {
-        tip(ui, p, rc, why);
-    }
-    resp
 }
 
 /// A segmented control at `at` (its top left): the choices side by side in a soft track, the
@@ -392,38 +252,8 @@ impl FileInfo {
                 ui.ctx().copy_text(size_text.clone());
             }
         }
-        let mut close = false;
-        if s.merged {
-            let resp = ui.interact(
-                close_rc,
-                Id::unique(("calm-fi-close", nth.0)),
-                Sense::click(),
-            );
-            let close_t = crate::i18n::t("Close");
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, close_t));
-            let hot = resp.hovered();
-            if hot {
-                painter.rect_filled(close_rc, CornerRadius::same(7), p.line);
-            }
-            paint_icon(
-                ui,
-                &painter,
-                "sheet-x",
-                ic::CLOSE,
-                if hot { p.ink } else { p.ink3 },
-                Rect::from_center_size(close_rc.center() + vec2(1.0, 1.0), vec2(16.0, 16.0)),
-                1.7,
-            );
-            if resp.has_focus() {
-                painter.rect_stroke(
-                    close_rc.expand(1.0),
-                    CornerRadius::same(8),
-                    Stroke::new(2.0, p.accent),
-                    StrokeKind::Outside,
-                );
-            }
-            close = resp.clicked();
-        }
+        let close =
+            s.merged && sheet::close_x(ui, p, close_rc, Id::unique(("calm-fi-close", nth.0)));
 
         // ---- the rows ----------------------------------------------------------------------
         // i18n: Calm Download File Info: label before the folder the file is saved to

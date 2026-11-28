@@ -9,7 +9,9 @@ use egui::{
     vec2,
 };
 
-use crate::app::calm::{Pal, alpha, font, line_galley, paint_file_icon, paint_icon, text_mid, tip};
+use crate::app::calm::{
+    Pal, Weight, alpha, bold, font, line_galley, line_galley_w, paint_icon, text_mid, tip,
+};
 
 /// The sides' margin.
 pub(crate) const PAD: f32 = 20.0;
@@ -73,7 +75,7 @@ impl Sheet {
         self.full.right() - PAD
     }
 
-    /// The header: the file's icon (by its name), the name, and a line under it in parts.
+    /// The header: an icon, the window's heading, and a line under it in parts.
     /// Returns where the rows start.
     pub(crate) fn header(
         &self,
@@ -93,7 +95,6 @@ impl Sheet {
         let cy = top + h / 2.0;
         let tile = Rect::from_min_size(pos2(x, cy - 15.0), vec2(26.0, 30.0));
         match icon {
-            Header::File(file) => paint_file_icon(ui, painter, tile, file),
             Header::Glyph(key, svg) => {
                 let t = Rect::from_center_size(tile.center(), vec2(30.0, 30.0));
                 painter.rect_filled(t, CornerRadius::same(9), p.soft2);
@@ -124,9 +125,7 @@ impl Sheet {
 
 /// What the header shows at its left.
 #[derive(Clone, Copy)]
-pub(crate) enum Header<'a> {
-    /// The file's icon, by its name.
-    File(&'a str),
+pub(crate) enum Header {
     /// An icon in an accent tile (its key and drawing).
     Glyph(&'static str, &'static str),
 }
@@ -225,29 +224,6 @@ pub(crate) fn field(
         .interactive(enabled)
         .desired_width(inner.width());
     ui.put(inner, edit)
-}
-
-/// Text in a box that can't be changed but can be selected and copied (a path, an address).
-pub(crate) fn readonly(ui: &mut Ui, p: &Pal, rc: Rect, id: Id, text: &str, right: f32) {
-    field_frame(ui, p, rc, false, false, false);
-    let inner = Rect::from_min_max(
-        pos2(rc.left() + 11.0, rc.top()),
-        pos2(rc.right() - 11.0 - right, rc.bottom()),
-    );
-    let mut shown = text;
-    let edit = egui::TextEdit::singleline(&mut shown)
-        .id(id)
-        .frame(egui::Frame::NONE)
-        .margin(egui::Margin::ZERO)
-        .font(font(13.0))
-        .text_color(p.ink2)
-        .align(Align2::LEFT_CENTER)
-        .desired_width(inner.width());
-    let resp = ui.put(inner, edit);
-    // Whole on hover when it doesn't fit.
-    if resp.hovered() && crate::app::calm::text_width(ui.painter(), text, 13.0) > inner.width() {
-        resp.on_hover_text(text);
-    }
 }
 
 /// An on/off switch in `rc` (32 × 19); returns whether it was flipped.
@@ -649,4 +625,183 @@ pub(crate) fn list(
         close(ui.ctx());
     }
     chosen
+}
+
+/// The file's name at the top: semibold, letters drawn a little closer (the prototype's
+/// −0.01 em), cut with "…" past `max_w`.
+pub(crate) fn title_text(
+    painter: &egui::Painter,
+    x: f32,
+    cy: f32,
+    text: &str,
+    ink: Color32,
+    max_w: f32,
+) {
+    let mut job = egui::text::LayoutJob::default();
+    let mut fmt = egui::TextFormat::simple(bold(14.0), ink);
+    fmt.extra_letter_spacing = -0.14;
+    job.append(text, 0.0, fmt);
+    job.wrap = egui::text::TextWrapping {
+        max_width: max_w.max(4.0),
+        max_rows: 1,
+        break_anywhere: true,
+        overflow_character: Some('…'),
+    };
+    let g = painter.layout_job(job);
+    painter.galley(pos2(x, (cy - g.size().y / 2.0).round()), g, ink);
+}
+
+/// A medium-weight label's width (the sheet's buttons).
+pub(crate) fn medium_w(painter: &egui::Painter, text: &str, size: f32) -> f32 {
+    line_galley_w(
+        painter,
+        &[(text, size, Color32::WHITE, Weight::Medium)],
+        f32::INFINITY,
+    )
+    .size()
+    .x
+}
+
+/// The soft box behind Save to and Name: an accent edge and ring while it has the keys.
+pub(crate) fn soft_frame(painter: &egui::Painter, p: &Pal, rc: Rect, focused: bool) {
+    painter.rect_filled(rc, CornerRadius::same(10), p.line);
+    if focused {
+        painter.rect_stroke(
+            rc,
+            CornerRadius::same(10),
+            Stroke::new(3.0, p.soft),
+            StrokeKind::Outside,
+        );
+        painter.rect_stroke(
+            rc,
+            CornerRadius::same(10),
+            Stroke::new(1.0, p.accent),
+            StrokeKind::Inside,
+        );
+    }
+}
+
+/// The foot's buttons: medium-weight words, the accent one, a frame or none (`kind`); `why` is
+/// said on hover while it is greyed.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn foot_button(
+    ui: &Ui,
+    p: &Pal,
+    rc: Rect,
+    id: Id,
+    label: &str,
+    kind: Kind,
+    enabled: bool,
+    why: Option<&str>,
+) -> egui::Response {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let resp = ui.interact(rc, id, sense);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
+    let hot = enabled && resp.hovered();
+    let down = hot && resp.is_pointer_button_down_on();
+    let painter = ui.painter();
+    let r = if down { rc.shrink(0.5) } else { rc };
+    let ink = match kind {
+        Kind::Primary => {
+            let fill = if hot {
+                p.accent.lerp_to_gamma(Color32::BLACK, 0.12)
+            } else {
+                p.accent
+            };
+            let fill = if enabled {
+                fill
+            } else {
+                fill.gamma_multiply(0.45)
+            };
+            painter.rect_filled(r, CornerRadius::same(8), fill);
+            if enabled {
+                Color32::WHITE
+            } else {
+                alpha(Color32::WHITE, 0.8)
+            }
+        }
+        Kind::Normal | Kind::Ghost => {
+            if hot {
+                painter.rect_filled(r, CornerRadius::same(8), p.line);
+            }
+            if kind == Kind::Normal {
+                painter.rect_stroke(
+                    r,
+                    CornerRadius::same(8),
+                    Stroke::new(1.0, p.line2),
+                    StrokeKind::Inside,
+                );
+            }
+            if !enabled {
+                p.ink3
+            } else if hot {
+                p.ink
+            } else {
+                p.ink2
+            }
+        }
+    };
+    let g = line_galley_w(
+        painter,
+        &[(label, 13.0, ink, Weight::Medium)],
+        r.width() - 12.0,
+    );
+    painter.galley(
+        pos2(
+            r.center().x - g.size().x / 2.0,
+            (r.center().y - g.size().y / 2.0).round(),
+        ),
+        g,
+        ink,
+    );
+    if resp.has_focus() {
+        painter.rect_stroke(
+            rc.expand(2.0),
+            CornerRadius::same(10),
+            Stroke::new(2.0, p.accent),
+            StrokeKind::Outside,
+        );
+    }
+    if !enabled
+        && resp.hovered()
+        && let Some(why) = why.filter(|w| !w.is_empty())
+    {
+        tip(ui, p, rc, why);
+    }
+    resp
+}
+
+/// The sheet's own × at `rc` (26 × 26), where the title bar is merged into the sheet: returns
+/// whether it was clicked.
+pub(crate) fn close_x(ui: &Ui, p: &Pal, rc: Rect, id: Id) -> bool {
+    let painter = ui.painter();
+    let resp = ui.interact(rc, id, Sense::click());
+    let close_t = crate::i18n::t("Close");
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, close_t));
+    let hot = resp.hovered();
+    if hot {
+        painter.rect_filled(rc, CornerRadius::same(7), p.line);
+    }
+    paint_icon(
+        ui,
+        painter,
+        "sheet-x",
+        crate::app::calm::ic::CLOSE,
+        if hot { p.ink } else { p.ink3 },
+        Rect::from_center_size(rc.center() + vec2(1.0, 1.0), vec2(16.0, 16.0)),
+        1.7,
+    );
+    if resp.has_focus() {
+        painter.rect_stroke(
+            rc.expand(1.0),
+            CornerRadius::same(8),
+            Stroke::new(2.0, p.accent),
+            StrokeKind::Outside,
+        );
+    }
+    resp.clicked()
 }
