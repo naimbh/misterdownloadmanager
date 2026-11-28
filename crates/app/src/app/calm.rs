@@ -197,6 +197,7 @@ pub(crate) mod ic {
     pub const MINI: &str = r#"<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>"#;
     pub const MAX: &str = r#"<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>"#;
     pub const DROP: &str = r#"<path d="M12 5v9m-3.5-3.5L12 14l3.5-3.5"/><path d="M6 19h12"/>"#;
+    pub const CLOSE: &str = r#"<path d="M6 6l12 12M18 6 6 18"/>"#;
     pub const SORT: &str =
         r#"<path d="M7 4v16m0 0-3.5-3.5M7 20l3.5-3.5M17 20V4m0 0-3.5 3.5M17 4l3.5 3.5"/>"#;
     pub const SEARCH: &str = r#"<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>"#;
@@ -1978,13 +1979,46 @@ impl App {
             Stroke::new(1.0, p.line),
         );
         let n = crate::i18n::tn(ids.len() as u64, "{n} download", "{n} downloads");
-        painter.text(
-            pos2(foot.left() + 18.0, foot.center().y),
-            Align2::LEFT_CENTER,
-            n,
-            font(11.0),
-            p.ink3,
+        let nw = text_mid(
+            &painter,
+            foot.left() + 18.0,
+            foot.center().y,
+            &[(n.as_str(), 11.0, p.ink3)],
+            200.0,
+            false,
         );
+        if !mini {
+            // " · press ? for shortcuts", the ? in a key cap.
+            // i18n: Calm footer: before a key cap showing "?"; the whole reads "press ? for shortcuts"
+            let before = format!("  ·  {} ", crate::i18n::t("press"));
+            let bw = text_mid(
+                &painter,
+                foot.left() + 18.0 + nw,
+                foot.center().y,
+                &[(before.as_str(), 11.0, p.ink3)],
+                200.0,
+                false,
+            );
+            let kx = foot.left() + 18.0 + nw + bw;
+            let kr = Rect::from_min_size(pos2(kx, foot.center().y - 7.0), vec2(14.0, 14.0));
+            painter.rect_stroke(
+                kr,
+                CornerRadius::same(4),
+                Stroke::new(1.0, p.line2),
+                StrokeKind::Inside,
+            );
+            painter.text(kr.center(), Align2::CENTER_CENTER, "?", font(10.0), p.ink3);
+            // i18n: Calm footer: after a key cap showing "?"; the whole reads "press ? for shortcuts"
+            let after = format!(" {}", crate::i18n::t("for shortcuts"));
+            text_mid(
+                &painter,
+                kr.right(),
+                foot.center().y,
+                &[(after.as_str(), 11.0, p.ink3)],
+                200.0,
+                false,
+            );
+        }
         if let Some(hint) = self.limiter_hint() {
             painter.text(
                 pos2(foot.right() - 18.0, foot.center().y),
@@ -2022,7 +2056,29 @@ impl App {
                 crate::chrome::PopupResult::Dismissed => self.popup = None,
             }
         }
-        if chosen.is_none() && self.popup.is_none() && ctx.memory(|m| m.focused().is_none()) {
+        // The keyboard shortcuts sheet (?), over everything.
+        let keys_id = Id::unique("calm-keys");
+        let mut keys_open = ctx.data(|d| d.get_temp::<bool>(keys_id)).unwrap_or(false);
+        if keys_open {
+            keys_open = keys_sheet(&ctx, &p, full);
+            ctx.data_mut(|d| d.insert_temp(keys_id, keys_open));
+        }
+        if chosen.is_none()
+            && !keys_open
+            && self.popup.is_none()
+            && ctx.memory(|m| m.focused().is_none())
+        {
+            let question = ctx.input_mut(|i| {
+                let at = i
+                    .events
+                    .iter()
+                    .position(|e| matches!(e, egui::Event::Text(t) if t == "?"));
+                at.map(|k| i.events.remove(k)).is_some()
+            });
+            if question {
+                ctx.data_mut(|d| d.insert_temp(keys_id, true));
+                ctx.request_repaint();
+            }
             let (find, add, clip, del, shift_del) = ctx.input_mut(|i| {
                 (
                     i.consume_key(egui::Modifiers::COMMAND, egui::Key::F),
@@ -2160,6 +2216,131 @@ fn category_name(c: Category) -> &'static str {
         Category::Torrents => crate::i18n::t("Torrents"),
         _ => crate::i18n::t("General"),
     }
+}
+
+/// Calm's keyboard shortcuts sheet (the prototype's): a card over a dimmed window, closed by
+/// Escape, its button or a click beside it. Returns whether it stays open.
+fn keys_sheet(ctx: &egui::Context, p: &Pal, full: Rect) -> bool {
+    let mac = cfg!(target_os = "macos");
+    let rows: [(&str, &str); 6] = [
+        (
+            if mac { "⌘F" } else { "Ctrl+F" },
+            crate::i18n::t("Find a download"),
+        ),
+        (
+            if mac { "⌘N" } else { "Ctrl+N" },
+            crate::i18n::t("Add a URL"),
+        ),
+        // i18n: Calm's shortcuts sheet: adds the links copied to the clipboard
+        (
+            if mac { "⌘B" } else { "Ctrl+B" },
+            crate::i18n::t("Add the links on the clipboard"),
+        ),
+        // i18n: Calm's shortcuts sheet: removes the selected downloads from the list (the files stay)
+        (
+            if mac { "⌫" } else { "Delete" },
+            crate::i18n::t("Remove from the list"),
+        ),
+        // i18n: Calm's shortcuts sheet: removes the selected downloads and deletes their files
+        (
+            if mac { "⇧⌫" } else { "Shift+Delete" },
+            crate::i18n::t("Remove with the files"),
+        ),
+        // i18n: Calm's shortcuts sheet: the key that shows this list
+        ("?", crate::i18n::t("This list")),
+    ];
+    let mut open = true;
+    egui::Area::new(Id::unique("calm-keys-sheet"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(full.min)
+        .show(ctx, |ui| {
+            let scrim = ui.interact(full, Id::unique("calm-keys-scrim"), Sense::click());
+            let pt = ui.painter();
+            pt.rect_filled(
+                full,
+                CornerRadius::ZERO,
+                alpha(Color32::BLACK, if p.dark { 0.45 } else { 0.25 }),
+            );
+            let h = 64.0 + rows.len() as f32 * 37.0 + 14.0;
+            let card = Rect::from_center_size(full.center(), vec2(420.0, h));
+            pt.rect_filled(
+                card.translate(vec2(0.0, 8.0)),
+                CornerRadius::same(18),
+                alpha(Color32::BLACK, 0.25),
+            );
+            pt.rect_filled(card, CornerRadius::same(18), p.bg);
+            pt.rect_stroke(
+                card,
+                CornerRadius::same(18),
+                Stroke::new(1.0, p.line),
+                StrokeKind::Inside,
+            );
+            // i18n: Calm's shortcuts sheet: its title
+            text_mid(
+                pt,
+                card.left() + 20.0,
+                card.top() + 34.0,
+                &[(crate::i18n::t("Keyboard shortcuts"), 14.0, p.ink)],
+                300.0,
+                true,
+            );
+            let x = Rect::from_center_size(
+                pos2(card.right() - 33.0, card.top() + 34.0),
+                vec2(26.0, 26.0),
+            );
+            let xr = ui.interact(x, Id::unique("calm-keys-x"), Sense::click());
+            if xr.hovered() {
+                pt.rect_filled(x, CornerRadius::same(7), p.line);
+            }
+            paint_icon(
+                ui,
+                pt,
+                "x",
+                ic::CLOSE,
+                if xr.hovered() { p.ink } else { p.ink3 },
+                x.shrink(6.0),
+                1.9,
+            );
+            let mut y = card.top() + 62.0;
+            for (k, (key, what)) in rows.iter().enumerate() {
+                let cy = y + 18.5;
+                if k > 0 {
+                    pt.line_segment(
+                        [pos2(card.left() + 20.0, y), pos2(card.right() - 20.0, y)],
+                        Stroke::new(1.0, p.line),
+                    );
+                }
+                text_mid(
+                    pt,
+                    card.left() + 20.0,
+                    cy,
+                    &[(*what, 13.0, p.ink2)],
+                    280.0,
+                    false,
+                );
+                let kw = text_width(pt, key, 11.5) + 12.0;
+                let kr = Rect::from_center_size(
+                    pos2(card.right() - 20.0 - kw / 2.0, cy),
+                    vec2(kw, 22.0),
+                );
+                pt.rect_stroke(
+                    kr,
+                    CornerRadius::same(6),
+                    Stroke::new(1.0, p.line2),
+                    StrokeKind::Inside,
+                );
+                pt.text(kr.center(), Align2::CENTER_CENTER, *key, font(11.5), p.ink2);
+                y += 37.0;
+            }
+            let outside = scrim.clicked()
+                && !scrim
+                    .interact_pointer_pos()
+                    .is_some_and(|q| card.contains(q));
+            if xr.clicked() || outside || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                open = false;
+            }
+        });
+    open
 }
 
 /// "all done by 10:52": the clock time `secs` from now.

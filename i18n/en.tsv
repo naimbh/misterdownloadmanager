@@ -345,6 +345,8 @@
 #. title of the file dialog of View → Theme → Add a theme file
 #. title of the message when View → Theme → Add a theme file fails
 	Add a theme file	Add a theme file
+#. text in the Calm interface's main window
+	Add a URL	Add a URL
 #. window title in the Options window
 #. window title: adding a debrid service account (Real-Debrid…)
 	Add an account	Add an account
@@ -389,6 +391,8 @@
 	Add the extension to {name}	Add the extension to {name}
 #. text in extension.rs
 	Add the free extension: files you download in your browser come here, and videos get a Download button.	Add the free extension: files you download in your browser come here, and videos get a Download button.
+#. text in the Calm interface's main window
+	Add the links on the clipboard	Add the links on the clipboard
 #. text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 	Add the trackers of this public list to public torrents:	Add the trackers of this public list to public torrents:
@@ -1737,7 +1741,7 @@
 #. text in the Options window
 #. Options → Archives: button, shown once a 7-Zip program was chosen with "Use another program...": go back to the 7-Zip MDM finds on the computer by itself
 	Find 7-Zip automatically	Find 7-Zip automatically
-#. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Calm interface's main window
 	Find a download	Find a download
 #. message or event log entry in the main window; window title in the Find window
 	Find file	Find file
@@ -1802,6 +1806,9 @@
 #. text in the Batch download window
 #. {address} = an example web address with a * in the file name
 	For example:  {address}	For example:  {address}
+#. text in the Calm interface's main window
+#. Calm footer: after a key cap showing "?"; the whole reads "press ? for shortcuts"
+	for shortcuts	for shortcuts
 #. text in a download's progress window in the Calm layout
 #. Calm progress window, When done: under the switch: for shutting down while an app asks to save
 	For shutting down while something asks to save.	For shutting down while something asks to save.
@@ -2301,7 +2308,7 @@
 #. text in the Add torrent window
 #. Add trackers: under the box
 	Kept with the torrent, after the trackers it has.	Kept with the torrent, after the trackers it has.
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Calm interface's main window
 	Keyboard shortcuts	Keyboard shortcuts
 #. window title in the Options window
 #. window title: the keys that force or prevent downloading with MDM
@@ -3434,6 +3441,9 @@
 #. text in debrid.rs
 #. Options → Accounts: a debrid account's state; {days} the days of premium left
 	premium, {days} days left	premium, {days} days left
+#. text in the Calm interface's main window
+#. Calm footer: before a key cap showing "?"; the whole reads "press ? for shortcuts"
+	press	press
 #. text in the Options window
 #. Options → General: shown inside the shortcut recorder box while waiting for the user to press a 2-key or 3-key shortcut (#558)
 #. the trailing ... means it is still going on: keep it
@@ -3605,11 +3615,15 @@
 #. remote control page (on a phone): button: remove a download from the list
 #. RSS feeds window: unsubscribe from the selected feed
 	Remove	Remove
+#. text in the Calm interface's main window
+	Remove from the list	Remove from the list
 #. text in the Scheduler window
 	Remove from the queue	Remove from the queue
 #. text in a dialog box
 #. choice in Delete category: its downloads leave the list (not their files; running ones move to General)
 	Remove its downloads from the list (running ones move to General)	Remove its downloads from the list (running ones move to General)
+#. text in the Calm interface's main window
+	Remove with the files	Remove with the files
 #. text in remote.rs
 #. remote control page (on a phone): question before removing a download; {name} its file name
 #. {name} = a file name (keep the braces as they are)
@@ -4853,6 +4867,9 @@
 #. text in errors.rs
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 	this isn't a ZIP archive MDM can look inside on the server: download the whole file	this isn't a ZIP archive MDM can look inside on the server: download the whole file
+#. text in the Calm interface's main window
+#. Calm's shortcuts sheet: the key that shows this list
+	This list	This list
 #. text in playlistdlg.rs
 #. in Download video, a playlist or channel that lists no video
 	This list has no videos	This list has no videos
