@@ -6824,3 +6824,125 @@ mod fileclip_tests {
         assert!(super::copied_files(&[std::path::Path::new("relative.zip")]).is_none());
     }
 }
+
+/// The whole size of the volume holding `dir`, in bytes (Calm's storage footer).
+#[allow(unsafe_code)]
+pub fn volume_total(dir: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let c = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: `c` is a valid NUL-terminated path and `st` a writable statvfs.
+    if unsafe { libc::statvfs(c.as_ptr(), &mut st) } != 0 {
+        return None;
+    }
+    let block = if st.f_frsize > 0 {
+        st.f_frsize as u64
+    } else {
+        st.f_bsize as u64
+    };
+    Some((st.f_blocks as u64).saturating_mul(block))
+}
+
+/// macOS: the main window's title bar merged into its content (Calm draws its own top row under
+/// the window buttons, as the prototype does) or back to the system's own (`on` false). Returns
+/// whether the main window was found.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_unified_titlebar(on: bool) -> bool {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyObject, Bool};
+    // NSWindowStyleMaskFullSizeContentView = 1 << 15; NSWindowTitleHidden = 1, Visible = 0.
+    const FULL_SIZE: usize = 1 << 15;
+    let title = objc2_foundation::NSString::from_str(crate::MAIN_TITLE);
+    // SAFETY: on the main thread (`ns_app`); reads and sets the main window's own style.
+    unsafe {
+        let Some(app) = ns_app() else {
+            return false;
+        };
+        let windows: *mut AnyObject = msg_send![app, windows];
+        if windows.is_null() {
+            return false;
+        }
+        let count: usize = msg_send![windows, count];
+        for i in 0..count {
+            let win: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            if win.is_null() {
+                continue;
+            }
+            let t: *mut AnyObject = msg_send![win, title];
+            if t.is_null() {
+                continue;
+            }
+            let same: Bool = msg_send![t, isEqualToString: &*title];
+            if !same.as_bool() {
+                continue;
+            }
+            let style: usize = msg_send![win, styleMask];
+            let want = if on {
+                style | FULL_SIZE
+            } else {
+                style & !FULL_SIZE
+            };
+            if want != style {
+                let _: () = msg_send![win, setStyleMask: want];
+            }
+            let _: () = msg_send![win, setTitlebarAppearsTransparent: Bool::new(on)];
+            let _: () = msg_send![win, setTitleVisibility: if on { 1isize } else { 0isize }];
+            // An empty unified toolbar makes the title bar as tall as Calm's top row, with the
+            // window buttons centred in it.
+            if on {
+                let have: *mut AnyObject = msg_send![win, toolbar];
+                if have.is_null()
+                    && let Some(class) = objc2::runtime::AnyClass::get(c"NSToolbar")
+                {
+                    let bar: *mut AnyObject = msg_send![class, new];
+                    if !bar.is_null() {
+                        let _: () = msg_send![bar, setShowsBaselineSeparator: Bool::NO];
+                        let _: () = msg_send![win, setToolbar: bar];
+                        let _: () = msg_send![bar, release];
+                    }
+                }
+                // NSWindowToolbarStyleUnified = 3.
+                let _: () = msg_send![win, setToolbarStyle: 3isize];
+            } else {
+                let none: *mut AnyObject = std::ptr::null_mut();
+                let _: () = msg_send![win, setToolbar: none];
+            }
+            return true;
+        }
+        false
+    }
+}
+
+/// Elsewhere the volume has no name Calm shows: it says "Download disk".
+#[cfg(not(target_os = "macos"))]
+pub fn volume_name(_dir: &Path) -> Option<String> {
+    None
+}
+
+/// The name of the volume `dir` is on, as Finder shows it ("Macintosh HD", a USB drive's own).
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn volume_name(dir: &Path) -> Option<String> {
+    use std::ffi::CStr;
+    use std::os::unix::ffi::OsStrExt as _;
+    let c = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    // SAFETY: `statfs` fills the struct it's given for a NUL-terminated path.
+    let mount = unsafe {
+        let mut s: libc::statfs = std::mem::zeroed();
+        if libc::statfs(c.as_ptr(), &mut s) != 0 {
+            return None;
+        }
+        CStr::from_ptr(s.f_mntonname.as_ptr())
+            .to_string_lossy()
+            .into_owned()
+    };
+    if let Some(name) = mount.strip_prefix("/Volumes/") {
+        return Some(name.to_owned());
+    }
+    // The startup disk (/ and its data volume): the link in /Volumes that points to /.
+    std::fs::read_dir("/Volumes").ok()?.flatten().find_map(|e| {
+        let to = std::fs::canonicalize(e.path()).ok()?;
+        (to == Path::new("/")).then(|| e.file_name().to_string_lossy().into_owned())
+    })
+}

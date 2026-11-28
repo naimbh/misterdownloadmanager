@@ -27,6 +27,8 @@ use crate::store;
 use crate::winui;
 use mdm_ipc as ipc;
 
+pub(crate) mod calm;
+
 /// A node of the Categories tree, what the list shows (saved: the last one comes back).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum View {
@@ -530,6 +532,10 @@ enum Cmd {
     ToggleAlwaysDark,
     /// View → Theme → a theme (#45): a built-in's id or a theme file's name.
     Theme(&'static str),
+    /// View → Interface → Classic or Calm.
+    Interface(&'static str),
+    /// Calm: show or hide the sidebar.
+    CalmSidebar,
     /// View → Theme → Open themes folder.
     OpenThemesFolder,
     /// View → Theme → Add a theme file: a theme or a Base16 or pywal colour scheme, copied
@@ -1221,6 +1227,8 @@ enum Popup {
     DropTarget,
     /// Categories right-click: the node's view (None: the "Queues" root).
     Node(Option<View>),
+    /// Calm's menu button: every menu of the menu bar, as submenus.
+    AppMenu,
 }
 
 /// Hidden to the tray, the window's memory is given back 2 s after it hid (its last frames done),
@@ -9341,6 +9349,15 @@ impl App {
                 self.theme_checked = None;
                 self.dirty = true;
             }
+            Cmd::Interface(id) => {
+                self.settings.interface = id.to_owned();
+                self.dirty = true;
+                ctx.request_repaint();
+            }
+            Cmd::CalmSidebar => {
+                self.show_categories = !self.show_categories;
+                ctx.request_repaint();
+            }
             Cmd::Theme(id) => {
                 self.settings.theme = id.to_owned();
                 crate::theme::select(id, ctx);
@@ -10580,6 +10597,7 @@ impl App {
             .position(|e| matches!(e, I(_, Cmd::ToggleAlwaysDark, ..)))
         {
             menu.insert(at + 1, self.theme_menu());
+            menu.insert(at + 1, self.interface_menu());
             menu.insert(at + 2, self.interface_size_menu());
             #[cfg(windows)]
             menu.insert(at + 3, self.text_menu());
@@ -10658,6 +10676,23 @@ impl App {
 
     /// View → Interface size (#262): every window larger, as a browser zooms (Ctrl + / Ctrl − /
     /// Ctrl 0 too). The size shown is the zoom drawn now, a test run's MDM_ZOOM too.
+    /// View → Interface: the classic IDM layout or the modern Calm one (`calm.rs`).
+    fn interface_menu(&self) -> MenuEntry<Cmd> {
+        use MenuEntry::{Radio, Sub};
+        let on = |id: &str| self.settings.interface == id;
+        // i18n: View menu: the main window's layout
+        Sub(
+            "Interface",
+            true,
+            vec![
+                // i18n: View → Interface: the classic layout (IDM's toolbar, tree and columns)
+                Radio("Classic", Cmd::Interface("classic"), true, on("classic")),
+                // i18n: View → Interface: the modern layout (a sidebar, cards and live speed)
+                Radio("Calm", Cmd::Interface("calm"), true, on("calm")),
+            ],
+        )
+    }
+
     fn interface_size_menu(&self) -> MenuEntry<Cmd> {
         let now = crate::scale::of_zoom(self.zoom);
         let items = crate::scale::STEPS
@@ -11088,6 +11123,17 @@ impl App {
                 None,
             ),
             Popup::Node(node) => (self.node_entries(node), None),
+            Popup::AppMenu => {
+                let titles = chrome::menu_titles();
+                let subs = titles
+                    .iter()
+                    .enumerate()
+                    .map(|(i, t)| {
+                        MenuEntry::Sub(crate::i18n::tc("menubar", t), true, self.menu_entries(i))
+                    })
+                    .collect();
+                (subs, None)
+            }
             Popup::DropTarget => (
                 vec![
                     MenuEntry::Item("Show Mister Download Manager", Cmd::ShowMain, true, false),
@@ -11702,6 +11748,22 @@ impl App {
         // A style theme's title bar, drawn above the layout (Windows; #45), mirrored right to
         // left as the progress window's.
         let full = self.drawn_caption(ui, full);
+        // Calm draws its top row under the window buttons (macOS), Classic keeps the system's
+        // title bar: switched once per change of interface.
+        #[cfg(target_os = "macos")]
+        {
+            let want = self.settings.interface == "calm";
+            let id = egui::Id::unique("calm-unified-titlebar");
+            if ui.ctx().data(|d| d.get_temp::<bool>(id)) != Some(want)
+                && crate::unix::macos_unified_titlebar(want)
+            {
+                ui.ctx().data_mut(|d| d.insert_temp(id, want));
+                ui.ctx().request_repaint();
+            }
+        }
+        if self.settings.interface == "calm" {
+            return self.paint_calm(ui, full);
+        }
         // Whether the keys are in use, read before the panes take theirs (Tab, the arrows, End):
         // read only after them, the press that moved the keys was gone and no focus ring showed
         // (the toolbar's, the tree's, the preview pane's, #1368).

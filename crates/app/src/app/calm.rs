@@ -1,0 +1,2291 @@
+//! Calm: the modern layout of the main window (View → Interface → Calm). A sidebar of views
+//! and file types, a toolbar of icon buttons, a live island, the speed with its connections, a
+//! speed wave, and the downloads as rows that fill as they come in. It reads the same model and
+//! runs the same commands as the classic layout (`App::paint`); only the drawing is its own.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use egui::text::{LayoutJob, TextFormat, TextWrapping};
+use egui::{
+    Align2, Color32, CornerRadius, FontId, Id, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2,
+    vec2,
+};
+
+use super::{App, Category, Cmd, Item, Popup, Status, View, model};
+
+// ---- palette --------------------------------------------------------------------------------
+
+#[derive(Clone, Copy)]
+pub(crate) struct Pal {
+    pub(crate) dark: bool,
+    pub(crate) bg: Color32,
+    pub(crate) side: Color32,
+    pub(crate) line: Color32,
+    pub(crate) line2: Color32,
+    pub(crate) ink: Color32,
+    pub(crate) ink2: Color32,
+    pub(crate) ink3: Color32,
+    pub(crate) accent: Color32,
+    pub(crate) accent_text: Color32,
+    pub(crate) soft: Color32,
+    #[allow(dead_code)]
+    pub(crate) soft2: Color32,
+    pub(crate) ok: Color32,
+    pub(crate) warn: Color32,
+    pub(crate) bad: Color32,
+    pub(crate) card: Color32,
+    pub(crate) island: Color32,
+    pub(crate) island_ink: Color32,
+    pub(crate) island_ink2: Color32,
+    pub(crate) tip: Color32,
+    pub(crate) tip_ink: Color32,
+}
+
+pub(crate) const fn hex(v: u32) -> Color32 {
+    Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
+}
+
+pub(crate) fn alpha(c: Color32, a: f32) -> Color32 {
+    Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), (a.clamp(0.0, 1.0) * 255.0) as u8)
+}
+
+pub(crate) fn pal() -> Pal {
+    let dark = crate::theme::colors().dark;
+    if dark {
+        Pal {
+            dark,
+            bg: hex(0x0e1016),
+            side: hex(0x13161e),
+            line: alpha(Color32::WHITE, 0.07),
+            line2: alpha(Color32::WHITE, 0.12),
+            ink: hex(0xeef0f6),
+            ink2: hex(0xb3b9c7),
+            ink3: hex(0x868ea0),
+            accent: hex(0x6f8dff),
+            accent_text: hex(0xa9bbff),
+            soft: alpha(hex(0x6f8dff), 0.13),
+            soft2: alpha(hex(0x6f8dff), 0.22),
+            ok: hex(0x43d68a),
+            warn: hex(0xf4b648),
+            bad: hex(0xff7272),
+            card: alpha(Color32::WHITE, 0.025),
+            island: hex(0xf1f3f8),
+            island_ink: hex(0x0e1118),
+            island_ink2: hex(0x59627a),
+            tip: hex(0xf1f3f8),
+            tip_ink: hex(0x0e1118),
+        }
+    } else {
+        Pal {
+            dark,
+            bg: hex(0xeef0f4),
+            side: hex(0xe4e7ee),
+            line: alpha(hex(0x141c30), 0.075),
+            line2: alpha(hex(0x141c30), 0.13),
+            ink: hex(0x1b2030),
+            ink2: hex(0x4c5568),
+            ink3: hex(0x727b8f),
+            accent: hex(0x3d6bff),
+            accent_text: hex(0x2450e6),
+            soft: alpha(hex(0x3d6bff), 0.10),
+            soft2: alpha(hex(0x3d6bff), 0.16),
+            ok: hex(0x119c58),
+            warn: hex(0xb26a00),
+            bad: hex(0xd93036),
+            card: alpha(Color32::WHITE, 0.55),
+            island: hex(0x1b2030),
+            island_ink: hex(0xf3f5fa),
+            island_ink2: hex(0xa9b1c4),
+            tip: hex(0x1b2030),
+            tip_ink: hex(0xf3f5fa),
+        }
+    }
+}
+
+/// A file type's colour: video, music, documents, compressed, programs (the sidebar's icons,
+/// the storage bar).
+pub(crate) fn type_color(p: &Pal, c: Category) -> Color32 {
+    match (c, p.dark) {
+        (Category::Video, true) => hex(0xbba2ff),
+        (Category::Video, false) => hex(0x6b3fe0),
+        (Category::Music, true) => hex(0xf472b6),
+        (Category::Music, false) => hex(0xdb2777),
+        (Category::Documents, true) => hex(0x60a5fa),
+        (Category::Documents, false) => hex(0x2563eb),
+        (Category::Compressed, true) => hex(0xfbbf24),
+        (Category::Compressed, false) => hex(0xa06b00),
+        (Category::Programs, true) => hex(0x34d399),
+        (Category::Programs, false) => hex(0x059669),
+        _ => p.ink3,
+    }
+}
+
+// ---- icons ----------------------------------------------------------------------------------
+
+pub(crate) fn color_hex(c: Color32) -> String {
+    format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
+}
+
+/// An outline icon (24-unit SVG path data) in `ink`, made once per icon, ink and stroke.
+pub(crate) fn icon_source(
+    name: &str,
+    body: &str,
+    ink: Color32,
+    stroke: f32,
+) -> egui::ImageSource<'static> {
+    use std::cell::RefCell;
+    thread_local! {
+        static MADE: RefCell<HashMap<String, egui::ImageSource<'static>>> = RefCell::default();
+    }
+    let ink_hex = color_hex(ink);
+    let key = format!("{name}-{}-{stroke}", ink_hex.trim_start_matches('#'));
+    MADE.with(|m| {
+        if let Some(s) = m.borrow().get(&key) {
+            return s.clone();
+        }
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{ink_hex}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round">{}</svg>"#,
+            body.replace("currentColor", &ink_hex)
+        );
+        let src = egui::ImageSource::Bytes {
+            uri: format!("bytes://mdm/calm/{key}.svg").into(),
+            bytes: egui::load::Bytes::Shared(Arc::from(svg.into_bytes().into_boxed_slice())),
+        };
+        m.borrow_mut().insert(key, src.clone());
+        src
+    })
+}
+
+pub(crate) fn paint_icon(
+    ui: &Ui,
+    p: &egui::Painter,
+    name: &str,
+    body: &str,
+    ink: Color32,
+    rect: Rect,
+    stroke: f32,
+) {
+    let src = icon_source(name, body, ink, stroke);
+    let img = egui::Image::new(src);
+    if let Ok(egui::load::TexturePoll::Ready { texture }) = img.load_for_size(ui.ctx(), rect.size())
+    {
+        p.image(
+            texture.id,
+            rect,
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    }
+}
+
+pub(crate) mod ic {
+    pub const ADD_URL: &str = r#"<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M19 15v6M16 18h6"/>"#;
+    pub const MAGNET: &str = r#"<path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/>"#;
+    pub const RESUME: &str =
+        r#"<circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/>"#;
+    pub const STOP: &str = r#"<circle cx="12" cy="12" r="10"/><rect x="8.5" y="8.5" width="7" height="7" rx="1.5" fill="currentColor"/>"#;
+    pub const STOP_ALL: &str = r#"<rect x="2.5" y="6.5" width="13" height="13" rx="3"/><path d="M8.5 4.5V4a1.5 1.5 0 0 1 1.5-1.5h10A1.5 1.5 0 0 1 21.5 4v10a1.5 1.5 0 0 1-1.5 1.5h-.5"/><rect x="6.5" y="10.5" width="5" height="5" rx="1" fill="currentColor"/>"#;
+    pub const DELETE: &str = r#"<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/>"#;
+    pub const DELETE_DONE: &str = r#"<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="m9 14 2 2 4-4.5"/>"#;
+    pub const OPTIONS: &str = r#"<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>"#;
+    pub const SCHEDULER: &str = r#"<circle cx="12" cy="13" r="8"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M12 9v4l2.5 1.5"/>"#;
+    pub const START_QUEUE: &str =
+        r#"<path d="M3 5h12M3 10h12M3 15h7"/><path d="M14 13.5v7l5.5-3.5z" fill="currentColor"/>"#;
+    pub const STOP_QUEUE: &str = r#"<path d="M3 5h12M3 10h12M3 15h7"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" fill="currentColor"/>"#;
+    pub const SEARCH: &str = r#"<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>"#;
+    pub const MENU: &str = r#"<path d="M4 7h16M4 12h16M4 17h16"/>"#;
+    pub const SIDE: &str =
+        r#"<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9.5 5v14"/>"#;
+    pub const ALL: &str = r#"<path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/>"#;
+    pub const BOLT: &str = r#"<path d="M13 3 5.5 13.5H12L11 21l7.5-10.5H12z"/>"#;
+    pub const CLOCK: &str = r#"<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.5"/>"#;
+    pub const CHECK: &str = r#"<path d="m5 12.5 4.5 4.5L19 7.5"/>"#;
+    pub const VIDEO: &str = r#"<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M10 9v6l5-3z" fill="currentColor"/>"#;
+    pub const MUSIC: &str = r#"<path d="M9 18V5.5l11-2v12"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="15.5" r="2.5" fill="currentColor"/>"#;
+    pub const DOCS: &str = r#"<path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 17h5"/>"#;
+    pub const ZIP: &str = r#"<rect x="3" y="3.5" width="18" height="5" rx="1.5"/><path d="M4.5 8.5v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-10"/><path d="M10 12.5h4"/>"#;
+    pub const APPS: &str = r#"<rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M2.5 8.5h19"/><path d="M8 13.5l2.5 2.5L16 11"/>"#;
+    pub const PAUSE: &str = r#"<path d="M8.5 5v14M15.5 5v14"/>"#;
+    pub const PLAY: &str = r#"<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>"#;
+    pub const FOLDER: &str = r#"<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>"#;
+    pub const DOTS: &str = r#"<circle cx="6" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="18" cy="12" r="1" fill="currentColor"/>"#;
+    pub const LOCK: &str = r#"<rect x="4.5" y="10.5" width="15" height="10.5" rx="3"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>"#;
+    pub const LINK: &str = r#"<path d="M10.2 13.8a3.6 3.6 0 0 0 5.1 0l2.6-2.6a3.6 3.6 0 0 0-5.1-5.1l-.8.8"/><path d="M13.8 10.2a3.6 3.6 0 0 0-5.1 0l-2.6 2.6a3.6 3.6 0 0 0 5.1 5.1l.8-.8"/>"#;
+}
+
+// ---- text -----------------------------------------------------------------------------------
+
+pub(crate) fn font(size: f32) -> FontId {
+    FontId::new(size, egui::FontFamily::Name("calm".into()))
+}
+
+/// Calm's semibold (titles, names, the speed).
+pub(crate) fn bold(size: f32) -> FontId {
+    FontId::new(size, egui::FontFamily::Name("calm-semibold".into()))
+}
+
+/// One line of text in sections (text, size, colour), cut with "…" past `max_w`.
+pub(crate) fn line_galley(
+    p: &egui::Painter,
+    parts: &[(&str, f32, Color32)],
+    max_w: f32,
+) -> Arc<egui::Galley> {
+    line_galley_in(p, parts, max_w, false)
+}
+
+pub(crate) fn line_galley_in(
+    p: &egui::Painter,
+    parts: &[(&str, f32, Color32)],
+    max_w: f32,
+    strong: bool,
+) -> Arc<egui::Galley> {
+    let mut job = LayoutJob::default();
+    for (t, s, c) in parts {
+        job.append(
+            t,
+            0.0,
+            TextFormat::simple(if strong { bold(*s) } else { font(*s) }, *c),
+        );
+    }
+    job.wrap = TextWrapping {
+        max_width: max_w.max(4.0),
+        max_rows: 1,
+        break_anywhere: true,
+        overflow_character: Some('…'),
+    };
+    p.layout_job(job)
+}
+
+/// Text left-aligned at `x` with its middle at `cy`, cut with "…" past `max_w`; returns its width.
+pub(crate) fn text_mid(
+    p: &egui::Painter,
+    x: f32,
+    cy: f32,
+    parts: &[(&str, f32, Color32)],
+    max_w: f32,
+    bold: bool,
+) -> f32 {
+    let g = line_galley_in(p, parts, max_w, bold);
+    let at = pos2(x, (cy - g.size().y / 2.0).round());
+    let w = g.size().x;
+    p.galley(at, g, Color32::WHITE);
+    w
+}
+
+pub(crate) fn text_width(p: &egui::Painter, t: &str, size: f32) -> f32 {
+    p.layout_no_wrap(t.to_owned(), font(size), Color32::WHITE)
+        .size()
+        .x
+}
+
+pub(crate) fn mb(bps: f64) -> String {
+    format!("{:.1}", bps / 1_000_000.0)
+}
+
+/// Bytes the way the rows say them: "3.62 GB", "312 MB", "86.0 MB", "24 KB".
+pub(crate) fn bytes(b: u64) -> (String, &'static str) {
+    let f = b as f64;
+    if f >= 1e9 {
+        (format!("{:.2}", f / 1e9), "GB")
+    } else if f >= 1e8 {
+        (format!("{:.0}", f / 1e6), "MB")
+    } else if f >= 1e6 {
+        (format!("{:.1}", f / 1e6), "MB")
+    } else {
+        (format!("{:.0}", (f / 1e3).max(1.0)), "KB")
+    }
+}
+
+pub(crate) fn eta(secs: f64) -> String {
+    if !secs.is_finite() {
+        return "—".into();
+    }
+    if secs < 60.0 {
+        format!("{} s", secs.max(1.0).round())
+    } else if secs < 3600.0 {
+        format!("{} min", (secs / 60.0).round())
+    } else {
+        format!("{:.1} h", secs / 3600.0)
+    }
+}
+
+// ---- state kept between frames --------------------------------------------------------------
+
+#[derive(Clone, Default)]
+struct CalmState {
+    /// Total speed (MB/s) sampled every 0.7 s, oldest first.
+    wave: Vec<f32>,
+    sampled: Option<Instant>,
+    /// The speed number as shown (it glides toward the real one).
+    shown: f32,
+    /// The download volume's whole size, and when it was read.
+    total: Option<u64>,
+    /// The download volume's name ("Macintosh HD").
+    disk: Option<String>,
+    total_at: Option<Instant>,
+}
+
+const SIDE_W: f32 = 236.0;
+const BAR_H: f32 = 52.0;
+const FOOT_H: f32 = 27.0;
+const ROW_H: f32 = 44.0;
+const GROUP_H: f32 = 30.0;
+
+/// A row of the list as Calm draws it, made before drawing (the model isn't borrowed while the
+/// list is laid out and clicked).
+struct RowInfo {
+    id: u64,
+    name: String,
+    status: Status,
+    live: bool,
+    frac: Option<f64>,
+    size: Option<u64>,
+    done: u64,
+    rate: f64,
+    left: Option<f64>,
+    finished: String,
+    url: String,
+    error: String,
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum Group {
+    Active,
+    Next,
+    Done,
+}
+
+fn group_of(s: Status) -> Group {
+    match s {
+        Status::Queued => Group::Next,
+        Status::Complete => Group::Done,
+        _ => Group::Active,
+    }
+}
+
+pub(crate) fn host_and_path(url: &str) -> (String, String) {
+    match url::Url::parse(url) {
+        Ok(u) => {
+            let host = u
+                .host_str()
+                .unwrap_or("")
+                .trim_start_matches("www.")
+                .to_owned();
+            let mut rest = u.path().to_owned();
+            if let Some(q) = u.query() {
+                rest.push('?');
+                rest.push_str(q);
+            }
+            (host, rest)
+        }
+        Err(_) => (url.to_owned(), String::new()),
+    }
+}
+
+/// The file kinds the list's paper icons tell apart: (label colour, symbol).
+pub(crate) fn file_kind(name: &str) -> (u32, &'static str) {
+    let lower = name.to_ascii_lowercase();
+    let stem = lower.strip_suffix(".gz").unwrap_or(&lower);
+    let ext = stem.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
+    match ext {
+        "iso" | "img" | "bin" => (0x5b3fe0, "disc"),
+        "dmg" | "pkg" | "exe" | "msi" | "apk" | "app" | "deb" | "rpm" | "appimage" => {
+            (0x11935f, "app")
+        }
+        "mp4" | "mkv" | "mov" | "webm" | "avi" | "m4v" => (0x2563eb, "video"),
+        "mp3" | "m4a" | "flac" | "wav" | "ogg" | "opus" | "aac" => (0xd02a67, "audio"),
+        "csv" | "tsv" | "xlsx" | "xls" | "json" | "parquet" => (0x0d8f84, "data"),
+        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" => (0xe08600, "archive"),
+        _ => (0xd9412b, "doc"),
+    }
+}
+
+pub(crate) fn file_ext_label(name: &str) -> String {
+    let lower = name.to_ascii_lowercase();
+    let stem = lower.strip_suffix(".gz").unwrap_or(&lower);
+    let e = stem.rsplit_once('.').map(|(_, e)| e).unwrap_or("file");
+    e.chars().take(4).collect::<String>().to_uppercase()
+}
+
+pub(crate) fn paper_glyph(kind: &str) -> &'static str {
+    match kind {
+        "disc" => {
+            r#"<circle cx="12" cy="11" r="4.6"/><circle cx="12" cy="11" r="1.3" fill="currentColor"/>"#
+        }
+        "app" => {
+            r#"<rect x="8" y="7" width="8" height="8" rx="2"/><path d="M12 8.8v3.8m-1.6-1.6L12 12.6l1.6-1.6"/>"#
+        }
+        "video" => {
+            r#"<rect x="7.4" y="7.2" width="9.2" height="7.6" rx="1.6"/><path d="M11 9.3v3.4l2.8-1.7z" fill="currentColor"/>"#
+        }
+        "audio" => {
+            r#"<path d="M10.6 14V8.4l4.4-1v5.2"/><circle cx="9.5" cy="14" r="1.4" fill="currentColor"/><circle cx="13.9" cy="12.7" r="1.4" fill="currentColor"/>"#
+        }
+        "data" => {
+            r#"<rect x="7.6" y="7.2" width="8.8" height="7.6" rx="1.2"/><path d="M7.6 9.8h8.8M7.6 12.3h8.8M10.6 7.2v7.6"/>"#
+        }
+        "archive" => {
+            r#"<path d="M12 5.6v1.4M12 8.2v1.4M12 10.8v1.2"/><rect x="10.6" y="12" width="2.8" height="3.2" rx=".8"/>"#
+        }
+        _ => r#"<path d="M8.2 8h7.6M8.2 10.4h7.6M8.2 12.8h5"/>"#,
+    }
+}
+
+/// The list's file icon: a sheet of paper with a folded corner, the kind's symbol and a band
+/// with the extension.
+pub(crate) fn paint_file_icon(ui: &Ui, p: &egui::Painter, rect: Rect, name: &str) {
+    let (col, kind) = file_kind(name);
+    let col = hex(col);
+    let w = rect.width();
+    let s = w / 22.0;
+    let o = rect.min;
+    let paper = vec![
+        o + vec2(2.0 * s, 0.0),
+        o + vec2(14.5 * s, 0.0),
+        o + vec2(20.0 * s, 5.5 * s),
+        o + vec2(20.0 * s, rect.height()),
+        o + vec2(2.0 * s, rect.height()),
+    ];
+    p.add(egui::Shape::convex_polygon(
+        paper.clone(),
+        hex(0xf6f7fa),
+        Stroke::new(0.6, alpha(Color32::BLACK, 0.18)),
+    ));
+    p.add(egui::Shape::convex_polygon(
+        vec![
+            o + vec2(14.5 * s, 0.0),
+            o + vec2(20.0 * s, 5.5 * s),
+            o + vec2(14.5 * s, 5.5 * s),
+        ],
+        hex(0xcdd2db),
+        Stroke::NONE,
+    ));
+    let glyph = Rect::from_center_size(o + vec2(11.0 * s, 10.5 * s), vec2(13.0 * s, 13.0 * s));
+    paint_icon(ui, p, kind, paper_glyph(kind), col, glyph, 1.6);
+    let band = Rect::from_min_max(
+        o + vec2(2.0 * s, rect.height() - 7.5 * s),
+        o + vec2(20.0 * s, rect.height() - 1.0 * s),
+    );
+    p.rect_filled(band, CornerRadius::same(2), col);
+    let label = file_ext_label(name);
+    p.text(
+        band.center() + vec2(0.0, 0.3),
+        Align2::CENTER_CENTER,
+        label,
+        FontId::proportional(5.6 * s),
+        Color32::WHITE,
+    );
+}
+
+/// Empty space that moves the window when dragged and zooms it on a double click (the top row
+/// sits where the title bar was).
+pub(crate) fn drag_window(ui: &Ui, r: Rect, id: &str) {
+    let resp = ui.interact(r, Id::unique(id), Sense::click_and_drag());
+    if resp.drag_started() {
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    }
+    if resp.double_clicked() {
+        let max = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
+        ui.ctx()
+            .send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
+    }
+}
+
+/// An instant label under a button, above everything (no delay, as a toolbar's should be).
+pub(crate) fn tip(ui: &Ui, p: &Pal, anchor: Rect, text: &str) {
+    let painter = ui.ctx().layer_painter(egui::LayerId::new(
+        egui::Order::Tooltip,
+        Id::unique("calm-tip"),
+    ));
+    let g = painter.layout_no_wrap(text.to_owned(), font(11.5), p.tip_ink);
+    let size = g.size() + vec2(16.0, 8.0);
+    let screen = ui.ctx().content_rect();
+    let mut at = pos2(anchor.center().x - size.x / 2.0, anchor.bottom() + 6.0);
+    at.x =
+        at.x.clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
+    let r = Rect::from_min_size(at, size);
+    painter.rect_filled(
+        r.translate(vec2(0.0, 2.0)),
+        CornerRadius::same(7),
+        alpha(Color32::BLACK, 0.25),
+    );
+    painter.rect_filled(r, CornerRadius::same(7), p.tip);
+    painter.galley(r.min + vec2(8.0, 4.0), g, p.tip_ink);
+}
+
+/// A soft line that fades in and out at its ends (the list's row separators).
+pub(crate) fn fade_line(p: &egui::Painter, x0: f32, x1: f32, y: f32, c: Color32) {
+    let mut m = egui::Mesh::default();
+    let fade = ((x1 - x0) * 0.12).min(40.0);
+    let xs = [x0, x0 + fade, x1 - fade, x1];
+    let cs = [alpha(c, 0.0), c, c, alpha(c, 0.0)];
+    for i in 0..4 {
+        m.colored_vertex(pos2(xs[i], y), cs[i]);
+        m.colored_vertex(pos2(xs[i], y + 1.0), cs[i]);
+    }
+    for i in 0..3 {
+        let a = (i * 2) as u32;
+        m.add_triangle(a, a + 1, a + 2);
+        m.add_triangle(a + 1, a + 2, a + 3);
+    }
+    p.add(m);
+}
+
+pub(crate) fn arc_points(c: Pos2, r: f32, from: f32, sweep: f32) -> Vec<Pos2> {
+    let n = ((sweep.abs() / std::f32::consts::TAU) * 48.0)
+        .ceil()
+        .max(2.0) as usize;
+    (0..=n)
+        .map(|i| {
+            let a = from + sweep * i as f32 / n as f32;
+            pos2(c.x + r * a.cos(), c.y + r * a.sin())
+        })
+        .collect()
+}
+
+/// The speed's colour: calm blue, cyan, violet, pink as it rises (MB/s).
+pub(crate) fn speed_color(v: f32, dark: bool) -> Color32 {
+    let stops = [
+        (0.0, 222.0),
+        (6.0, 212.0),
+        (11.0, 190.0),
+        (16.0, 268.0),
+        (22.0, 322.0),
+    ];
+    let mut h = 322.0;
+    for w in stops.windows(2) {
+        let ((a, ha), (b, hb)) = (w[0], w[1]);
+        if v <= b {
+            h = ha + (hb - ha) * ((v - a) / (b - a)).clamp(0.0, 1.0);
+            break;
+        }
+    }
+    let (s, l) = if dark { (0.9, 0.70) } else { (0.85, 0.46) };
+    hsl(h / 360.0, s, l)
+}
+
+/// The speed's hue (degrees): calm blue, cyan, violet, pink as it rises (MB/s).
+pub(crate) fn speed_hue(v: f32) -> f32 {
+    let stops = [
+        (0.0, 222.0),
+        (6.0, 212.0),
+        (11.0, 190.0),
+        (16.0, 268.0),
+        (22.0, 322.0),
+    ];
+    for w in stops.windows(2) {
+        let ((a, ha), (b, hb)) = (w[0], w[1]);
+        if v <= b {
+            return ha + (hb - ha) * ((v - a) / (b - a)).clamp(0.0, 1.0);
+        }
+    }
+    322.0
+}
+
+/// The speed's two colours, left to right (the number's and the bars' gradient).
+pub(crate) fn speed_pair(v: f32, dark: bool) -> (Color32, Color32) {
+    let h = speed_hue(v);
+    let l = if dark { 0.70 } else { 0.46 };
+    (
+        hsl(h / 360.0, 0.9, l),
+        hsl(((h + 28.0) % 360.0) / 360.0, 0.9, l),
+    )
+}
+
+/// Text in a left-to-right gradient, its left edge at `x`, its middle at `cy`; returns its width.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn gradient_text(
+    ui: &Ui,
+    p: &egui::Painter,
+    x: f32,
+    cy: f32,
+    text: &str,
+    font: FontId,
+    c1: Color32,
+    c2: Color32,
+) -> f32 {
+    let g = p.layout_no_wrap(text.to_owned(), font, Color32::WHITE);
+    let origin = pos2(x, cy - g.size().y / 2.0).round();
+    let [tw, th] = ui.ctx().fonts(|f| f.font_image_size());
+    let w = g.size().x.max(1.0);
+    let mut m = egui::Mesh::default();
+    for row in &g.rows {
+        let base = m.vertices.len() as u32;
+        for v in &row.row.visuals.mesh.vertices {
+            let pos = origin + row.pos.to_vec2() + v.pos.to_vec2();
+            let t = ((pos.x - origin.x) / w).clamp(0.0, 1.0);
+            m.vertices.push(egui::epaint::Vertex {
+                pos,
+                uv: pos2(v.uv.x / tw as f32, v.uv.y / th as f32),
+                color: c1.lerp_to_gamma(c2, t),
+            });
+        }
+        m.indices
+            .extend(row.row.visuals.mesh.indices.iter().map(|i| base + i));
+    }
+    p.add(m);
+    g.size().x
+}
+
+/// A bar filled top to bottom from `top` to `bottom` (the connection bars).
+pub(crate) fn gradient_bar(p: &egui::Painter, r: Rect, top: Color32, bottom: Color32) {
+    let mut m = egui::Mesh::default();
+    m.colored_vertex(r.left_top(), top);
+    m.colored_vertex(r.right_top(), top);
+    m.colored_vertex(r.right_bottom(), bottom);
+    m.colored_vertex(r.left_bottom(), bottom);
+    m.add_triangle(0, 1, 2);
+    m.add_triangle(0, 2, 3);
+    p.add(m);
+}
+
+pub(crate) fn hsl(h: f32, s: f32, l: f32) -> Color32 {
+    let q = if l < 0.5 {
+        l * (1.0 + s)
+    } else {
+        l + s - l * s
+    };
+    let p = 2.0 * l - q;
+    let f = |t: f32| {
+        let t = t.rem_euclid(1.0);
+        let v = if t < 1.0 / 6.0 {
+            p + (q - p) * 6.0 * t
+        } else if t < 0.5 {
+            q
+        } else if t < 2.0 / 3.0 {
+            p + (q - p) * (2.0 / 3.0 - t) * 6.0
+        } else {
+            p
+        };
+        (v * 255.0).round() as u8
+    };
+    Color32::from_rgb(f(h + 1.0 / 3.0), f(h), f(h - 1.0 / 3.0))
+}
+
+pub(crate) fn speed_word(v: f32) -> &'static str {
+    if v <= 0.05 {
+        ""
+    } else if v < 5.0 {
+        // i18n: Calm: how fast downloads are going, beside the speed: slow and even
+        "Steady"
+    } else if v < 11.0 {
+        // i18n: Calm: how fast downloads are going: quick
+        "Fast"
+    } else if v < 17.0 {
+        // i18n: Calm: how fast downloads are going: very quick
+        "Very fast"
+    } else {
+        // i18n: Calm: how fast downloads are going: as fast as it gets
+        "Blazing"
+    }
+}
+
+impl App {
+    /// The main window in the Calm layout (View → Interface → Calm).
+    pub(super) fn paint_calm(&mut self, ui: &mut Ui, full: Rect) {
+        let ctx = ui.ctx().clone();
+        let p = pal();
+        let painter = ui.painter().clone();
+        let mut chosen: Option<(Cmd, Option<u64>)> = None;
+        let mut popup_at: Option<(Popup, Pos2)> = None;
+        let now = Instant::now();
+
+        // State kept between frames, and the speed sampled for the wave.
+        let sid = Id::unique("calm-state");
+        let mut st: CalmState = ctx.data_mut(|d| d.get_temp::<CalmState>(sid).unwrap_or_default());
+        let running: Vec<&Item> = self.items.iter().filter(|i| i.live.is_some()).collect();
+        let total_rate: f64 = running.iter().map(|i| i.rate()).sum();
+        let total_mb = (total_rate / 1e6) as f32;
+        if st
+            .sampled
+            .is_none_or(|t| now.duration_since(t) >= Duration::from_millis(700))
+        {
+            st.sampled = Some(now);
+            st.wave.push(total_mb);
+            if st.wave.len() > 60 {
+                st.wave.remove(0);
+            }
+            if st.wave.len() < 2 {
+                st.wave.insert(0, total_mb);
+            }
+        }
+        st.shown += (total_mb - st.shown) * 0.12;
+        if (st.shown - total_mb).abs() < 0.01 {
+            st.shown = total_mb;
+        }
+        st.shown = st.shown.max(0.0);
+        // Per-connection speeds of the running downloads (the bars beside the speed).
+        let lanes: Vec<f32> = running
+            .iter()
+            .flat_map(|i| {
+                i.snap
+                    .as_ref()
+                    .map(|s| {
+                        s.connections
+                            .iter()
+                            .filter(|c| c.speed > 0)
+                            .map(|c| c.speed as f32)
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default()
+            })
+            .collect();
+        let conns = lanes.len();
+        let running_n = running.len();
+        let left_all = running
+            .iter()
+            .filter_map(|i| i.seconds_left())
+            .fold(0.0f64, f64::max);
+        let (done_sum, size_sum) = running.iter().fold((0u64, 0u64), |(d, s), i| {
+            (d + i.downloaded, s + i.size.unwrap_or(i.downloaded))
+        });
+        let overall = if size_sum > 0 {
+            done_sum as f32 / size_sum as f32
+        } else {
+            0.0
+        };
+        drop(running);
+
+        // Background.
+        painter.rect_filled(full, CornerRadius::ZERO, p.bg);
+        let side_w = if self.show_categories { SIDE_W } else { 0.0 };
+        let main = Rect::from_min_max(pos2(full.left() + side_w, full.top()), full.max);
+
+        // ---- sidebar -----------------------------------------------------------------------
+        if side_w > 0.0 {
+            let side = Rect::from_min_max(full.min, pos2(full.left() + side_w, full.bottom()));
+            painter.rect_filled(side, CornerRadius::ZERO, p.side);
+            painter.line_segment(
+                [side.right_top(), side.right_bottom()],
+                Stroke::new(1.0, p.line),
+            );
+            // The logo with the "modern" sparkle, and the full name.
+            // The top row: the window buttons on the left (macOS), hiding the sidebar on the right.
+            let hide = Rect::from_center_size(
+                pos2(side.right() - 24.0, side.top() + BAR_H / 2.0),
+                vec2(28.0, 28.0),
+            );
+            let top_row = Rect::from_min_max(side.min, pos2(side.right(), side.top() + BAR_H));
+            drag_window(ui, top_row, "calm-drag-side");
+            let hr = ui.interact(hide, Id::unique("calm-hide-side"), Sense::click());
+            if hr.hovered() {
+                painter.rect_filled(hide, CornerRadius::same(8), p.line);
+                tip(ui, &p, hide, crate::i18n::t("Hide the sidebar"));
+            }
+            paint_icon(
+                ui,
+                &painter,
+                "side",
+                ic::SIDE,
+                if hr.hovered() { p.ink } else { p.ink3 },
+                Rect::from_center_size(hide.center(), vec2(17.0, 17.0)),
+                1.8,
+            );
+            if hr.clicked() {
+                chosen = Some((Cmd::CalmSidebar, None));
+            }
+            let logo = Rect::from_min_size(
+                pos2(side.left() + 14.0, side.top() + BAR_H + 2.0),
+                vec2(26.0, 26.0),
+            );
+            let img = egui::Image::new(egui::include_image!("../../assets/icons/app/mdm-64.png"));
+            if let Ok(egui::load::TexturePoll::Ready { texture }) =
+                img.load_for_size(&ctx, logo.size())
+            {
+                painter.image(
+                    texture.id,
+                    logo,
+                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+            let badge = Pos2::new(logo.right() - 2.0, logo.bottom() - 2.0);
+            painter.circle_filled(badge, 6.0, p.side);
+            painter.circle_filled(badge, 4.8, p.accent);
+            let sp = [
+                (0.0, -3.0),
+                (0.9, -0.9),
+                (3.0, 0.0),
+                (0.9, 0.9),
+                (0.0, 3.0),
+                (-0.9, 0.9),
+                (-3.0, 0.0),
+                (-0.9, -0.9),
+            ];
+            painter.add(egui::Shape::convex_polygon(
+                sp.iter().map(|(x, y)| badge + vec2(*x, *y)).collect(),
+                Color32::WHITE,
+                Stroke::NONE,
+            ));
+            let name_w = side_w - 16.0 - 26.0 - 8.0 - 12.0;
+            text_mid(
+                &painter,
+                logo.right() + 8.0,
+                logo.center().y,
+                &[("Mister Download Manager", 13.0, p.ink)],
+                name_w,
+                true,
+            );
+            let mut y = logo.bottom() + 14.0;
+            let section = |painter: &egui::Painter, y: &mut f32, label: &str| {
+                painter.text(
+                    pos2(side.left() + 20.0, *y + 8.0),
+                    Align2::LEFT_CENTER,
+                    label.to_uppercase(),
+                    font(10.0),
+                    p.ink3,
+                );
+                *y += 20.0;
+            };
+            let count = |v: View| self.items.iter().filter(|i| self.in_view(v, i)).count();
+            let nav = |ui: &Ui,
+                       y: &mut f32,
+                       key: &str,
+                       label: &str,
+                       icon: &str,
+                       ink: Option<Color32>,
+                       view: Option<View>,
+                       cmd: Option<Cmd>,
+                       n: Option<usize>,
+                       chosen: &mut Option<(Cmd, Option<u64>)>,
+                       cur_view: &mut View| {
+                let r =
+                    Rect::from_min_size(pos2(side.left() + 10.0, *y), vec2(side_w - 20.0, 29.0));
+                let resp = ui.interact(r, Id::unique(("calm-nav", key)), Sense::click());
+                let current = view.is_some_and(|v| v == *cur_view);
+                if current {
+                    painter.rect_filled(r, CornerRadius::same(8), p.soft);
+                } else if resp.hovered() {
+                    painter.rect_filled(r, CornerRadius::same(8), p.line);
+                }
+                let fg = if current {
+                    p.accent_text
+                } else if resp.hovered() {
+                    p.ink
+                } else {
+                    p.ink2
+                };
+                let ic_ink = ink.unwrap_or(if current { p.accent_text } else { p.ink3 });
+                paint_icon(
+                    ui,
+                    &painter,
+                    key,
+                    icon,
+                    ic_ink,
+                    Rect::from_center_size(pos2(r.left() + 18.0, r.center().y), vec2(15.0, 15.0)),
+                    1.8,
+                );
+                text_mid(
+                    &painter,
+                    r.left() + 34.0,
+                    r.center().y,
+                    &[(label, 12.5, fg)],
+                    r.width() - 70.0,
+                    current,
+                );
+                if let Some(n) = n {
+                    painter.text(
+                        pos2(r.right() - 10.0, r.center().y),
+                        Align2::RIGHT_CENTER,
+                        n.to_string(),
+                        font(11.5),
+                        if current { p.accent_text } else { p.ink3 },
+                    );
+                }
+                if resp.clicked() {
+                    if let Some(v) = view {
+                        *cur_view = v;
+                    }
+                    if let Some(c) = cmd {
+                        *chosen = Some((c, None));
+                    }
+                }
+                *y += 30.0;
+            };
+            let mut cur = self.view;
+            // i18n: Calm sidebar: section heading for the views of the list
+            section(&painter, &mut y, crate::i18n::t("Library"));
+            let lib = [
+                ("all", crate::i18n::t("All"), ic::ALL, View::All),
+                // i18n: Calm sidebar: downloads not finished yet (running, stopped, waiting)
+                (
+                    "unfinished",
+                    crate::i18n::t("In progress"),
+                    ic::BOLT,
+                    View::Unfinished(None),
+                ),
+                // i18n: Calm sidebar: downloads waiting in the main queue
+                (
+                    "queue",
+                    crate::i18n::t("Up next"),
+                    ic::CLOCK,
+                    View::Queue(0),
+                ),
+                // i18n: Calm sidebar: finished downloads
+                (
+                    "finished",
+                    crate::i18n::t("Finished"),
+                    ic::CHECK,
+                    View::Finished(None),
+                ),
+            ];
+            let lib_counts: Vec<usize> = lib.iter().map(|(.., v)| count(*v)).collect();
+            for ((k, l, i, v), n) in lib.iter().zip(lib_counts) {
+                nav(
+                    ui,
+                    &mut y,
+                    k,
+                    l,
+                    i,
+                    None,
+                    Some(*v),
+                    None,
+                    Some(n),
+                    &mut chosen,
+                    &mut cur,
+                );
+            }
+            y += 6.0;
+            // i18n: Calm sidebar: section heading for file types
+            section(&painter, &mut y, crate::i18n::t("Types"));
+            let types = [
+                (
+                    "t-video",
+                    crate::i18n::t("Video"),
+                    ic::VIDEO,
+                    Category::Video,
+                ),
+                (
+                    "t-music",
+                    crate::i18n::t("Music"),
+                    ic::MUSIC,
+                    Category::Music,
+                ),
+                (
+                    "t-docs",
+                    crate::i18n::t("Documents"),
+                    ic::DOCS,
+                    Category::Documents,
+                ),
+                (
+                    "t-zip",
+                    crate::i18n::t("Compressed"),
+                    ic::ZIP,
+                    Category::Compressed,
+                ),
+                (
+                    "t-apps",
+                    crate::i18n::t("Programs"),
+                    ic::APPS,
+                    Category::Programs,
+                ),
+            ];
+            let type_counts: Vec<usize> =
+                types.iter().map(|(.., c)| count(View::Cat(*c))).collect();
+            for ((k, l, i, c), n) in types.iter().zip(type_counts) {
+                nav(
+                    ui,
+                    &mut y,
+                    k,
+                    l,
+                    i,
+                    Some(type_color(&p, *c)),
+                    Some(View::Cat(*c)),
+                    None,
+                    Some(n),
+                    &mut chosen,
+                    &mut cur,
+                );
+            }
+            y += 6.0;
+            // i18n: Calm sidebar: section heading for the scheduler and settings
+            section(&painter, &mut y, crate::i18n::t("Tools"));
+            nav(
+                ui,
+                &mut y,
+                "sched",
+                crate::i18n::t("Scheduler"),
+                ic::SCHEDULER,
+                None,
+                None,
+                Some(Cmd::Scheduler),
+                None,
+                &mut chosen,
+                &mut cur,
+            );
+            nav(
+                ui,
+                &mut y,
+                "opts",
+                crate::i18n::t("Settings"),
+                ic::OPTIONS,
+                None,
+                None,
+                Some(Cmd::Options),
+                None,
+                &mut chosen,
+                &mut cur,
+            );
+            if cur != self.view {
+                self.view = cur;
+            }
+
+            // Storage: the downloads' volume, its types, its free space.
+            let free = self.free_space();
+            let dir = self
+                .settings
+                .category_dir(Category::General, &self.downloads);
+            if st
+                .total_at
+                .is_none_or(|t| now.duration_since(t) >= Duration::from_secs(10))
+            {
+                st.total_at = Some(now);
+                let at = dir
+                    .ancestors()
+                    .find(|d| d.is_dir())
+                    .map(std::path::Path::to_owned);
+                #[cfg(unix)]
+                {
+                    st.disk = at.as_deref().and_then(crate::unix::volume_name);
+                    st.total = at.and_then(|d| crate::unix::volume_total(&d));
+                }
+                #[cfg(windows)]
+                {
+                    st.total = at.and_then(|d| crate::win32::volume_total(&d));
+                }
+            }
+            if let (Some(free), Some(total)) = (free, st.total.filter(|t| *t > 0))
+                && side.bottom() - y > 90.0
+            {
+                let card = Rect::from_min_max(
+                    pos2(side.left() + 12.0, side.bottom() - 72.0),
+                    pos2(side.right() - 12.0, side.bottom() - 12.0),
+                );
+                painter.line_segment(
+                    [
+                        card.left_top() + vec2(4.0, -6.0),
+                        card.right_top() + vec2(-4.0, -6.0),
+                    ],
+                    Stroke::new(1.0, p.line),
+                );
+                let used = total.saturating_sub(free);
+                let pct = (used as f64 / total as f64 * 100.0).round() as u32;
+                // i18n: Calm sidebar: the disk downloads go to
+                let disk = st
+                    .disk
+                    .clone()
+                    .unwrap_or_else(|| crate::i18n::t("Download disk").to_owned());
+                text_mid(
+                    &painter,
+                    card.left() + 4.0,
+                    card.top() + 9.0,
+                    &[(disk.as_str(), 11.5, p.ink2)],
+                    card.width() * 0.6,
+                    false,
+                );
+                // i18n: Calm sidebar: how full the disk is; {n} is a whole number of percent
+                let full_txt =
+                    crate::i18n::fmt(crate::i18n::t("{n}% full"), &[("n", &pct.to_string())]);
+                painter.text(
+                    pos2(card.right() - 4.0, card.top() + 9.0),
+                    Align2::RIGHT_CENTER,
+                    full_txt,
+                    font(11.5),
+                    p.accent_text,
+                );
+                // The bar: the downloads by type, everything else, and the free space.
+                let bar = Rect::from_min_size(
+                    pos2(card.left() + 4.0, card.top() + 22.0),
+                    vec2(card.width() - 8.0, 8.0),
+                );
+                painter.rect_filled(bar, CornerRadius::same(4), p.line);
+                let by_type: Vec<(Category, u64)> = [
+                    Category::Video,
+                    Category::Programs,
+                    Category::Music,
+                    Category::Documents,
+                    Category::Compressed,
+                ]
+                .iter()
+                .map(|c| {
+                    (
+                        *c,
+                        self.items
+                            .iter()
+                            .filter(|i| i.category == *c)
+                            .map(|i| i.size.unwrap_or(i.downloaded).max(i.downloaded))
+                            .sum::<u64>(),
+                    )
+                })
+                .collect();
+                let dl_total: u64 = by_type.iter().map(|(_, b)| *b).sum();
+                let other = used.saturating_sub(dl_total);
+                let mut segs: Vec<(String, u64, Color32)> = by_type
+                    .iter()
+                    .filter(|(_, b)| *b > 0)
+                    .map(|(c, b)| (category_name(*c).to_owned(), *b, type_color(&p, *c)))
+                    .collect();
+                // i18n: Calm sidebar: the storage bar's part not used by downloads
+                segs.push((
+                    crate::i18n::t("Everything else").to_owned(),
+                    other,
+                    alpha(p.ink3, 0.55),
+                ));
+                let mut x = bar.left();
+                let painter_clip = painter.with_clip_rect(bar);
+                for (label, b, c) in &segs {
+                    let w = (*b as f64 / total as f64 * bar.width() as f64) as f32;
+                    if w < 0.5 {
+                        continue;
+                    }
+                    let r = Rect::from_min_max(
+                        pos2(x, bar.top()),
+                        pos2((x + w - 1.0).max(x + 1.0), bar.bottom()),
+                    );
+                    painter_clip.rect_filled(r, CornerRadius::ZERO, *c);
+                    let resp =
+                        ui.interact(r, Id::unique(("calm-seg", label.as_str())), Sense::hover());
+                    if resp.hovered() {
+                        let (n, u) = bytes(*b);
+                        tip(ui, &p, r, &format!("{label} · {n} {u}"));
+                    }
+                    x += w;
+                }
+                // The free space: fine stripes.
+                let fr = Rect::from_min_max(pos2(x, bar.top()), bar.max);
+                let mut sx = fr.left() - fr.height();
+                while sx < fr.right() {
+                    painter_clip.line_segment(
+                        [pos2(sx, fr.bottom()), pos2(sx + fr.height(), fr.top())],
+                        Stroke::new(1.5, p.line2),
+                    );
+                    sx += 5.0;
+                }
+                let gb = |b: u64| {
+                    if b >= 1_000_000_000 {
+                        (format!("{:.0}", b as f64 / 1e9), "GB")
+                    } else {
+                        bytes(b)
+                    }
+                };
+                let (fnum, funit) = gb(free);
+                let (tnum, tunit) = gb(total);
+                let parts = [
+                    (format!("{fnum} {funit}"), 11.0, p.ink2),
+                    // i18n: Calm sidebar: between the free space and the disk's size ("142 GB free of 494 GB")
+                    (format!("  {}  ", crate::i18n::t("free of")), 11.0, p.ink3),
+                    (format!("{tnum} {tunit}"), 11.0, p.ink3),
+                ];
+                let refs: Vec<(&str, f32, Color32)> =
+                    parts.iter().map(|(t, s, c)| (t.as_str(), *s, *c)).collect();
+                let g = line_galley(&painter, &refs, card.width());
+                painter.galley(
+                    pos2(card.center().x - g.size().x / 2.0, card.top() + 38.0),
+                    g,
+                    p.ink3,
+                );
+            }
+        }
+
+        // ---- toolbar ------------------------------------------------------------------------
+        let bar = Rect::from_min_size(main.min, vec2(main.width(), BAR_H));
+        drag_window(ui, bar, "calm-drag-bar");
+        // Clear of the window buttons when the sidebar is hidden (macOS).
+        let mut x = bar.left()
+            + if side_w == 0.0 && cfg!(target_os = "macos") {
+                78.0
+            } else {
+                14.0
+            };
+        let cy = bar.top() + 25.0;
+        let btn = |ui: &Ui,
+                   x: &mut f32,
+                   key: &str,
+                   label: &str,
+                   icon: &str,
+                   ink: Color32,
+                   enabled: bool|
+         -> bool {
+            let r = Rect::from_center_size(pos2(*x + 15.0, cy), vec2(30.0, 30.0));
+            let resp = ui.interact(r, Id::unique(("calm-tb", key)), Sense::click());
+            let hot = resp.hovered();
+            if hot && enabled {
+                painter.rect_filled(r, CornerRadius::same(9), p.line);
+            }
+            if hot {
+                tip(ui, &p, r, label);
+            }
+            let ink = if enabled { ink } else { alpha(ink, 0.35) };
+            paint_icon(ui, &painter, key, icon, ink, r.shrink(6.0), 1.8);
+            *x += 32.0;
+            enabled && resp.clicked()
+        };
+        if side_w == 0.0 {
+            // i18n: Calm: tooltip of the button that brings the sidebar back
+            if btn(
+                ui,
+                &mut x,
+                "side",
+                crate::i18n::t("Show the sidebar"),
+                ic::SIDE,
+                p.ink3,
+                true,
+            ) {
+                chosen = Some((Cmd::CalmSidebar, None));
+            }
+        }
+        // i18n: Calm: tooltip of the button listing every menu (Tasks, File, Downloads, View, Help)
+        if btn(
+            ui,
+            &mut x,
+            "menu",
+            crate::i18n::t("Menu"),
+            ic::MENU,
+            p.ink2,
+            true,
+        ) {
+            popup_at = Some((Popup::AppMenu, pos2(x - 32.0, bar.bottom() - 6.0)));
+        }
+        let sep = |x: &mut f32| {
+            painter.line_segment(
+                [pos2(*x + 3.0, cy - 8.0), pos2(*x + 3.0, cy + 8.0)],
+                Stroke::new(1.0, p.line2),
+            );
+            *x += 8.0;
+        };
+        sep(&mut x);
+        let picked = self.chosen(None);
+        let running_sel = picked.iter().any(|i| i.live.is_some());
+        let resumable = picked.iter().any(|i| i.can_start());
+        let deletable = picked.iter().any(|i| i.live.is_none());
+        let can_stop_all = self.can_stop_all();
+        let any_complete = self.items.iter().any(|i| i.status == Status::Complete);
+        let q_running = self.queues.first().is_some_and(|q| q.running);
+        let q_exists = !self.queues.is_empty();
+        drop(picked);
+        #[allow(clippy::type_complexity)]
+        let tools: [(&str, &str, &str, Color32, bool, Option<Cmd>); 15] = [
+            (
+                "add-url",
+                crate::i18n::t("Add URL"),
+                ic::ADD_URL,
+                hex(0x4f8dff),
+                true,
+                Some(Cmd::AddUrl),
+            ),
+            (
+                "add-torrent",
+                crate::i18n::t("Add Torrent"),
+                ic::MAGNET,
+                hex(0x9b72ff),
+                true,
+                Some(Cmd::OpenTorrentFile),
+            ),
+            ("", "", "", p.ink, false, None),
+            (
+                "resume",
+                crate::i18n::t("Resume"),
+                ic::RESUME,
+                hex(0x22c55e),
+                resumable,
+                Some(Cmd::Resume),
+            ),
+            (
+                "stop",
+                crate::i18n::t("Stop"),
+                ic::STOP,
+                hex(0xef4444),
+                running_sel,
+                Some(Cmd::Stop),
+            ),
+            (
+                "stop-all",
+                crate::i18n::t("Stop All"),
+                ic::STOP_ALL,
+                hex(0xef4444),
+                can_stop_all,
+                Some(Cmd::StopAll),
+            ),
+            ("", "", "", p.ink, false, None),
+            (
+                "delete",
+                crate::i18n::t("Delete"),
+                ic::DELETE,
+                hex(0xf43f5e),
+                deletable,
+                Some(Cmd::Remove),
+            ),
+            (
+                "delete-done",
+                crate::i18n::t("Delete Completed"),
+                ic::DELETE_DONE,
+                hex(0xf59e0b),
+                any_complete,
+                Some(Cmd::DeleteCompleted),
+            ),
+            ("", "", "", p.ink, false, None),
+            (
+                "options",
+                crate::i18n::t("Options"),
+                ic::OPTIONS,
+                p.ink2,
+                true,
+                Some(Cmd::Options),
+            ),
+            (
+                "scheduler",
+                crate::i18n::t("Scheduler"),
+                ic::SCHEDULER,
+                hex(0xf97316),
+                true,
+                Some(Cmd::Scheduler),
+            ),
+            ("", "", "", p.ink, false, None),
+            (
+                "start-queue",
+                crate::i18n::t("Start Queue"),
+                ic::START_QUEUE,
+                hex(0x14b8a6),
+                q_exists && !q_running,
+                Some(Cmd::StartQueue(0)),
+            ),
+            (
+                "stop-queue",
+                crate::i18n::t("Stop Queue"),
+                ic::STOP_QUEUE,
+                hex(0x14b8a6),
+                q_running,
+                Some(Cmd::StopQueue(0)),
+            ),
+        ];
+        for (k, l, i, c, e, cmd) in tools {
+            if k.is_empty() {
+                sep(&mut x);
+                continue;
+            }
+            if btn(ui, &mut x, k, l, i, c, e) {
+                chosen = cmd.map(|c| (c, None));
+            }
+        }
+        // Search: a slim field at the end, as much as is left (Find).
+        let s_right = bar.right() - 12.0;
+        let s_left = (x + 20.0).max(s_right - 190.0);
+        if s_right - s_left >= 30.0 {
+            let sr = Rect::from_min_max(pos2(s_left, cy - 15.0), pos2(s_right, cy + 15.0));
+            let resp = ui.interact(sr, Id::unique("calm-search"), Sense::click());
+            painter.rect_filled(
+                sr,
+                CornerRadius::same(9),
+                if resp.hovered() { p.line2 } else { p.line },
+            );
+            paint_icon(
+                ui,
+                &painter,
+                "search",
+                ic::SEARCH,
+                p.ink3,
+                Rect::from_center_size(pos2(sr.left() + 16.0, cy), vec2(15.0, 15.0)),
+                1.8,
+            );
+            if sr.width() > 70.0 {
+                // i18n: Calm: the search field's placeholder (finds downloads by name)
+                text_mid(
+                    &painter,
+                    sr.left() + 30.0,
+                    cy,
+                    &[(crate::i18n::t("Search…"), 12.5, p.ink3)],
+                    sr.width() - 40.0,
+                    false,
+                );
+            }
+            if sr.width() > 120.0 {
+                let k = if cfg!(target_os = "macos") {
+                    "⌘F"
+                } else {
+                    "Ctrl+F"
+                };
+                let kw = text_width(&painter, k, 10.5) + 10.0;
+                let kr =
+                    Rect::from_center_size(pos2(sr.right() - 8.0 - kw / 2.0, cy), vec2(kw, 18.0));
+                painter.rect_stroke(
+                    kr,
+                    CornerRadius::same(5),
+                    Stroke::new(1.0, p.line2),
+                    StrokeKind::Inside,
+                );
+                painter.text(kr.center(), Align2::CENTER_CENTER, k, font(10.5), p.ink3);
+            }
+            if resp.clicked() {
+                chosen = Some((Cmd::Find, None));
+            }
+        }
+
+        // ---- island -------------------------------------------------------------------------
+        let island_y = bar.bottom() + 4.0;
+        {
+            let (t, s) = if running_n > 0 {
+                let done_by = chrono_like_clock(left_all);
+                (
+                    crate::i18n::tn(running_n as u64, "{n} downloading", "{n} downloading"),
+                    format!("{} MB/s · {}", mb(total_rate), done_by),
+                )
+            } else {
+                // i18n: Calm: the island when nothing is downloading
+                (
+                    crate::i18n::t("All caught up").to_owned(),
+                    crate::i18n::t("Nothing downloading").to_owned(),
+                )
+            };
+            let tw = painter
+                .layout_no_wrap(t.clone(), bold(13.0), Color32::WHITE)
+                .size()
+                .x;
+            let sw = text_width(&painter, &s, 12.0);
+            let w = 6.0 + 24.0 + 10.0 + tw + 12.0 + sw + 14.0;
+            let r = Rect::from_center_size(
+                pos2(main.center().x, island_y + 17.0),
+                vec2(w.min(main.width() - 40.0), 34.0),
+            );
+            painter.rect_filled(
+                r.translate(vec2(0.0, 3.0)),
+                CornerRadius::same(17),
+                alpha(Color32::BLACK, if p.dark { 0.35 } else { 0.18 }),
+            );
+            painter.rect_filled(r, CornerRadius::same(17), p.island);
+            let rc = pos2(r.left() + 6.0 + 12.0, r.center().y);
+            painter.circle_stroke(rc, 10.0, Stroke::new(3.5, alpha(p.island_ink2, 0.35)));
+            if running_n > 0 && overall > 0.0 {
+                let pts = arc_points(
+                    rc,
+                    10.0,
+                    -std::f32::consts::FRAC_PI_2,
+                    std::f32::consts::TAU * overall.clamp(0.0, 1.0),
+                );
+                painter.add(egui::Shape::line(pts, Stroke::new(3.5, p.accent)));
+            }
+            let tx = r.left() + 6.0 + 24.0 + 10.0;
+            text_mid(
+                &painter,
+                tx,
+                r.center().y,
+                &[(t.as_str(), 13.0, p.island_ink)],
+                tw + 2.0,
+                true,
+            );
+            text_mid(
+                &painter,
+                tx + tw + 12.0,
+                r.center().y,
+                &[(s.as_str(), 12.0, p.island_ink2)],
+                r.right() - (tx + tw + 12.0) - 10.0,
+                false,
+            );
+        }
+
+        // ---- title, summary and speed ------------------------------------------------------
+        let head_top = island_y + 38.0;
+        let title = self.view_title();
+        text_mid(
+            &painter,
+            main.left() + 26.0,
+            head_top + 16.0,
+            &[(title.as_str(), 22.0, p.ink)],
+            main.width() * 0.5,
+            true,
+        );
+        let summary = self.calm_summary(running_n, &lanes);
+        text_mid(
+            &painter,
+            main.left() + 26.0,
+            head_top + 40.0,
+            &[(summary.as_str(), 12.0, p.ink3)],
+            main.width() - 300.0,
+            false,
+        );
+        // The speed, its colour and its connections.
+        let v = st.shown;
+        let sc = if v > 0.05 {
+            speed_color(v, p.dark)
+        } else {
+            p.ink2
+        };
+        let num = format!("{v:.1}");
+        let unit_w = text_width(&painter, "MB/s", 12.0);
+        let num_w = painter
+            .layout_no_wrap(num.clone(), bold(24.0), Color32::WHITE)
+            .size()
+            .x;
+        let right = main.right() - 26.0;
+        let num_x = right - unit_w - 6.0 - num_w;
+        let (s1, s2) = speed_pair(v, p.dark);
+        if v > 0.05 {
+            gradient_text(
+                ui,
+                &painter,
+                num_x,
+                head_top + 18.0,
+                &num,
+                bold(24.0),
+                s1,
+                s2,
+            );
+        } else {
+            painter.text(
+                pos2(num_x, head_top + 18.0),
+                Align2::LEFT_CENTER,
+                &num,
+                bold(24.0),
+                sc,
+            );
+        }
+        painter.text(
+            pos2(right, head_top + 22.0),
+            Align2::RIGHT_CENTER,
+            "MB/s",
+            font(12.0),
+            p.ink3,
+        );
+        let word = speed_word(v);
+        let conns_txt = crate::i18n::tn(conns as u64, "{n} connection", "{n} connections");
+        let word_w = if word.is_empty() {
+            0.0
+        } else {
+            painter
+                .layout_no_wrap(crate::i18n::t(word).to_owned(), bold(11.5), Color32::WHITE)
+                .size()
+                .x
+                + 14.0
+        };
+        let cap_y = head_top + 40.0;
+        painter.text(
+            pos2(right - word_w, cap_y),
+            Align2::RIGHT_CENTER,
+            &conns_txt,
+            font(11.5),
+            p.ink3,
+        );
+        if !word.is_empty() {
+            painter.text(
+                pos2(right, cap_y),
+                Align2::RIGHT_CENTER,
+                crate::i18n::t(word),
+                bold(11.5),
+                sc,
+            );
+            painter.text(
+                pos2(right - word_w + 7.0, cap_y),
+                Align2::CENTER_CENTER,
+                "·",
+                font(11.5),
+                p.ink3,
+            );
+        }
+        // The connections as bars, each one's height its speed.
+        if !lanes.is_empty() {
+            let maxl = lanes.iter().cloned().fold(1.0, f32::max);
+            let n = lanes.len().min(40);
+            let bw = 3.0;
+            let gap = 2.0;
+            let lx = num_x - 14.0 - n as f32 * (bw + gap);
+            for (k, l) in lanes.iter().take(n).enumerate() {
+                let h = 5.0 + 21.0 * (l / maxl).clamp(0.15, 1.0);
+                let r = Rect::from_min_max(
+                    pos2(lx + k as f32 * (bw + gap), head_top + 30.0 - h),
+                    pos2(lx + k as f32 * (bw + gap) + bw, head_top + 30.0),
+                );
+                let (t1, b1) = (
+                    s2,
+                    if p.dark {
+                        hsl(speed_hue(v) / 360.0, 0.88, 0.60)
+                    } else {
+                        hsl(speed_hue(v) / 360.0, 0.88, 0.40)
+                    },
+                );
+                gradient_bar(&painter, r, t1, b1);
+            }
+        }
+
+        // ---- speed wave ---------------------------------------------------------------------
+        let wave =
+            Rect::from_min_size(pos2(main.left(), head_top + 54.0), vec2(main.width(), 44.0));
+        if st.wave.len() >= 2 && st.wave.iter().any(|v| *v > 0.05) {
+            let mx = st.wave.iter().cloned().fold(0.5, f32::max) * 1.25;
+            let n = st.wave.len();
+            let mut pts = Vec::with_capacity(n * 4);
+            for k in 0..n - 1 {
+                for j in 0..4 {
+                    let t = j as f32 / 4.0;
+                    let tt = (1.0 - (t * std::f32::consts::PI).cos()) / 2.0;
+                    let v = st.wave[k] * (1.0 - tt) + st.wave[k + 1] * tt;
+                    let x = wave.left() + (k as f32 + t) / (n - 1) as f32 * wave.width();
+                    pts.push(pos2(
+                        x,
+                        wave.bottom() - 2.0 - v / mx * (wave.height() - 6.0),
+                    ));
+                }
+            }
+            pts.push(pos2(
+                wave.right(),
+                wave.bottom() - 2.0 - st.wave[n - 1] / mx * (wave.height() - 6.0),
+            ));
+            let mut m = egui::Mesh::default();
+            for (k, pt) in pts.iter().enumerate() {
+                m.colored_vertex(*pt, alpha(p.accent, 0.26));
+                m.colored_vertex(pos2(pt.x, wave.bottom()), alpha(p.accent, 0.0));
+                if k > 0 {
+                    let a = (k * 2) as u32;
+                    m.add_triangle(a - 2, a - 1, a);
+                    m.add_triangle(a - 1, a, a + 1);
+                }
+            }
+            painter.add(m);
+            painter.add(egui::Shape::line(pts, Stroke::new(1.8, p.accent)));
+        }
+
+        // ---- the list -----------------------------------------------------------------------
+        let list_rect = Rect::from_min_max(
+            pos2(main.left(), wave.bottom()),
+            pos2(main.right(), main.bottom() - FOOT_H),
+        );
+        let shown: Vec<&Item> = self.view_items();
+        let infos: Vec<RowInfo> = shown
+            .iter()
+            .map(|it| RowInfo {
+                id: it.id,
+                name: it.file_name.clone(),
+                status: it.status,
+                live: it.live.is_some(),
+                frac: it.fraction(),
+                size: it.size,
+                done: it.downloaded,
+                rate: it.rate(),
+                left: it.seconds_left(),
+                finished: it.finished.as_deref().map(when_text).unwrap_or_default(),
+                url: it.url.to_string(),
+                error: it.error.clone().unwrap_or_default(),
+            })
+            .collect();
+        drop(shown);
+        let ids: Vec<u64> = infos.iter().map(|r| r.id).collect();
+        self.selection.retain(&ids);
+        let groups = [Group::Active, Group::Next, Group::Done];
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(list_rect)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        child.set_clip_rect(list_rect);
+        let mut row_events: Vec<(u64, RowEvent)> = Vec::new();
+        egui::ScrollArea::vertical()
+            .id_salt("calm-list")
+            .auto_shrink([false, false])
+            .show(&mut child, |ui| {
+                ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                let w = ui.available_width();
+                let lp = ui.painter().clone();
+                for g in groups {
+                    let rows: Vec<&RowInfo> =
+                        infos.iter().filter(|r| group_of(r.status) == g).collect();
+                    if rows.is_empty() {
+                        continue;
+                    }
+                    let (gr, _) = ui.allocate_exact_size(vec2(w, GROUP_H), Sense::hover());
+                    let label = match g {
+                        // i18n: Calm list: heading of the running, stopped and failed downloads
+                        Group::Active => crate::i18n::t("Downloading"),
+                        // i18n: Calm list: heading of the downloads waiting their turn
+                        Group::Next => crate::i18n::t("Up next"),
+                        // i18n: Calm list: heading of the finished downloads
+                        Group::Done => crate::i18n::t("Finished"),
+                    };
+                    let lw = text_width(&lp, &label.to_uppercase(), 10.5);
+                    lp.text(
+                        pos2(gr.left() + 22.0, gr.bottom() - 9.0),
+                        Align2::LEFT_CENTER,
+                        label.to_uppercase(),
+                        font(10.5),
+                        p.ink3,
+                    );
+                    lp.text(
+                        pos2(gr.left() + 22.0 + lw + 8.0, gr.bottom() - 9.0),
+                        Align2::LEFT_CENTER,
+                        rows.len().to_string(),
+                        font(10.5),
+                        alpha(p.ink3, 0.8),
+                    );
+                    for (k, r) in rows.iter().enumerate() {
+                        let card = g == Group::Active;
+                        let (outer, _) = ui.allocate_exact_size(
+                            vec2(w, ROW_H + if card { 4.0 } else { 0.0 }),
+                            Sense::hover(),
+                        );
+                        let rr = Rect::from_min_max(
+                            pos2(outer.left() + 14.0, outer.top()),
+                            pos2(outer.right() - 14.0, outer.top() + ROW_H),
+                        );
+                        if let Some(ev) = draw_row(
+                            ui,
+                            &lp,
+                            &p,
+                            rr,
+                            r,
+                            card,
+                            k % 2 == 1,
+                            k > 0 && !card,
+                            self.selection.contains(r.id),
+                        ) {
+                            row_events.push((r.id, ev));
+                        }
+                    }
+                }
+                if infos.is_empty() {
+                    let (er, _) = ui.allocate_exact_size(vec2(w, 120.0), Sense::hover());
+                    // i18n: Calm: the empty list's message
+                    lp.text(
+                        er.center(),
+                        Align2::CENTER_CENTER,
+                        crate::i18n::t("Nothing here yet. Add a URL to start."),
+                        font(13.0),
+                        p.ink3,
+                    );
+                }
+                ui.add_space(12.0);
+            });
+        for (id, ev) in row_events {
+            match ev {
+                RowEvent::Click(toggle) => {
+                    if toggle {
+                        if let Some(i) = ids.iter().position(|x| *x == id) {
+                            self.selection
+                                .apply(crate::selection::Pick::Toggle(i), &ids);
+                        }
+                    } else {
+                        self.selection.set(id);
+                    }
+                }
+                RowEvent::Double => {
+                    self.selection.set(id);
+                    let complete = self
+                        .items
+                        .iter()
+                        .any(|it| it.id == id && it.status == Status::Complete);
+                    if complete && !self.settings.double_click_open {
+                        self.properties(id);
+                    } else {
+                        self.open_item(id);
+                    }
+                }
+                RowEvent::Context(at) => {
+                    if !self.selection.contains(id) {
+                        self.selection.set(id);
+                    }
+                    popup_at = Some((Popup::Item(Some(id)), at));
+                }
+                RowEvent::Action(cmd) => chosen = Some((cmd, Some(id))),
+            }
+        }
+
+        // ---- footer -------------------------------------------------------------------------
+        let foot = Rect::from_min_max(pos2(main.left(), main.bottom() - FOOT_H), main.max);
+        painter.line_segment(
+            [foot.left_top(), foot.right_top()],
+            Stroke::new(1.0, p.line),
+        );
+        let n = crate::i18n::tn(ids.len() as u64, "{n} download", "{n} downloads");
+        painter.text(
+            pos2(foot.left() + 18.0, foot.center().y),
+            Align2::LEFT_CENTER,
+            n,
+            font(11.0),
+            p.ink3,
+        );
+        if let Some(hint) = self.limiter_hint() {
+            painter.text(
+                pos2(foot.right() - 18.0, foot.center().y),
+                Align2::RIGHT_CENTER,
+                hint,
+                font(11.0),
+                p.warn,
+            );
+        }
+
+        ctx.data_mut(|d| d.insert_temp(sid, st));
+        if running_n > 0 {
+            ctx.request_repaint_after(Duration::from_millis(60));
+        }
+
+        // ---- menus, keys and the chosen command --------------------------------------------
+        if let Some((kind, at)) = popup_at {
+            self.open_popup_asked(kind, at, &ctx);
+        }
+        if let Some((kind, pos, serial)) = self.popup {
+            let (entries, target) = self.popup_entries(kind);
+            match crate::chrome::popup(
+                &ctx,
+                crate::chrome::MenuKind::Context,
+                &format!("popup-{serial}"),
+                pos,
+                &entries,
+                &|c: &Cmd| c.hint(),
+            ) {
+                crate::chrome::PopupResult::Open | crate::chrome::PopupResult::Neighbor(_) => {}
+                crate::chrome::PopupResult::Chosen(c) => {
+                    chosen = Some((c, target));
+                    self.popup = None;
+                }
+                crate::chrome::PopupResult::Dismissed => self.popup = None,
+            }
+        }
+        if chosen.is_none() && self.popup.is_none() && ctx.memory(|m| m.focused().is_none()) {
+            let (find, add, clip, del, shift_del) = ctx.input_mut(|i| {
+                (
+                    i.consume_key(egui::Modifiers::COMMAND, egui::Key::F),
+                    i.consume_key(egui::Modifiers::COMMAND, egui::Key::N),
+                    i.consume_key(egui::Modifiers::COMMAND, egui::Key::B),
+                    i.key_pressed(egui::Key::Delete) && !i.modifiers.shift,
+                    i.modifiers.shift && i.key_pressed(egui::Key::Delete),
+                )
+            });
+            chosen = if find {
+                Some((Cmd::Find, None))
+            } else if add {
+                Some((Cmd::AddUrl, None))
+            } else if clip {
+                Some((Cmd::BatchClipboard, None))
+            } else if shift_del {
+                Some((Cmd::RemoveWithFiles, None))
+            } else if del {
+                Some((Cmd::Remove, None))
+            } else {
+                None
+            };
+        }
+        if let Some((c, target)) = chosen {
+            self.run(c, target, &ctx);
+        }
+    }
+
+    /// The list's title: the view the sidebar picked.
+    fn view_title(&self) -> String {
+        match self.view {
+            View::All => crate::i18n::t("All").to_owned(),
+            View::Unfinished(None) => crate::i18n::t("In progress").to_owned(),
+            View::Finished(None) => crate::i18n::t("Finished").to_owned(),
+            View::Unfinished(Some(c)) | View::Finished(Some(c)) | View::Cat(c) => {
+                category_name(c).to_owned()
+            }
+            View::Queue(q) => self
+                .queues
+                .get(q)
+                .map(|q| q.name.clone())
+                .unwrap_or_else(|| crate::i18n::t("Up next").to_owned()),
+        }
+    }
+
+    /// The line under the title, as the prototype says it: the time of day, what came in today,
+    /// and how much the connections gain over one ("Up late · 4.17 GB downloaded today · about
+    /// 11× faster than a single connection").
+    fn calm_summary(&self, running: usize, lanes: &[f32]) -> String {
+        use chrono::Timelike;
+        let now = crate::clock::now();
+        let mut parts = Vec::new();
+        parts.push(
+            match now.hour() {
+                // i18n: Calm: the line under the title, early in the day
+                5..=11 => crate::i18n::t("Good morning"),
+                // i18n: Calm: the line under the title, in the afternoon
+                12..=17 => crate::i18n::t("Good afternoon"),
+                // i18n: Calm: the line under the title, in the evening
+                18..=22 => crate::i18n::t("Good evening"),
+                // i18n: Calm: the line under the title, past midnight
+                _ => crate::i18n::t("Up late"),
+            }
+            .to_owned(),
+        );
+        let today = now.date_naive();
+        let got: u64 = self
+            .items
+            .iter()
+            .filter(|i| {
+                i.live.is_some()
+                    || i.finished
+                        .as_deref()
+                        .and_then(model::stamp_time)
+                        .is_some_and(|t| t.date() == today)
+            })
+            .map(|i| i.downloaded)
+            .sum();
+        if got > 0 {
+            let (n, u) = bytes(got);
+            // i18n: Calm: the line under the title; {size} is like "4.17 GB"
+            parts.push(crate::i18n::fmt(
+                crate::i18n::t("{size} downloaded today"),
+                &[("size", &format!("{n} {u}"))],
+            ));
+        }
+        let top = lanes.iter().cloned().fold(0.0f32, f32::max);
+        let sum: f32 = lanes.iter().sum();
+        if running > 0 && top > 0.0 && sum / top >= 1.5 {
+            // i18n: Calm: the line under the title; {n} is how many times faster the download runs than one connection would
+            parts.push(crate::i18n::fmt(
+                crate::i18n::t("about {n}× faster than a single connection"),
+                &[("n", &format!("{:.0}", sum / top))],
+            ));
+        }
+        parts.join(" · ")
+    }
+}
+
+/// When a download finished, the way the list says it: "Today, 10:42", "Yesterday", "Nov 2".
+pub(crate) fn when_text(stamp: &str) -> String {
+    let Some(t) = model::stamp_time(stamp) else {
+        return stamp.to_owned();
+    };
+    let today = crate::clock::now().date_naive();
+    let days = (today - t.date()).num_days();
+    if days == 0 {
+        use chrono::Timelike;
+        // i18n: Calm list: a download finished today; {time} is a clock time
+        crate::i18n::fmt(
+            crate::i18n::t("Today, {time}"),
+            &[("time", &crate::regional::clock_time(t.hour(), t.minute()))],
+        )
+    } else if days == 1 {
+        crate::i18n::t("Yesterday").to_owned()
+    } else {
+        t.format("%b %-d").to_string()
+    }
+}
+
+enum RowEvent {
+    Click(bool),
+    Double,
+    Context(Pos2),
+    Action(Cmd),
+}
+
+fn category_name(c: Category) -> &'static str {
+    match c {
+        Category::Video => crate::i18n::t("Video"),
+        Category::Music => crate::i18n::t("Music"),
+        Category::Documents => crate::i18n::t("Documents"),
+        Category::Compressed => crate::i18n::t("Compressed"),
+        Category::Programs => crate::i18n::t("Programs"),
+        Category::Torrents => crate::i18n::t("Torrents"),
+        _ => crate::i18n::t("General"),
+    }
+}
+
+/// "all done by 10:52": the clock time `secs` from now.
+fn chrono_like_clock(secs: f64) -> String {
+    use chrono::Timelike;
+    let at =
+        crate::clock::now() + chrono::Duration::seconds(secs.clamp(0.0, 86_400.0 * 30.0) as i64);
+    let local = crate::regional::clock_time(at.hour(), at.minute());
+    // i18n: Calm island: when every running download will have finished; {time} is a clock time
+    crate::i18n::fmt(crate::i18n::t("all done by {time}"), &[("time", &local)])
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_row(
+    ui: &Ui,
+    lp: &egui::Painter,
+    p: &Pal,
+    rr: Rect,
+    r: &RowInfo,
+    card: bool,
+    alt: bool,
+    sep: bool,
+    selected: bool,
+) -> Option<RowEvent> {
+    let resp = ui.interact(rr, Id::unique(("calm-row", r.id)), Sense::click());
+    let hovered = resp.hovered() || ui.rect_contains_pointer(rr);
+    let radius = CornerRadius::same(10);
+    if card {
+        lp.rect_filled(
+            rr,
+            radius,
+            if selected {
+                alpha(p.accent, 0.10)
+            } else {
+                p.card
+            },
+        );
+        lp.rect_stroke(
+            rr,
+            radius,
+            Stroke::new(
+                1.0,
+                if hovered {
+                    alpha(p.accent, 0.35)
+                } else {
+                    p.line
+                },
+            ),
+            StrokeKind::Inside,
+        );
+        if let Some(f) = r.frac.filter(|_| r.status != Status::Error) {
+            let fw = (rr.width() * f as f32).clamp(0.0, rr.width());
+            if fw > 1.0 {
+                let fill = Rect::from_min_size(rr.min, vec2(fw, rr.height()));
+                let fc = if alt { alpha(p.accent, 0.15) } else { p.soft };
+                lp.with_clip_rect(rr.shrink(0.5))
+                    .rect_filled(fill, radius, fc);
+            }
+        }
+    } else {
+        if selected {
+            lp.rect_filled(rr, radius, p.soft);
+        } else if hovered {
+            lp.rect_filled(rr, radius, p.line);
+        }
+        if sep && !selected && !hovered {
+            fade_line(
+                lp,
+                rr.left() + 44.0,
+                rr.right() - 10.0,
+                rr.top(),
+                alpha(p.ink, 0.07),
+            );
+        }
+    }
+    // File icon.
+    let icon = Rect::from_min_size(
+        pos2(rr.left() + 10.0, rr.center().y - 13.0),
+        vec2(22.0, 26.0),
+    );
+    paint_file_icon(ui, lp, icon, &r.name);
+    // Status column and the row's buttons.
+    let acts_w = 60.0;
+    let status_right = rr.right() - acts_w - 6.0;
+    let text_left = icon.right() + 12.0;
+    let text_right = status_right - 140.0 - 10.0;
+    let cy = rr.center().y;
+    let name_w = (text_right - text_left).max(40.0);
+    text_mid(
+        lp,
+        text_left,
+        cy - 8.0,
+        &[(r.name.as_str(), 13.0, p.ink)],
+        name_w,
+        true,
+    );
+    // The details line: numbers bright, units faint, then the source.
+    let (host, path) = host_and_path(&r.url);
+    let mut meta: Vec<(String, f32, Color32)> = Vec::new();
+    let num = |meta: &mut Vec<(String, f32, Color32)>, b: u64| {
+        let (n, u) = bytes(b);
+        meta.push((n, 11.5, p.ink2));
+        meta.push((format!(" {u}"), 10.5, p.ink3));
+    };
+    let dot = |meta: &mut Vec<(String, f32, Color32)>| {
+        meta.push(("  ·  ".into(), 11.5, alpha(p.ink3, 0.7)))
+    };
+    match r.status {
+        Status::Downloading | Status::Stopped => {
+            num(&mut meta, r.done);
+            if let Some(s) = r.size {
+                meta.push((format!(" {} ", crate::i18n::t("of")), 11.0, p.ink3));
+                num(&mut meta, s);
+            }
+            dot(&mut meta);
+            if r.status == Status::Downloading && r.live {
+                meta.push((mb(r.rate), 11.5, p.ink2));
+                meta.push((" MB/s".into(), 10.5, p.ink3));
+            } else {
+                // i18n: Calm list: a stopped download's details
+                meta.push((crate::i18n::t("paused").to_owned(), 11.5, p.ink3));
+            }
+        }
+        Status::Error => meta.push((r.error.clone(), 11.5, p.bad)),
+        Status::Queued => {
+            if let Some(s) = r.size {
+                num(&mut meta, s);
+                dot(&mut meta);
+            }
+            // i18n: Calm list: a queued download's details
+            meta.push((
+                crate::i18n::t("starts after the current ones").to_owned(),
+                11.5,
+                p.ink3,
+            ));
+        }
+        Status::Complete => {
+            num(&mut meta, r.size.unwrap_or(r.done));
+            if !r.finished.is_empty() {
+                dot(&mut meta);
+                meta.push((r.finished.clone(), 11.5, p.ink3));
+            }
+        }
+    }
+    dot(&mut meta);
+    let refs: Vec<(&str, f32, Color32)> =
+        meta.iter().map(|(t, s, c)| (t.as_str(), *s, *c)).collect();
+    let meta_w = text_mid(lp, text_left, cy + 9.0, &refs, name_w * 0.7, false);
+    // The source: a lock for https on a running row, a badge, the domain (and the path while
+    // it downloads), copied on click.
+    let mut sx = text_left + meta_w;
+    let src_room = text_right - sx;
+    if src_room > 40.0 && !host.is_empty() {
+        if card && r.url.starts_with("https") {
+            paint_icon(
+                ui,
+                lp,
+                "lock",
+                ic::LOCK,
+                p.ok,
+                Rect::from_center_size(pos2(sx + 6.0, cy + 9.0), vec2(11.0, 11.0)),
+                2.0,
+            );
+            sx += 15.0;
+        }
+        let badge = Rect::from_center_size(pos2(sx + 6.5, cy + 9.0), vec2(13.0, 13.0));
+        lp.rect_filled(badge, CornerRadius::same(4), p.accent);
+        paint_icon(
+            ui,
+            lp,
+            "link",
+            ic::LINK,
+            Color32::WHITE,
+            badge.shrink(2.0),
+            2.4,
+        );
+        sx += 18.0;
+        let parts: Vec<(&str, f32, Color32)> = if card {
+            vec![(host.as_str(), 11.5, p.ink2), (path.as_str(), 11.5, p.ink3)]
+        } else {
+            vec![(host.as_str(), 11.5, p.ink3)]
+        };
+        let sw = text_mid(lp, sx, cy + 9.0, &parts, text_right - sx, false);
+        let src_r = Rect::from_min_max(pos2(badge.left(), cy + 2.0), pos2(sx + sw, cy + 16.0));
+        let sresp = ui.interact(src_r, Id::unique(("calm-src", r.id)), Sense::click());
+        if sresp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            tip(
+                ui,
+                p,
+                src_r,
+                &format!("{} · {}", r.url, crate::i18n::t("click to copy")),
+            );
+        }
+        if sresp.clicked() {
+            ui.ctx().copy_text(r.url.clone());
+        }
+    }
+    // Status: a dot or tick and words, all in one style.
+    let (dotc, words): (Option<Color32>, Vec<(String, Color32)>) = match r.status {
+        Status::Downloading if r.live => {
+            let pct = r
+                .frac
+                .map(|f| format!("{}%", (f * 100.0).floor() as u32))
+                .unwrap_or_default();
+            let mut w = vec![(pct, p.accent_text)];
+            if let Some(s) = r.left {
+                w.push((format!(" · {}", eta(s)), p.ink2));
+            }
+            (Some(p.accent), w)
+        }
+        Status::Downloading => (
+            Some(p.accent),
+            vec![(crate::i18n::t("Starting…").to_owned(), p.ink2)],
+        ),
+        Status::Stopped => (
+            Some(p.warn),
+            vec![(crate::i18n::t("Paused").to_owned(), p.ink2)],
+        ),
+        Status::Queued => (
+            Some(p.ink3),
+            vec![(crate::i18n::t("Up next").to_owned(), p.ink2)],
+        ),
+        Status::Error => (
+            Some(p.bad),
+            vec![(crate::i18n::t("Failed").to_owned(), p.bad)],
+        ),
+        Status::Complete => (None, vec![(crate::i18n::t("Done").to_owned(), p.ok)]),
+    };
+    let refs: Vec<(&str, f32, Color32)> =
+        words.iter().map(|(t, c)| (t.as_str(), 11.5, *c)).collect();
+    let g = line_galley(lp, &refs, 130.0);
+    let gx = status_right - g.size().x;
+    lp.galley(pos2(gx, cy - g.size().y / 2.0), g, p.ink2);
+    match dotc {
+        Some(c) => {
+            lp.circle_filled(pos2(gx - 9.0, cy), 3.0, c);
+        }
+        None => paint_icon(
+            ui,
+            lp,
+            "check",
+            ic::CHECK,
+            p.ok,
+            Rect::from_center_size(pos2(gx - 10.0, cy), vec2(12.0, 12.0)),
+            2.6,
+        ),
+    }
+    // The row's buttons on hover or selection: its main action, and its menu.
+    let mut ev = None;
+    if hovered || selected {
+        let (icon, cmd, label) = match r.status {
+            Status::Downloading if r.live => (ic::PAUSE, Cmd::Stop, crate::i18n::t("Pause")),
+            Status::Complete => (
+                ic::FOLDER,
+                Cmd::OpenFolder,
+                crate::i18n::t("Show in folder"),
+            ),
+            _ => (ic::PLAY, Cmd::Resume, crate::i18n::t("Resume")),
+        };
+        let b1 = Rect::from_center_size(pos2(rr.right() - 46.0, cy), vec2(26.0, 26.0));
+        let b2 = Rect::from_center_size(pos2(rr.right() - 18.0, cy), vec2(26.0, 26.0));
+        for (k, (b, i, name)) in [(b1, icon, "act"), (b2, ic::DOTS, "more")]
+            .into_iter()
+            .enumerate()
+        {
+            let br = ui.interact(b, Id::unique(("calm-rowbtn", r.id, k)), Sense::click());
+            if br.hovered() {
+                lp.rect_filled(b, CornerRadius::same(8), p.line2);
+                tip(
+                    ui,
+                    p,
+                    b,
+                    if k == 0 {
+                        label
+                    } else {
+                        crate::i18n::t("More")
+                    },
+                );
+            }
+            paint_icon(
+                ui,
+                lp,
+                name,
+                i,
+                if br.hovered() { p.ink } else { p.ink2 },
+                b.shrink(6.0),
+                1.9,
+            );
+            if br.clicked() {
+                ev = Some(if k == 0 {
+                    RowEvent::Action(cmd)
+                } else {
+                    RowEvent::Context(b.left_bottom())
+                });
+            }
+        }
+    }
+    if ev.is_some() {
+        return ev;
+    }
+    if resp.double_clicked() {
+        return Some(RowEvent::Double);
+    }
+    if resp.secondary_clicked() {
+        return resp.interact_pointer_pos().map(RowEvent::Context);
+    }
+    if resp.clicked() {
+        let toggle = ui.input(|i| i.modifiers.command);
+        return Some(RowEvent::Click(toggle));
+    }
+    None
+}

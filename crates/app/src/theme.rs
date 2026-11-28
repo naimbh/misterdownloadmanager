@@ -1773,6 +1773,29 @@ fn fonts(ctx: &egui::Context, code: &str, all: bool) {
             }
         }
     }
+    // Calm's own type (View → Interface → Calm): Geist, bundled, regular and semibold, each a
+    // family of its own; the scripts and symbols below follow it as everywhere.
+    for (key, family, bytes) in [
+        (
+            "geist",
+            "calm",
+            &include_bytes!("../assets/fonts/geist/Geist-Regular.ttf")[..],
+        ),
+        (
+            "geist-semibold",
+            "calm-semibold",
+            &include_bytes!("../assets/fonts/geist/Geist-SemiBold.ttf")[..],
+        ),
+    ] {
+        defs.font_data
+            .insert(key.into(), std::sync::Arc::new(font_data(bytes.to_vec())));
+        let mut list = vec![key.to_owned()];
+        if let Some(ui) = defs.families.get(&egui::FontFamily::Proportional) {
+            list.extend(ui.iter().cloned());
+        }
+        defs.families
+            .insert(egui::FontFamily::Name(family.into()), list);
+    }
     // A fallback's glyphs sit on the baseline of the family's first font (Japanese next to
     // Latin digits, Georgian in a Tahoma line), not centred in its row.
     let on_baseline = |bytes: Vec<u8>| {

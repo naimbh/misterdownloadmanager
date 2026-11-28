@@ -270,6 +270,8 @@ pub struct Settings {
     /// The look (#45): a built-in theme's id ("classic", the default) or a theme file's name in
     /// the data folder's `themes` folder (crate::themefile).
     pub theme: String,
+    /// View → Interface: "classic" (the IDM layout) or "calm" (the modern layout, `app::calm`).
+    pub interface: String,
     /// View → Draw with (#89): OpenGL or Direct3D (Windows only), used from the next start.
     /// None: MDM's default (`renderer::DEFAULT`), which may change.
     pub renderer: Option<crate::renderer::Api>,
@@ -690,6 +692,7 @@ impl Default for Settings {
             dark_mode_support: true,
             always_dark: false,
             theme: "classic".into(),
+            interface: "classic".into(),
             renderer: None,
             window_system: None,
             interface_size: 100,
