@@ -989,7 +989,7 @@ impl App {
                 );
                 text_mid(
                     &painter,
-                    r.left() + 34.0,
+                    r.left() + 35.0,
                     r.center().y,
                     &[(label, 12.5, fg)],
                     r.width() - 70.0,

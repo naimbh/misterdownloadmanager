@@ -252,6 +252,23 @@ pub fn follow_system(ctx: &egui::Context) -> bool {
     true
 }
 
+/// Calm's text weight: the prototype's Geist, as a browser on the Mac draws it, is a little
+/// heavier than plain coverage on a light surface, so Calm's light mode lifts the glyphs' edges
+/// (gamma 0.6, matched by measuring the ink of the prototype's and Calm's text). Dark mode and
+/// Classic keep [`apply_mode`]'s rendering. Run each frame; changes the atlas only on a change.
+pub fn calm_text_weight(ctx: &egui::Context, calm: bool) {
+    let tf = if dark_surface() {
+        egui::epaint::FontColorTransferFunction::DARK_MODE_DEFAULT
+    } else if calm {
+        egui::epaint::FontColorTransferFunction::Gamma(0.6)
+    } else {
+        egui::epaint::FontColorTransferFunction::LIGHT_MODE_DEFAULT
+    };
+    if ctx.style_of(ctx.theme()).visuals.text_options.color_transfer_function != tf {
+        ctx.all_styles_mut(|s| s.visuals.text_options.color_transfer_function = tf);
+    }
+}
+
 /// Match egui's glyph rendering to the surface: a dark one thickens light-on-dark text
 /// (`TwoCoverageMinusCoverageSq`), which makes black-on-white text look heavy, so a light one
 /// uses plain coverage. The glyph atlas is shared, so this follows the main window's.

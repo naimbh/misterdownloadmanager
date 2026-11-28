@@ -11866,6 +11866,7 @@ impl App {
                 ui.ctx().request_repaint();
             }
         }
+        crate::theme::calm_text_weight(ui.ctx(), self.settings.interface == "calm");
         if self.settings.interface == "calm" {
             return self.paint_calm(ui, full);
         }
@@ -14469,6 +14470,7 @@ impl App {
                 return false;
             };
             pr.calm = settings.interface == "calm";
+            pr.connections = settings.connections_for(&item.url);
             match pr.show(ctx, icons, item) {
                 Outcome::Open => {
                     if pr.take_files_requested() {
