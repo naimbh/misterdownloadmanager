@@ -98,7 +98,7 @@
 #. the summary of downloads added together; after "12 downloads finished": {n} of them failed
 #. {n} = a number (keep the braces as they are)
 @plural	{n} failed|{n} failed	{n} failed|{n} failed
-#. count in the main window; count in the Batch download window; count in a dialog box; count in the Link grabber window; count in the Add torrent window; count in torrentfiles.rs; count in zippreview.rs
+#. count in the main window; count in the Batch download window; count in the New download window (Download File Info, Enter new address) in the Calm layout; count in a dialog box; count in the Link grabber window; count in the Add torrent window; count in torrentfiles.rs; count in zippreview.rs
 #. how many files the pattern gives in all
 #. Link grabber: a package's row: {n} is its number of links
 #. {n} = a number (keep the braces as they are)
@@ -320,6 +320,9 @@
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})": one of its files isn't downloaded yet
 	a volume of it isn't there yet	a volume of it isn't there yet
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout
+#. Calm Enter new address to download: the line under the window's heading
+	A web or FTP address, or a magnet link	A web or FTP address, or a magnet link
 #. text in the Options window
 #. Calm Options: page name: the program's name, version, authors and updates
 	About	About
@@ -371,7 +374,7 @@
 #. text in the Options window
 #. the trailing ... means it is still going on: keep it
 	Add browser...	Add browser...
-#. text in categories.rs; text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in categories.rs; text in a dialog box
 	Add category	Add category
 #. button in rssdlg.rs
 #. RSS feeds window: button that subscribes to the feed whose address is typed
@@ -448,7 +451,7 @@
 #. text in preview.rs
 #. label in the preview pane: when the download was added to the list
 	Added:	Added:
-#. text in the Batch download window; text in the Options window; text in a dialog box; label in the Options window; text in a download's progress window; text in a download's progress window in the Calm layout
+#. text in the Batch download window; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a dialog box; label in the Options window; text in a download's progress window; text in a download's progress window in the Calm layout
 #. noun: the web address (URL)
 #. column title: the web address (URL)
 	Address	Address
@@ -461,12 +464,15 @@
 #. message or event log entry in the main window
 #. Link grabber: where the links came from: an address given on its own (typed or pasted in Add URL, given on the command line)
 	Address typed	Address typed
-#. text in the Options window; text in preview.rs; text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in the Options window; text in preview.rs; text in a download's Properties window
 #. Options → DNS over HTTPS: label before the server's https:// address
 	Address:	Address:
 #. text in whereis.rs
 #. the tooltip of where a download's server is: its IP address
 	Address: {address}	Address: {address}
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout
+#. Calm Enter new address to download: tooltip of the arrow that lists the addresses entered before
+	Addresses entered before	Addresses entered before
 #. window title in the Options window
 #. window title: the addresses whose downloads stay with the browser
 	Addresses left to the browser	Addresses left to the browser
@@ -652,6 +658,9 @@
 	As the system's region writes them	As the system's region writes them
 #. text in the Options window
 	Ask it with:	Ask it with:
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout
+#. Calm Download File Info, where the server is: nothing was asked of it (the browser had the answer)
+	asked by the browser	asked by the browser
 #. message or event log entry in the main window
 #. event log entry: the torrent's trackers were asked for peers again (Reannounce)
 	Asked the trackers for peers again	Asked the trackers for peers again
@@ -771,7 +780,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	British Indian Ocean Territory	British Indian Ocean Territory
-#. text in the Options window; text in a dialog box; text in the Link grabber window; button in the Link grabber window; button in the Options window
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a dialog box; text in the Link grabber window; button in the Link grabber window; button in the Options window
 #. verb: choose a folder
 	Browse	Browse
 #. text in the Options window; button in categories.rs; button in the Options window
@@ -827,7 +836,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Canada	Canada
-#. button in the Batch download window; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window in the Calm layout; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; button in the Download video window; text in zippreview.rs
+#. button in the Batch download window; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a download's File Properties window in the Calm layout; button in categories.rs; text in the Checksum window; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window in the Calm layout; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; button in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 	Cancel	Cancel
 #. text in errors.rs
@@ -855,11 +864,11 @@
 	Categories, file types and folders.	Categories, file types and folders.
 #. page title in the Options window
 	Categories, file types, folders	Categories, file types, folders
-#. text in the Options window; text in a dialog box; text in remote.rs
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a dialog box; text in remote.rs
 #. noun: label before the list of categories
 #. remote control page (on a phone): label of the category choice for a new download
 	Category	Category
-#. text in categories.rs; text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in categories.rs; text in a dialog box
 #. title of the folder picker of the category dialog
 	Category folder	Category folder
 #. text in categories.rs
@@ -1104,7 +1113,7 @@
 #. message or event log entry in the main window
 #. event log: File Properties → Connection settings changed the download's own User-Agent, headers, proxy or connections
 	Connection settings changed	Connection settings changed
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 #. File Properties button: opens the download's own request settings (User-Agent, headers, connections, proxy)
 #. the trailing ... means it is still going on: keep it
 	Connection...	Connection...
@@ -1294,11 +1303,12 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Denmark	Denmark
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
+#. noun: label before a free-text box describing the file
 	Description	Description
 #. checkbox in the Find window
 	Description or part of the description	Description or part of the description
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 	Description:	Description:
 #. text in the Options window
 #. column title: a paired phone's or computer's name
@@ -1395,7 +1405,7 @@
 	Download disk	Download disk
 #. text in the Options window
 	Download failed	Download failed
-#. window title in a dialog box
+#. window title in the New download window (Download File Info, Enter new address) in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; window title in a dialog box
 	Download File Info	Download File Info
 #. text in the Add torrent window
 #. Add torrent, a checkbox: download the files from their start, to watch a video while it downloads
@@ -1403,7 +1413,7 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a file whose checksum didn't match. The sentence is the cell's hover tip
 	Download it again	Download it again
-#. button in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; button in a dialog box
 	Download Later	Download Later
 #. window title in a dialog box
 	Download later	Download later
@@ -1433,7 +1443,7 @@
 	Download supported file-host links through these accounts	Download supported file-host links through these accounts
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Download the links in the clipboard (Add batch download from clipboard)	Download the links in the clipboard (Add batch download from clipboard)
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
 #. Download File Info: a check box, ticked when the download goes through the user's debrid account; {service} the service and the account, "Real-Debrid (labuser)". Unticked: downloaded directly
 	Download through {service}	Download through {service}
 #. window title in the Download video window
@@ -1610,7 +1620,7 @@
 #. text in the Add torrent window
 #. Add trackers: OK with an empty box
 	Enter a tracker's address, one a line	Enter a tracker's address, one a line
-#. window title in a dialog box
+#. window title in the New download window (Download File Info, Enter new address) in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; window title in a dialog box
 	Enter new address to download	Enter new address to download
 #. window title in the Scheduler window
 	Enter queue name	Enter queue name
@@ -1626,7 +1636,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Eritrea	Eritrea
-#. text in a dialog box; item in the Categories tree in the download list; value in a column's filter list in the download list; text in the download list (sizes, speeds, status); text in a download's progress window; text in remote.rs
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box; item in the Categories tree in the download list; value in a column's filter list in the download list; text in the download list (sizes, speeds, status); text in a download's progress window; text in remote.rs
 #. a download's status (state it is in, not a command)
 #. a download's status (state it is in, not a command): it failed
 	Error	Error
@@ -1776,7 +1786,7 @@
 	File name	File name
 #. checkbox in the Find window
 	File name or part of the name	File name or part of the name
-#. window title in a download's Properties window
+#. window title in a download's File Properties window in the Calm layout; text in a download's File Properties window in the Calm layout; window title in a download's Properties window
 	File Properties	File Properties
 #. text in a download's progress window; text in a download's progress window in the Calm layout
 	File size	File size
@@ -1806,7 +1816,7 @@
 #. text in the download list (sizes, speeds, status)
 #. why files being taken out of a ZIP on its server (#1775) can't be moved or renamed yet: those already out are in its folder, the others still to come there
 	Files taken out of a ZIP can be moved once they're all out	Files taken out of a ZIP can be moved once they're all out
-#. button in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; button in a download's Properties window
 #. File Properties button that opens the selected torrent's file list
 #. the trailing ... means it opens a window: keep it
 	Files...	Files...
@@ -1863,6 +1873,9 @@
 	FLAC keeps the sound exactly, but it can't add quality the site's sound doesn't have: the file is only bigger.	FLAC keeps the sound exactly, but it can't add quality the site's sound doesn't have: the file is only bigger.
 #. text in categories.rs
 	Folder:	Folder:
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout
+#. Calm Download File Info: tooltip of the arrow in Save As that lists the folders downloads were saved to before
+	Folders saved to before	Folders saved to before
 #. text in the Options window
 #. Options → Archives → Link grabber, one line with two boxes: an FTP folder or a web server's folder listing ("Index of") given to Link grabber is read with its subfolders: {depth} is a number box (how many levels of subfolders, 3 at first; 0 is the folder's own files only), {types} a text box (file types such as ISO ZIP; empty for every type)
 	Folders: {depth} levels deep, types: {types}	Folders: {depth} levels deep, types: {types}
@@ -2264,7 +2277,7 @@
 #. text in the Options window
 #. Options → Archives: where extracted files go
 	Into a folder named after it, when it holds several things	Into a folder named after it, when it holds several things
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
 	Invalid address	Invalid address
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
@@ -2407,7 +2420,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Kiribati	Kiribati
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 #. Properties, where a download's server is: not seen yet (it hasn't run)
 	known once it has run	known once it has run
 #. text in countries.rs
@@ -2438,7 +2451,7 @@
 #. text in the Options window
 #. column title: when the device last reached MDM
 	Last seen	Last seen
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 #. {last} = the date and time of the last attempt to download
 	Last try  {last}	Last try  {last}
 #. button in gallerydlg.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Add torrent window; text in the Download video window
@@ -2525,7 +2538,7 @@
 #. in Import, where the addresses came from: a page in the browser
 #. in Link grabber, where the addresses came from: a page in the browser
 	Links from the browser	Links from the browser
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
 #. tooltip of Download File Info's Preview button for a ZIP (#1775): it lists the files inside, to download only some of them
 	List the files inside the ZIP and pick those to download	List the files inside the ZIP and pick those to download
 #. text in playlistdlg.rs
@@ -2558,7 +2571,7 @@
 #. text in the Add torrent window
 #. where a magnet's peers came from: computers on your own network; {peers} = "3 peers"
 	Local network: {peers}	Local network: {peers}
-#. text in the Batch download window; text in a dialog box; text in a download's Properties window
+#. text in the Batch download window; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a download's File Properties window in the Calm layout; text in a dialog box; text in a download's Properties window
 #. noun: the user name for the server (an input box follows)
 #. noun: the user name and password section
 	Login	Login
@@ -2902,7 +2915,7 @@
 #. text in the Download video window
 #. a choice in the Download video window: the best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is; {height} is the resolution (1080p)
 	Most compatible (H.264 + AAC) · {height}	Most compatible (H.264 + AAC) · {height}
-#. button in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; button in a download's Properties window
 #. verb: move the file to another folder
 	Move	Move
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -2917,7 +2930,7 @@
 	Move its downloads to General	Move its downloads to General
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Move or rename the selected download	Move or rename the selected download
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 	Move to folder	Move to folder
 #. message or event log entry in the main window
 	Move to queue	Move to queue
@@ -3061,7 +3074,7 @@
 #. text in the Options window
 #. Options → Accounts: the title in the empty list of debrid service accounts
 	No accounts yet	No accounts yet
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
 	No addresses yet	No addresses yet
 #. text in the Options window
 #. Options → Proxy / Socks: Test got no answer in time
@@ -3116,7 +3129,7 @@
 #. text in the Scheduler window
 #. Scheduler → Files in the queue: the title in the empty list
 	No files in this queue	No files in this queue
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
 	No folders yet	No folders yet
 #. text in a dialog box
 	No goes back, to choose another folder.	No goes back, to choose another folder.
@@ -3240,7 +3253,7 @@
 	Not now	Not now
 #. text in helpers.rs
 	Not now? Get them later from Tasks → Download video from a page.	Not now? Get them later from Tasks → Download video from a page.
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 	not one server (peers, or a helper's)	not one server (peers, or a helper's)
 #. text in debrid.rs
 #. Options → Accounts: the service doesn't take this file host (shouldn't happen when signing in)
@@ -3305,7 +3318,7 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 	Offline ({status})	Offline ({status})
-#. button in the Batch download window; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a download's File Properties window in the Calm layout; button in categories.rs; text in the Checksum window; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 	OK	OK
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3371,10 +3384,10 @@
 #. message or event log entry in the main window
 #. event log entry: the download is files picked inside a ZIP in Zip preview (#1775); {files} how many ("3 files")
 	Only {files} picked inside the ZIP	Only {files} picked inside the ZIP
-#. button in a dialog box; text in a dialog box; button in a download's Properties window; button in torrentfiles.rs
+#. text in a download's File Properties window in the Calm layout; button in a dialog box; text in a dialog box; button in a download's Properties window; button in torrentfiles.rs
+#. verb: opens the file
 #. verb: opens the downloaded file
 #. title of the message when a downloaded file can't be opened
-#. verb: opens the file
 	Open	Open
 #. button in crashui.rs; button in a dialog box; text in a dialog box; button in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
@@ -3484,7 +3497,7 @@
 #. text in the Download video window
 #. label in Download video before the choice to download only a part of the video or sound (from one time to another)
 	Part	Part
-#. text in the Batch download window; text in the Options window; text in a dialog box; label in the Options window; text in a download's Properties window
+#. text in the Batch download window; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a download's File Properties window in the Calm layout; text in a dialog box; label in the Options window; text in a download's Properties window
 	Password	Password
 #. text in the Link grabber window; text in the Options window; text in requestedit.rs
 #. Link grabber: the package's archives' password (a label before its box)
@@ -3519,7 +3532,7 @@
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 	Pause the download first	Pause the download first
-#. tooltip (why a control is greyed) in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; tooltip (why a control is greyed) in a download's Properties window
 #. tooltip of File Properties' greyed Connection... button while the download runs
 	Pause the download to change how it connects	Pause the download to change how it connects
 #. text in a download's progress window; text in the Calm interface's main window
@@ -3586,7 +3599,7 @@
 #. Options → General: shown inside the shortcut recorder box while waiting for the user to press a 2-key or 3-key shortcut (#558)
 #. the trailing ... means it is still going on: keep it
 	Press keys...	Press keys...
-#. button in a dialog box; text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; button in a dialog box; text in a dialog box
 #. verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
 	Preview	Preview
 #. text in a dialog box
@@ -3721,7 +3734,7 @@
 #. text in archtest.rs
 #. in the "Damaged archive" window, under what was found; "Redownload" is the button beside
 	Redownload downloads it again from the start.	Redownload downloads it again from the start.
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 	Referer:	Referer:
 #. button in rssdlg.rs
 #. RSS feeds window: fetch the selected feed again now
@@ -3744,7 +3757,7 @@
 	Remember it for other archives	Remember it for other archives
 #. text in a download's progress window
 	Remember Speed Limiter settings for this file	Remember Speed Limiter settings for this file
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Remember this path for "{category}" category	Remember this path for "{category}" category
 #. text in the Options window
@@ -3800,7 +3813,7 @@
 #. Calm Options → Save to: button that brings back the built-in categories (asks first)
 #. the trailing ... means it is still going on: keep it
 	Restore...	Restore...
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 #. {result} = how the last attempt ended (a status or an error message)
 	Result: {result}	Result: {result}
 #. text in a download's progress window in the Calm layout
@@ -3886,7 +3899,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Saudi Arabia	Saudi Arabia
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
 	Save As	Save As
 #. text in the Options window
 #. Options → Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
@@ -3900,7 +3913,7 @@
 #. group box title in the Options window
 #. the trailing ... means it is still going on: keep it
 	Save To...	Save To...
-#. text in preview.rs; text in a download's progress window; text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in preview.rs; text in a download's progress window; text in a download's Properties window
 	Save To:	Save To:
 #. text in the Batch download window; text in the Link grabber window; text in rssdlg.rs
 #. Batch download: the folder every file goes to (a label before its box)
@@ -3987,10 +4000,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Serbia	Serbia
-#. text in the Options window; text in a dialog box; text in a download's progress window; text in a download's progress window in the Calm layout
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a dialog box; text in a download's progress window; text in a download's progress window in the Calm layout
 #. label before where a download's server is (its country and round trip)
 	Server	Server
-#. text in the Options window; text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in the Options window; text in a download's Properties window
 	Server:	Server:
 #. text in the Options window
 #. Options → DNS settings: label before the DNS servers' addresses, as IP addresses
@@ -4217,7 +4230,7 @@
 #. text in the Download video window
 #. the video's file size is not known
 	size unknown	size unknown
-#. text in preview.rs; text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in preview.rs; text in a download's Properties window
 	Size:	Size:
 #. text in a download's progress window; text in torrentfiles.rs
 #. a torrent file the user chose not to download
@@ -4326,7 +4339,7 @@
 #. text in the Options window
 #. Calm Options → File types: group of the file types downloaded at once
 	Start automatically	Start automatically
-#. button in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; button in a dialog box
 	Start Download	Start Download
 #. text in the Scheduler window; checkbox in the Scheduler window
 	Start download at	Start download at
@@ -4334,7 +4347,7 @@
 	Start download on Mister Download Manager startup	Start download on Mister Download Manager startup
 #. text in the Options window; checkbox in the Options window
 	Start downloading immediately while displaying "Download File Info" dialog	Start downloading immediately while displaying "Download File Info" dialog
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
 #. Download File Info, on hover over the number of files picked in Zip preview (#1775): {files} how many ("3 files"), {size} their size together, {folder} the folder they go into (named after the archive)
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 	Start downloads only the {files} picked in the ZIP ({size}), into {folder}	Start downloads only the {files} picked in the ZIP ({size}), into {folder}
@@ -4393,7 +4406,7 @@
 #. Calm progress window: tab with how the download is going
 #. column title: the download's state
 	Status	Status
-#. text in preview.rs; text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in preview.rs; text in a download's Properties window
 #. label before the download's state
 	Status:	Status:
 #. text in a download's progress window in the Calm layout
@@ -4569,7 +4582,7 @@
 #. text in torrent downloads
 #. an error: the copy of the .torrent file the app keeps is missing
 	the .torrent file kept for it is gone	the .torrent file kept for it is gone
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 	The address must be an http(s) or ftp(s) address	The address must be an http(s) or ftp(s) address
 #. text in extracting archives (a download's log, the Archive password window)
 	The archive could not be moved to the Recycle Bin: it was kept	The archive could not be moved to the Recycle Bin: it was kept
@@ -4668,7 +4681,7 @@
 #. text in the download list (sizes, speeds, status)
 #. why a download can't be moved or renamed now: it is being moved already
 	The download is being moved	The download is being moved
-#. tooltip (why a control is greyed) in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; tooltip (why a control is greyed) in a download's Properties window
 #. tooltip of the greyed Open button in File Properties
 	The download isn't complete yet	The download isn't complete yet
 #. text in a dialog box
@@ -4937,7 +4950,7 @@
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 	The User-Agent has a character a header can't hold	The User-Agent has a character a header can't hold
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 	The web page from which this file was obtained:	The web page from which this file was obtained:
 #. text in errors.rs
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
@@ -5140,7 +5153,7 @@
 #. text in whereis.rs
 #. where a download's server is, when a proxy carries it: {country} is the proxy's country
 	through a proxy in {country}	through a proxy in {country}
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 #. File Properties: a check box beside the login, ticked when the download goes through the user's debrid account; {service} the service, "Real-Debrid". Unticked: downloaded directly
 	Through {service}	Through {service}
 #. message or event log entry in the main window
@@ -5321,7 +5334,7 @@
 #. tooltip (why a control is greyed) in categories.rs
 #. why OK is greyed in the category dialog
 	Type the category's name	Type the category's name
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
 #. why Start Download is greyed in Download File Info
 	Type the file's name in Save As	Type the file's name in Save As
 #. text in the settings
@@ -5346,7 +5359,7 @@
 #. tooltip (why a control is greyed) in the Find window
 #. tooltip of the greyed Find button
 	Type what to find, and tick at least one place to look	Type what to find, and tick at least one place to look
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 	Type:	Type:
 #. text in the Calm interface's main window
 #. Calm sidebar: section heading for file types
@@ -5379,10 +5392,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	United States Minor Outlying Islands	United States Minor Outlying Islands
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 #. the web page is not known
 	Unknown	Unknown
-#. text in a dialog box; text in a download's progress window; text in whereis.rs
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box; text in a download's progress window; text in whereis.rs
 #. the reason a download failed is not known
 #. where a download's server is: not known (no address seen)
 #. where a download's server is: an address the location table doesn't place
@@ -5428,7 +5441,7 @@
 #. text in the Options window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {error} = an error message (keep the braces as they are)
 	Updates could not be checked: {error}	Updates could not be checked: {error}
-#. text in a dialog box
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box
 	URL	URL
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -5449,7 +5462,7 @@
 #. Options → Archives: button: pick the 7-Zip command line program to extract 7z and RAR archives with (PeaZip's own 7z.exe, a portable copy), instead of the one MDM finds
 #. the trailing ... means it opens a window: keep it
 	Use another program...	Use another program...
-#. text in the Batch download window; checkbox in the Batch download window; text in a dialog box; checkbox in a dialog box
+#. text in the Batch download window; checkbox in the Batch download window; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box; checkbox in a dialog box
 	Use authorization	Use authorization
 #. text in the Options window
 	Use automatic configuration script	Use automatic configuration script
@@ -5627,6 +5640,9 @@
 #. value in a column's filter list in the download list
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 	Web	Web
+#. text in a download's File Properties window in the Calm layout
+#. Calm File Properties: label before the web page the file was obtained from
+	Web page	Web page
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on
 	Web page:	Web page:
@@ -6136,7 +6152,7 @@
 #. Link grabber, a Hugging Face repository's or GitHub release's status: the site's ({site}) answer wasn't what it sends (changed, cut, or not its own)
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	{site}'s list of files couldn't be read.	{site}'s list of files couldn't be read.
-#. text in a download's Properties window
+#. text in a download's File Properties window in the Calm layout; text in a download's Properties window
 #. {size} = a file size such as "4.2 MB"; {bytes} = a number of bytes (keep the braces as they are)
 	{size} ({bytes} Bytes)	{size} ({bytes} Bytes)
 #. text in the Calm interface's main window

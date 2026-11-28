@@ -14323,6 +14323,7 @@ impl App {
             }
         }
         if let Some(d) = &mut self.add_url {
+            d.calm = self.settings.interface == "calm";
             let out = d.show(ctx, |url| self.settings.site_login(url));
             // Every address that goes on is remembered for the Address drop list.
             if let Outcome::Done(new) = &out {
@@ -14443,6 +14444,7 @@ impl App {
             let Some(item) = items.iter().find(|i| i.id == pr.id) else {
                 return false;
             };
+            pr.calm = settings.interface == "calm";
             match pr.show(ctx, icons, item) {
                 Outcome::Open => {
                     if pr.take_files_requested() {
@@ -14897,6 +14899,7 @@ impl App {
             {
                 self.zip_preview_asked = None;
             }
+            fi.calm = self.settings.interface == "calm";
             let out = fi.show(ctx, &mut self.icons);
             if std::mem::take(&mut fi.new_category) {
                 self.category_for_file_info = Some(fi.nth);

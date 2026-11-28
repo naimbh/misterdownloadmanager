@@ -12,6 +12,9 @@ use url::Url;
 use crate::model::{self, Category};
 use crate::winui::{self, ButtonKind, r};
 
+#[path = "calm_add.rs"]
+mod calm_add;
+
 pub enum Outcome<T> {
     Open,
     Done(T),
@@ -1007,6 +1010,8 @@ pub struct AddUrl {
     filled: Option<(String, String)>,
     /// The clipboard's link, read off the window's thread (#661).
     clip: crate::clipboard::Prefill,
+    /// Drawn in the Calm design (View → Interface → Calm, `calm_add.rs`); the app sets it.
+    pub calm: bool,
 }
 
 pub struct NewUrl {
@@ -1091,6 +1096,9 @@ impl AddUrl {
             self.fill_from_clipboard(&clip);
         }
         self.follow_site_login(site_login);
+        if self.calm {
+            return self.calm_show(ctx);
+        }
         window(
             ctx,
             "add-url",
@@ -1522,6 +1530,8 @@ pub struct FileInfo {
     pub new_allowed_certs: Vec<mdm_engine::AllowedCert>,
     /// Certificate warning prompt open over this Download File Info window (#1964).
     cert_ask: Option<(String, mdm_engine::CertInfo)>,
+    /// Drawn in the Calm design (View → Interface → Calm, `calm_add.rs`); the app sets it.
+    pub calm: bool,
 }
 
 /// How `FileInfo`'s background probe failed (#1964).
@@ -1641,6 +1651,7 @@ impl FileInfo {
             once_certs: Vec::new(),
             new_allowed_certs: Vec::new(),
             cert_ask: None,
+            calm: false,
         }
     }
 
@@ -2082,6 +2093,10 @@ impl FileInfo {
         }
         let zip_state = self.zip_preview_state();
         let mut open_zip = false;
+        if self.calm {
+            let out = self.calm_window(ctx, &zip_state, &mut open_zip);
+            return self.after_dialog(ctx, out, open_zip);
+        }
         // The "Download through" line (#44) takes a row of its own while an account takes the
         // address: the window grows by it.
         let dy = if self.through.is_some() { 26.0 } else { 0.0 };
@@ -2573,6 +2588,17 @@ impl FileInfo {
                 }
             },
         );
+        self.after_dialog(ctx, out, open_zip)
+    }
+
+    /// What follows the window's frame, whichever design drew it: Zip preview opened when
+    /// Preview was pressed, the certificate question while one is asked.
+    fn after_dialog(
+        &mut self,
+        ctx: &egui::Context,
+        out: Outcome<Start>,
+        open_zip: bool,
+    ) -> Outcome<Start> {
         if open_zip {
             self.open_zip_preview(ctx);
         }
