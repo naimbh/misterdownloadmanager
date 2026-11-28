@@ -439,6 +439,21 @@ jobs:
           foreach ($f in "setup.exe", "portable.zip", "x64.zip") {
             if (-not (Test-Path "dist/MisterDownloadManager-$v-$f")) { throw "x64 Windows' $f isn't there: no release" }
           }
+          # The modern version's README links to each system's file by a name without the version
+          # (releases/latest/download/<name>): copies under those names, beside the real ones.
+          $aliases = @{
+            "setup.exe" = "windows-x64-setup.exe"; "setup-arm64.exe" = "windows-arm64-setup.exe";
+            "setup-x86.exe" = "windows-32bit-setup.exe";
+            "macos-arm64-experimental.dmg" = "macos-apple-silicon.dmg";
+            "macos-x86_64-experimental.dmg" = "macos-intel.dmg";
+            "linux-x86_64.AppImage" = "linux-x86_64.AppImage"; "linux-arm64.AppImage" = "linux-arm64.AppImage";
+            "linux-x86_64.deb" = "linux-x86_64.deb"; "linux-arm64.deb" = "linux-arm64.deb";
+            "linux-x86_64.rpm" = "linux-x86_64.rpm"; "linux-arm64.rpm" = "linux-arm64.rpm"
+          }
+          foreach ($k in $aliases.Keys) {
+            $from = "dist/MisterDownloadManager-$v-$k"
+            if (Test-Path $from) { Copy-Item $from "dist/MisterDownloadManager-$($aliases[$k])" }
+          }
           # One SHA256SUMS.txt for every file (each build wrote its own).
           Remove-Item dist/SHA256SUMS*.txt -ErrorAction SilentlyContinue
           $files = Get-ChildItem dist -File | Sort-Object Name
