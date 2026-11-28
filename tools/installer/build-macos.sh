@@ -153,8 +153,43 @@ EOF
   # 10.15 and later; the app needs 11) packs it tighter than zlib (UDZO).
   ln -s /Applications "$stage/$arch/dmg/Applications"
   rm -f "$dist/$name.dmg"
-  hdiutil create -volname "Mister Download Manager" -srcfolder "$stage/$arch/dmg" -ov -format ULMO \
-    "$dist/$name.dmg"
+  # The modern version's window: Calm's light background with an arrow from the app to
+  # Applications (tools/installer/art), laid out by Finder in a writable image first. Without
+  # Finder (a locked session), the image is made plain, as before.
+  mkdir -p "$stage/$arch/dmg/.background"
+  tiffutil -cathidpicheck "$root/tools/installer/art/dmg-background.png" "$root/tools/installer/art/dmg-background@2x.png" \
+    -out "$stage/$arch/dmg/.background/background.tiff" >/dev/null
+  rw="$stage/$arch/rw.dmg"
+  rm -f "$rw"
+  hdiutil create -volname "Mister Download Manager" -srcfolder "$stage/$arch/dmg" -ov -format UDRW "$rw" >/dev/null
+  dev=$(hdiutil attach -readwrite -noverify -noautoopen "$rw" | awk '/^\/dev\//{print $1; exit}')
+  osascript <<'APPLESCRIPT' || echo "Finder layout skipped: the disk image opens plain."
+tell application "Finder"
+  tell disk "Mister Download Manager"
+    open
+    set current view of container window to icon view
+    set toolbar visible of container window to false
+    set statusbar visible of container window to false
+    set the bounds of container window to {200, 120, 860, 548}
+    set opts to the icon view options of container window
+    set arrangement of opts to not arranged
+    set icon size of opts to 112
+    set text size of opts to 12
+    set background picture of opts to file ".background:background.tiff"
+    set position of item "Mister Download Manager.app" of container window to {180, 210}
+    set position of item "Applications" of container window to {480, 210}
+    close
+    open
+    update without registering applications
+    delay 1
+    close
+  end tell
+end tell
+APPLESCRIPT
+  sync
+  hdiutil detach "$dev" -quiet || hdiutil detach "$dev" -force -quiet
+  hdiutil convert "$rw" -format ULMO -o "$dist/$name.dmg" >/dev/null
+  rm -f "$rw"
   if [ -n "${MDM_NOTARY_PROFILE:-}" ]; then
     codesign --force --sign "$sign" --timestamp "$dist/$name.dmg"
     xcrun notarytool submit "$dist/$name.dmg" --keychain-profile "$MDM_NOTARY_PROFILE" --wait

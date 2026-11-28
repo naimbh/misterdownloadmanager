@@ -61,7 +61,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LIST = ROOT / "tools" / "release" / "ffmpeg-builds.txt"
 PINNED = ROOT / "crates" / "tools" / "keys" / "mdm-release.asc"
 # MDM's release key (crates/tools/src/lib.rs, release.yml).
-FINGERPRINT = "5826D399249DE856EA087D802E293C28E8A69D74"
+FINGERPRINT = "997FCC71454AE0BADBC463E5DF46D006D3F7E0BB"
 REPO = "BtbN/FFmpeg-Builds"
 FORMAT = "mdm-ffmpeg-builds 1"
 # (system, processor) as Rust names them, and BtbN's name for that build.

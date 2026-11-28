@@ -31,11 +31,11 @@ AppId={{667DB4D8-32C2-4487-A0E5-5825BF29778C}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=Ahmed Nefzaoui
-AppPublisherURL=https://github.com/anefzaoui/misterdownloadmanager
-AppSupportURL=https://github.com/anefzaoui/misterdownloadmanager/issues
-AppUpdatesURL=https://github.com/anefzaoui/misterdownloadmanager/releases
-AppCopyright=Copyright (C) 2026 Ahmed Nefzaoui
+AppPublisher=Naim Bin Hasan
+AppPublisherURL=https://github.com/naimbh/misterdownloadmanager
+AppSupportURL=https://github.com/naimbh/misterdownloadmanager/issues
+AppUpdatesURL=https://github.com/naimbh/misterdownloadmanager/releases
+AppCopyright=Copyright (C) 2026 Ahmed Nefzaoui; modern version (C) 2026 Naim Bin Hasan
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -59,6 +59,13 @@ ArchitecturesInstallIn64BitMode=x64compatible
 #endif
 MinVersion=10.0
 WizardStyle=modern
+; The modern version's setup: three steps (what to set up, installing, done and start), in Calm's
+; colours. The folder is the usual one; Setup still asks when an older copy lives elsewhere.
+DisableWelcomePage=yes
+DisableDirPage=auto
+DisableReadyPage=yes
+WizardImageFile={#Root}\tools\installer\art\wizard-100.bmp,{#Root}\tools\installer\art\wizard-125.bmp,{#Root}\tools\installer\art\wizard-150.bmp,{#Root}\tools\installer\art\wizard-175.bmp,{#Root}\tools\installer\art\wizard-200.bmp,{#Root}\tools\installer\art\wizard-250.bmp
+WizardSmallImageFile={#Root}\tools\installer\art\wizard-small-100.bmp,{#Root}\tools\installer\art\wizard-small-125.bmp,{#Root}\tools\installer\art\wizard-small-150.bmp,{#Root}\tools\installer\art\wizard-small-175.bmp,{#Root}\tools\installer\art\wizard-small-200.bmp,{#Root}\tools\installer\art\wizard-small-250.bmp
 SetupIconFile={#Root}\crates\app\assets\icons\app\mdm.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -79,7 +86,7 @@ ChangesAssociations=yes
 ; fallback for anything else holding the files (a browser running the host).
 CloseApplications=yes
 VersionInfoVersion={#AppVersion}
-VersionInfoCompany=Ahmed Nefzaoui
+VersionInfoCompany=Naim Bin Hasan
 VersionInfoDescription={#AppName} setup
 VersionInfoProductName={#AppName}
 #ifdef Sign

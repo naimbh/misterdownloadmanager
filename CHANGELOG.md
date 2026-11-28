@@ -533,6 +533,24 @@ These changes come in version 0.6.0.
 - A download started in the browser (a video's download button, a link, a magnet or .torrent) now opens only its dialog when the main window is hidden or minimized, instead of always bringing the full window up.
 
 
+## [0.5.201] - 2026-11-28
+
+The first release of the modern version: Mister Download Manager with a new interface, Calm.
+It has the same engine, features and settings as the original, built from its source as of
+this date (including what the original lists above as coming in 0.6.0), so every download,
+browser extension and setting carries over.
+
+### Added
+
+- **Calm, a new interface** (**View → Interface → Calm**, the default here; **Classic** is a click away): a sidebar of views and file types with the download disk's space, a toolbar of colour-coded icon buttons, a live island with every running download's progress, the total speed with a bar for each open connection and a wave of the last minute's speed, and the downloads in groups (Downloading, Up next, Finished) that fill as they come in. On macOS the window buttons sit in the sidebar's top row, with no separate title bar.
+- **A mini window**: the list and the island alone, small, from the button at the toolbar's right end; it remembers which size you left it in.
+- **The logo's sparkle**: the app icon carries a small badge that tells the modern version apart.
+- **A simpler installer**: on Windows, three steps (what to set up, installing, done and start); on macOS, a disk image that shows where to drag the app.
+
+### Changed
+
+- **Updates come from this version's own releases** (github.com/naimbh/misterdownloadmanager), signed with its own key. The builds aren't code-signed: Windows SmartScreen and macOS Gatekeeper warn the first time, as they do for the original's macOS build.
+
 ## [0.5.2] - 2026-11-09
 
 A big fixes release: YouTube and video downloads, crashes and freezes, downloads on slow disks, the Mac helper, plus a Safari extension, far more file types and a few new columns and options.

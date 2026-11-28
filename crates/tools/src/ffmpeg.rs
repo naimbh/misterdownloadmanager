@@ -22,7 +22,7 @@ use crate::{Error, Installed, mark_downloaded, newer};
 /// MDM's signed list of the ffmpeg builds it installs, a file of its latest release; its
 /// signature is the same address with `.sig`.
 const LIST: &str =
-    "https://github.com/anefzaoui/misterdownloadmanager/releases/latest/download/ffmpeg-builds.txt";
+    "https://github.com/naimbh/misterdownloadmanager/releases/latest/download/ffmpeg-builds.txt";
 /// The list's first line: what it is, and its format.
 const FORMAT: &str = "mdm-ffmpeg-builds 1";
 /// The newest list's sequence number this copy of MDM has seen, in `tools/ffmpeg/`.

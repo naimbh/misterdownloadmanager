@@ -783,18 +783,18 @@ mod tests {
     }
 
     /// 2026-11-01, when the pinned keys were checked.
-    const NOV_2026: u32 = 1_793_491_200;
+    const DEC_2026: u32 = 1_796_083_200;
 
     #[test]
     fn the_pinned_keys_have_the_fingerprints_we_expect() {
         let fingerprint = |armored| {
-            let keys = signers(armored, NOV_2026);
+            let keys = signers(armored, DEC_2026);
             assert_eq!(keys.len(), 1);
             keys[0].clone()
         };
         assert_eq!(
             fingerprint(MDM_KEY),
-            "5826D399249DE856EA087D802E293C28E8A69D74"
+            "997FCC71454AE0BADBC463E5DF46D006D3F7E0BB"
         );
         assert_eq!(
             fingerprint(YTDLP_KEY),
@@ -817,7 +817,7 @@ mod tests {
             if primary == "A363A499291CBBC940DD62E41F10027AF002F8B0" {
                 want.push("C2B25D9B4272DB29565BA87F3C7824F39A895758".into());
             }
-            let mut got = signers(&key, NOV_2026);
+            let mut got = signers(&key, DEC_2026);
             got.sort();
             want.sort();
             assert_eq!(got, want, "{name}");

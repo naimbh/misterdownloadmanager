@@ -194,6 +194,8 @@ pub(crate) mod ic {
     pub const START_QUEUE: &str =
         r#"<path d="M3 5h12M3 10h12M3 15h7"/><path d="M14 13.5v7l5.5-3.5z" fill="currentColor"/>"#;
     pub const STOP_QUEUE: &str = r#"<path d="M3 5h12M3 10h12M3 15h7"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" fill="currentColor"/>"#;
+    pub const MINI: &str = r#"<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>"#;
+    pub const MAX: &str = r#"<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>"#;
     pub const SEARCH: &str = r#"<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>"#;
     pub const MENU: &str = r#"<path d="M4 7h16M4 12h16M4 17h16"/>"#;
     pub const SIDE: &str =
@@ -325,6 +327,8 @@ struct CalmState {
     /// The download volume's name ("Macintosh HD").
     disk: Option<String>,
     total_at: Option<Instant>,
+    /// The window's size before the mini window.
+    full_size: Option<egui::Vec2>,
 }
 
 const SIDE_W: f32 = 236.0;
@@ -750,7 +754,12 @@ impl App {
 
         // Background.
         painter.rect_filled(full, CornerRadius::ZERO, p.bg);
-        let side_w = if self.show_categories { SIDE_W } else { 0.0 };
+        let mini = self.settings.calm_mini;
+        let side_w = if self.show_categories && !mini {
+            SIDE_W
+        } else {
+            0.0
+        };
         let main = Rect::from_min_max(pos2(full.left() + side_w, full.top()), full.max);
 
         // ---- sidebar -----------------------------------------------------------------------
@@ -801,24 +810,7 @@ impl App {
                     Color32::WHITE,
                 );
             }
-            let badge = Pos2::new(logo.right() - 2.0, logo.bottom() - 2.0);
-            painter.circle_filled(badge, 6.0, p.side);
-            painter.circle_filled(badge, 4.8, p.accent);
-            let sp = [
-                (0.0, -3.0),
-                (0.9, -0.9),
-                (3.0, 0.0),
-                (0.9, 0.9),
-                (0.0, 3.0),
-                (-0.9, 0.9),
-                (-3.0, 0.0),
-                (-0.9, -0.9),
-            ];
-            painter.add(egui::Shape::convex_polygon(
-                sp.iter().map(|(x, y)| badge + vec2(*x, *y)).collect(),
-                Color32::WHITE,
-                Stroke::NONE,
-            ));
+            // The logo carries the "modern" sparkle itself.
             let name_w = side_w - 16.0 - 26.0 - 8.0 - 12.0;
             text_mid(
                 &painter,
@@ -1222,7 +1214,7 @@ impl App {
             *x += 32.0;
             enabled && resp.clicked()
         };
-        if side_w == 0.0 {
+        if side_w == 0.0 && !mini {
             // i18n: Calm: tooltip of the button that brings the sidebar back
             if btn(
                 ui,
@@ -1237,15 +1229,17 @@ impl App {
             }
         }
         // i18n: Calm: tooltip of the button listing every menu (Tasks, File, Downloads, View, Help)
-        if btn(
-            ui,
-            &mut x,
-            "menu",
-            crate::i18n::t("Menu"),
-            ic::MENU,
-            p.ink2,
-            true,
-        ) {
+        if !mini
+            && btn(
+                ui,
+                &mut x,
+                "menu",
+                crate::i18n::t("Menu"),
+                ic::MENU,
+                p.ink2,
+                true,
+            )
+        {
             popup_at = Some((Popup::AppMenu, pos2(x - 32.0, bar.bottom() - 6.0)));
         }
         let sep = |x: &mut f32| {
@@ -1255,7 +1249,9 @@ impl App {
             );
             *x += 8.0;
         };
-        sep(&mut x);
+        if !mini {
+            sep(&mut x);
+        }
         let picked = self.chosen(None);
         let running_sel = picked.iter().any(|i| i.live.is_some());
         let resumable = picked.iter().any(|i| i.can_start());
@@ -1361,6 +1357,10 @@ impl App {
             ),
         ];
         for (k, l, i, c, e, cmd) in tools {
+            // The mini window keeps the five it needs most.
+            if mini && !matches!(k, "add-url" | "resume" | "stop" | "stop-all" | "delete") {
+                continue;
+            }
             if k.is_empty() {
                 sep(&mut x);
                 continue;
@@ -1369,11 +1369,57 @@ impl App {
                 chosen = cmd.map(|c| (c, None));
             }
         }
-        // Search: a slim field at the end, as much as is left (Find).
-        let s_right = bar.right() - 12.0;
-        let s_left = (x + 20.0).max(s_right - 190.0);
-        if s_right - s_left >= 30.0 {
-            let sr = Rect::from_min_max(pos2(s_left, cy - 15.0), pos2(s_right, cy + 15.0));
+        // The mini window's switch, at the very end.
+        let mr = Rect::from_center_size(pos2(bar.right() - 12.0 - 14.0, cy), vec2(28.0, 28.0));
+        let mresp = ui.interact(mr, Id::unique("calm-mini"), Sense::click());
+        if mresp.hovered() {
+            painter.rect_filled(mr, CornerRadius::same(8), p.line);
+            tip(
+                ui,
+                &p,
+                mr,
+                if mini {
+                    // i18n: Calm: tooltip of the button that brings back the full window
+                    crate::i18n::t("Full window")
+                } else {
+                    // i18n: Calm: tooltip of the button that shrinks the window to the list alone
+                    crate::i18n::t("Mini window")
+                },
+            );
+        }
+        paint_icon(
+            ui,
+            &painter,
+            if mini { "max" } else { "mini" },
+            if mini { ic::MAX } else { ic::MINI },
+            if mresp.hovered() { p.ink } else { p.ink3 },
+            Rect::from_center_size(mr.center(), vec2(16.0, 16.0)),
+            1.8,
+        );
+        if mresp.clicked() {
+            let now_size = ctx.input(|i| i.viewport().inner_rect.map(|r| r.size()));
+            if mini {
+                let to = st.full_size.take().unwrap_or(vec2(1160.0, 720.0));
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(to));
+            } else {
+                st.full_size = now_size;
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(440.0, 600.0)));
+            }
+            self.settings.calm_mini = !mini;
+            self.dirty = true;
+            ctx.request_repaint();
+        }
+        // Search: a slim field before it, as much as is left (Find); in the mini window a
+        // button.
+        let s_right = mr.left() - 6.0;
+        let s_left = if mini {
+            s_right - 28.0
+        } else {
+            (x + 20.0).max(s_right - 190.0)
+        };
+        if s_right - s_left >= 28.0 {
+            let half = if mini { 14.0 } else { 15.0 };
+            let sr = Rect::from_min_max(pos2(s_left, cy - half), pos2(s_right, cy + half));
             let resp = ui.interact(sr, Id::unique("calm-search"), Sense::click());
             painter.rect_filled(
                 sr,
@@ -1386,7 +1432,17 @@ impl App {
                 "search",
                 ic::SEARCH,
                 p.ink3,
-                Rect::from_center_size(pos2(sr.left() + 16.0, cy), vec2(15.0, 15.0)),
+                Rect::from_center_size(
+                    pos2(
+                        if mini {
+                            sr.center().x
+                        } else {
+                            sr.left() + 16.0
+                        },
+                        cy,
+                    ),
+                    vec2(15.0, 15.0),
+                ),
                 1.8,
             );
             if sr.width() > 70.0 {
@@ -1484,169 +1540,177 @@ impl App {
             );
         }
 
-        // ---- title, summary and speed ------------------------------------------------------
-        let head_top = island_y + 38.0;
-        let title = self.view_title();
-        text_mid(
-            &painter,
-            main.left() + 26.0,
-            head_top + 16.0,
-            &[(title.as_str(), 22.0, p.ink)],
-            main.width() * 0.5,
-            true,
-        );
-        let summary = self.calm_summary(running_n, &lanes);
-        text_mid(
-            &painter,
-            main.left() + 26.0,
-            head_top + 40.0,
-            &[(summary.as_str(), 12.0, p.ink3)],
-            main.width() - 300.0,
-            false,
-        );
-        // The speed, its colour and its connections.
-        let v = st.shown;
-        let sc = if v > 0.05 {
-            speed_color(v, p.dark)
-        } else {
-            p.ink2
-        };
-        let num = format!("{v:.1}");
-        let unit_w = text_width(&painter, "MB/s", 12.0);
-        let num_w = painter
-            .layout_no_wrap(num.clone(), bold(24.0), Color32::WHITE)
-            .size()
-            .x;
-        let right = main.right() - 26.0;
-        let num_x = right - unit_w - 6.0 - num_w;
-        let (s1, s2) = speed_pair(v, p.dark);
-        if v > 0.05 {
-            gradient_text(
-                ui,
+        if !mini {
+            // ---- title, summary and speed ------------------------------------------------------
+            let head_top = island_y + 38.0;
+            let title = self.view_title();
+            text_mid(
                 &painter,
-                num_x,
-                head_top + 18.0,
-                &num,
-                bold(24.0),
-                s1,
-                s2,
+                main.left() + 26.0,
+                head_top + 16.0,
+                &[(title.as_str(), 22.0, p.ink)],
+                main.width() * 0.5,
+                true,
             );
-        } else {
-            painter.text(
-                pos2(num_x, head_top + 18.0),
-                Align2::LEFT_CENTER,
-                &num,
-                bold(24.0),
-                sc,
+            let summary = self.calm_summary(running_n, &lanes);
+            text_mid(
+                &painter,
+                main.left() + 26.0,
+                head_top + 40.0,
+                &[(summary.as_str(), 12.0, p.ink3)],
+                main.width() - 300.0,
+                false,
             );
-        }
-        painter.text(
-            pos2(right, head_top + 22.0),
-            Align2::RIGHT_CENTER,
-            "MB/s",
-            font(12.0),
-            p.ink3,
-        );
-        let word = speed_word(v);
-        let conns_txt = crate::i18n::tn(conns as u64, "{n} connection", "{n} connections");
-        let word_w = if word.is_empty() {
-            0.0
-        } else {
-            painter
-                .layout_no_wrap(crate::i18n::t(word).to_owned(), bold(11.5), Color32::WHITE)
+            // The speed, its colour and its connections.
+            let v = st.shown;
+            let sc = if v > 0.05 {
+                speed_color(v, p.dark)
+            } else {
+                p.ink2
+            };
+            let num = format!("{v:.1}");
+            let unit_w = text_width(&painter, "MB/s", 12.0);
+            let num_w = painter
+                .layout_no_wrap(num.clone(), bold(24.0), Color32::WHITE)
                 .size()
-                .x
-                + 14.0
-        };
-        let cap_y = head_top + 40.0;
-        painter.text(
-            pos2(right - word_w, cap_y),
-            Align2::RIGHT_CENTER,
-            &conns_txt,
-            font(11.5),
-            p.ink3,
-        );
-        if !word.is_empty() {
+                .x;
+            let right = main.right() - 26.0;
+            let num_x = right - unit_w - 6.0 - num_w;
+            let (s1, s2) = speed_pair(v, p.dark);
+            if v > 0.05 {
+                gradient_text(
+                    ui,
+                    &painter,
+                    num_x,
+                    head_top + 18.0,
+                    &num,
+                    bold(24.0),
+                    s1,
+                    s2,
+                );
+            } else {
+                painter.text(
+                    pos2(num_x, head_top + 18.0),
+                    Align2::LEFT_CENTER,
+                    &num,
+                    bold(24.0),
+                    sc,
+                );
+            }
             painter.text(
-                pos2(right, cap_y),
+                pos2(right, head_top + 22.0),
                 Align2::RIGHT_CENTER,
-                crate::i18n::t(word),
-                bold(11.5),
-                sc,
+                "MB/s",
+                font(12.0),
+                p.ink3,
             );
+            let word = speed_word(v);
+            let conns_txt = crate::i18n::tn(conns as u64, "{n} connection", "{n} connections");
+            let word_w = if word.is_empty() {
+                0.0
+            } else {
+                painter
+                    .layout_no_wrap(crate::i18n::t(word).to_owned(), bold(11.5), Color32::WHITE)
+                    .size()
+                    .x
+                    + 14.0
+            };
+            let cap_y = head_top + 40.0;
             painter.text(
-                pos2(right - word_w + 7.0, cap_y),
-                Align2::CENTER_CENTER,
-                "·",
+                pos2(right - word_w, cap_y),
+                Align2::RIGHT_CENTER,
+                &conns_txt,
                 font(11.5),
                 p.ink3,
             );
-        }
-        // The connections as bars, each one's height its speed.
-        if !lanes.is_empty() {
-            let maxl = lanes.iter().cloned().fold(1.0, f32::max);
-            let n = lanes.len().min(40);
-            let bw = 3.0;
-            let gap = 2.0;
-            let lx = num_x - 14.0 - n as f32 * (bw + gap);
-            for (k, l) in lanes.iter().take(n).enumerate() {
-                let h = 5.0 + 21.0 * (l / maxl).clamp(0.15, 1.0);
-                let r = Rect::from_min_max(
-                    pos2(lx + k as f32 * (bw + gap), head_top + 30.0 - h),
-                    pos2(lx + k as f32 * (bw + gap) + bw, head_top + 30.0),
+            if !word.is_empty() {
+                painter.text(
+                    pos2(right, cap_y),
+                    Align2::RIGHT_CENTER,
+                    crate::i18n::t(word),
+                    bold(11.5),
+                    sc,
                 );
-                let (t1, b1) = (
-                    s2,
-                    if p.dark {
-                        hsl(speed_hue(v) / 360.0, 0.88, 0.60)
-                    } else {
-                        hsl(speed_hue(v) / 360.0, 0.88, 0.40)
-                    },
+                painter.text(
+                    pos2(right - word_w + 7.0, cap_y),
+                    Align2::CENTER_CENTER,
+                    "·",
+                    font(11.5),
+                    p.ink3,
                 );
-                gradient_bar(&painter, r, t1, b1);
             }
-        }
+            // The connections as bars, each one's height its speed.
+            if !lanes.is_empty() {
+                let maxl = lanes.iter().cloned().fold(1.0, f32::max);
+                let n = lanes.len().min(40);
+                let bw = 3.0;
+                let gap = 2.0;
+                let lx = num_x - 14.0 - n as f32 * (bw + gap);
+                for (k, l) in lanes.iter().take(n).enumerate() {
+                    let h = 5.0 + 21.0 * (l / maxl).clamp(0.15, 1.0);
+                    let r = Rect::from_min_max(
+                        pos2(lx + k as f32 * (bw + gap), head_top + 30.0 - h),
+                        pos2(lx + k as f32 * (bw + gap) + bw, head_top + 30.0),
+                    );
+                    let (t1, b1) = (
+                        s2,
+                        if p.dark {
+                            hsl(speed_hue(v) / 360.0, 0.88, 0.60)
+                        } else {
+                            hsl(speed_hue(v) / 360.0, 0.88, 0.40)
+                        },
+                    );
+                    gradient_bar(&painter, r, t1, b1);
+                }
+            }
 
-        // ---- speed wave ---------------------------------------------------------------------
-        let wave =
-            Rect::from_min_size(pos2(main.left(), head_top + 54.0), vec2(main.width(), 44.0));
-        if st.wave.len() >= 2 && st.wave.iter().any(|v| *v > 0.05) {
-            let mx = st.wave.iter().cloned().fold(0.5, f32::max) * 1.25;
-            let n = st.wave.len();
-            let mut pts = Vec::with_capacity(n * 4);
-            for k in 0..n - 1 {
-                for j in 0..4 {
-                    let t = j as f32 / 4.0;
-                    let tt = (1.0 - (t * std::f32::consts::PI).cos()) / 2.0;
-                    let v = st.wave[k] * (1.0 - tt) + st.wave[k + 1] * tt;
-                    let x = wave.left() + (k as f32 + t) / (n - 1) as f32 * wave.width();
-                    pts.push(pos2(
-                        x,
-                        wave.bottom() - 2.0 - v / mx * (wave.height() - 6.0),
-                    ));
+            // ---- speed wave ---------------------------------------------------------------------
+            let wave =
+                Rect::from_min_size(pos2(main.left(), head_top + 54.0), vec2(main.width(), 44.0));
+            if st.wave.len() >= 2 && st.wave.iter().any(|v| *v > 0.05) {
+                let mx = st.wave.iter().cloned().fold(0.5, f32::max) * 1.25;
+                let n = st.wave.len();
+                let mut pts = Vec::with_capacity(n * 4);
+                for k in 0..n - 1 {
+                    for j in 0..4 {
+                        let t = j as f32 / 4.0;
+                        let tt = (1.0 - (t * std::f32::consts::PI).cos()) / 2.0;
+                        let v = st.wave[k] * (1.0 - tt) + st.wave[k + 1] * tt;
+                        let x = wave.left() + (k as f32 + t) / (n - 1) as f32 * wave.width();
+                        pts.push(pos2(
+                            x,
+                            wave.bottom() - 2.0 - v / mx * (wave.height() - 6.0),
+                        ));
+                    }
                 }
-            }
-            pts.push(pos2(
-                wave.right(),
-                wave.bottom() - 2.0 - st.wave[n - 1] / mx * (wave.height() - 6.0),
-            ));
-            let mut m = egui::Mesh::default();
-            for (k, pt) in pts.iter().enumerate() {
-                m.colored_vertex(*pt, alpha(p.accent, 0.26));
-                m.colored_vertex(pos2(pt.x, wave.bottom()), alpha(p.accent, 0.0));
-                if k > 0 {
-                    let a = (k * 2) as u32;
-                    m.add_triangle(a - 2, a - 1, a);
-                    m.add_triangle(a - 1, a, a + 1);
+                pts.push(pos2(
+                    wave.right(),
+                    wave.bottom() - 2.0 - st.wave[n - 1] / mx * (wave.height() - 6.0),
+                ));
+                let mut m = egui::Mesh::default();
+                for (k, pt) in pts.iter().enumerate() {
+                    m.colored_vertex(*pt, alpha(p.accent, 0.26));
+                    m.colored_vertex(pos2(pt.x, wave.bottom()), alpha(p.accent, 0.0));
+                    if k > 0 {
+                        let a = (k * 2) as u32;
+                        m.add_triangle(a - 2, a - 1, a);
+                        m.add_triangle(a - 1, a, a + 1);
+                    }
                 }
+                painter.add(m);
+                painter.add(egui::Shape::line(pts, Stroke::new(1.8, p.accent)));
             }
-            painter.add(m);
-            painter.add(egui::Shape::line(pts, Stroke::new(1.8, p.accent)));
         }
 
         // ---- the list -----------------------------------------------------------------------
+        // Below the island, the head and the wave (the mini window: the island alone).
+        let list_top = if mini {
+            island_y + 42.0
+        } else {
+            island_y + 38.0 + 54.0 + 44.0
+        };
         let list_rect = Rect::from_min_max(
-            pos2(main.left(), wave.bottom()),
+            pos2(main.left(), list_top),
             pos2(main.right(), main.bottom() - FOOT_H),
         );
         let shown: Vec<&Item> = self.view_items();
@@ -1735,6 +1799,7 @@ impl App {
                             k % 2 == 1,
                             k > 0 && !card,
                             self.selection.contains(r.id),
+                            mini,
                         ) {
                             row_events.push((r.id, ev));
                         }
@@ -1999,6 +2064,7 @@ fn draw_row(
     alt: bool,
     sep: bool,
     selected: bool,
+    mini: bool,
 ) -> Option<RowEvent> {
     let resp = ui.interact(rr, Id::unique(("calm-row", r.id)), Sense::click());
     let hovered = resp.hovered() || ui.rect_contains_pointer(rr);
@@ -2058,10 +2124,11 @@ fn draw_row(
     );
     paint_file_icon(ui, lp, icon, &r.name);
     // Status column and the row's buttons.
-    let acts_w = 60.0;
-    let status_right = rr.right() - acts_w - 6.0;
+    // The mini window has no room for the buttons' own column: they cover the status.
+    let acts_w = if mini { 0.0 } else { 60.0 };
+    let status_right = rr.right() - acts_w - if mini { 10.0 } else { 6.0 };
     let text_left = icon.right() + 12.0;
-    let text_right = status_right - 140.0 - 10.0;
+    let text_right = status_right - if mini { 96.0 } else { 150.0 };
     let cy = rr.center().y;
     let name_w = (text_right - text_left).max(40.0);
     text_mid(
@@ -2128,7 +2195,7 @@ fn draw_row(
     // it downloads), copied on click.
     let mut sx = text_left + meta_w;
     let src_room = text_right - sx;
-    if src_room > 40.0 && !host.is_empty() {
+    if src_room > 40.0 && !host.is_empty() && !mini {
         if card && r.url.starts_with("https") {
             paint_icon(
                 ui,
@@ -2226,7 +2293,20 @@ fn draw_row(
     }
     // The row's buttons on hover or selection: its main action, and its menu.
     let mut ev = None;
-    if hovered || selected {
+    if hovered || (selected && !mini) {
+        if mini {
+            let cover = Rect::from_min_max(
+                pos2(rr.right() - 64.0, cy - 15.0),
+                pos2(rr.right() - 4.0, cy + 15.0),
+            );
+            lp.rect_filled(cover, CornerRadius::same(8), p.bg);
+            lp.rect_stroke(
+                cover,
+                CornerRadius::same(8),
+                Stroke::new(1.0, p.line2),
+                StrokeKind::Inside,
+            );
+        }
         let (icon, cmd, label) = match r.status {
             Status::Downloading if r.live => (ic::PAUSE, Cmd::Stop, crate::i18n::t("Pause")),
             Status::Complete => (
