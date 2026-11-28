@@ -1561,6 +1561,8 @@
 #. message or event log entry in the main window
 #. a download's note: its file was dragged out of the download list and moved to that folder
 	Dragged out of the list and moved to {folder}	Dragged out of the list and moved to {folder}
+#. text in the Calm interface's main window
+	Drop to download	Drop to download
 #. message or event log entry in the main window
 #. in Import, where the addresses came from: dragged onto the window
 	Dropped links	Dropped links
@@ -2542,6 +2544,8 @@
 #. in Import, where the addresses came from: a page in the browser
 #. in Link grabber, where the addresses came from: a page in the browser
 	Links from the browser	Links from the browser
+#. text in the Calm interface's main window
+	Links, .torrent files or a text file of links	Links, .torrent files or a text file of links
 #. text in a dialog box
 #. tooltip of Download File Info's Preview button for a ZIP (#1775): it lists the files inside, to download only some of them
 	List the files inside the ZIP and pick those to download	List the files inside the ZIP and pick those to download

@@ -2193,6 +2193,11 @@ impl App {
                 crate::chrome::PopupResult::Dismissed => self.popup = None,
             }
         }
+        // Something being dragged over the window: Drop to download (what's dropped is taken
+        // by `main_drops`, as in Classic).
+        if self.drops.over() || ctx.input(|i| !i.raw.hovered_files.is_empty()) {
+            drop_sheet(&ctx, &p, full);
+        }
         // The command bar (⌘K, or the search field), over everything.
         let bar_id = Id::unique("calm-bar");
         if open_bar || ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::K)) {
@@ -3467,6 +3472,94 @@ impl App {
         ctx.request_repaint();
         out
     }
+}
+
+/// The drop sheet: the window frosted, a dashed edge, a bobbing circle and what may be dropped.
+fn drop_sheet(ctx: &egui::Context, p: &Pal, full: Rect) {
+    egui::Area::new(Id::unique("calm-drop"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(full.min)
+        .interactable(false)
+        .show(ctx, |ui| {
+            let pt = ui.painter();
+            pt.rect_filled(full, CornerRadius::ZERO, alpha(p.bg, 0.93));
+            let edge = full.shrink(12.0);
+            // A dashed edge: short strokes along the rounded rectangle's sides.
+            let dash = |a: Pos2, b: Pos2| {
+                let len = a.distance(b);
+                let dir = (b - a) / len.max(1.0);
+                let mut t = 0.0;
+                while t < len {
+                    let e = (t + 6.0).min(len);
+                    pt.line_segment(
+                        [a + dir * t, a + dir * e],
+                        Stroke::new(1.5, alpha(p.accent, 0.6)),
+                    );
+                    t += 11.0;
+                }
+            };
+            let r = 14.0;
+            dash(
+                edge.left_top() + vec2(r, 0.0),
+                edge.right_top() - vec2(r, 0.0),
+            );
+            dash(
+                edge.left_bottom() + vec2(r, 0.0),
+                edge.right_bottom() - vec2(r, 0.0),
+            );
+            dash(
+                edge.left_top() + vec2(0.0, r),
+                edge.left_bottom() - vec2(0.0, r),
+            );
+            dash(
+                edge.right_top() + vec2(0.0, r),
+                edge.right_bottom() - vec2(0.0, r),
+            );
+            for (c, from) in [
+                (edge.left_top() + vec2(r, r), std::f32::consts::PI),
+                (edge.right_top() + vec2(-r, r), -std::f32::consts::FRAC_PI_2),
+                (edge.right_bottom() + vec2(-r, -r), 0.0),
+                (
+                    edge.left_bottom() + vec2(r, -r),
+                    std::f32::consts::FRAC_PI_2,
+                ),
+            ] {
+                pt.add(egui::Shape::line(
+                    arc_points(c, r, from, std::f32::consts::FRAC_PI_2),
+                    Stroke::new(1.5, alpha(p.accent, 0.6)),
+                ));
+            }
+            let t = ui.input(|i| i.time) as f32;
+            let bob = (t * std::f32::consts::TAU / 1.6).sin() * 4.0;
+            let c = full.center() + vec2(0.0, -30.0 + bob);
+            pt.circle_filled(c, 28.0, p.accent);
+            paint_icon(
+                ui,
+                pt,
+                "drop-down",
+                ic::ALL,
+                Color32::WHITE,
+                Rect::from_center_size(c, vec2(26.0, 26.0)),
+                2.0,
+            );
+            // i18n: Calm: the sheet shown while something is dragged over the window
+            pt.text(
+                full.center() + vec2(0.0, 18.0),
+                Align2::CENTER_CENTER,
+                crate::i18n::t("Drop to download"),
+                bold(18.0),
+                p.ink,
+            );
+            // i18n: Calm: under "Drop to download"
+            pt.text(
+                full.center() + vec2(0.0, 42.0),
+                Align2::CENTER_CENTER,
+                crate::i18n::t("Links, .torrent files or a text file of links"),
+                font(13.0),
+                p.ink2,
+            );
+            ui.ctx().request_repaint();
+        });
 }
 
 /// Calm's keyboard shortcuts sheet (the prototype's): a card over a dimmed window, closed by
