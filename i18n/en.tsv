@@ -4666,7 +4666,7 @@
 #. text in relocate.rs
 #. why a download's file could not be moved to another drive (after "The file could not be moved: "); {needed} and {free} are sizes ("1.2 GB")
 	there isn't enough free space there ({needed} needed, {free} free)	there isn't enough free space there ({needed} needed, {free} free)
-#. text in a download's progress window; text in a download's progress window in the Calm layout
+#. text in a download's progress window
 	These settings are unavailable when "Show download complete dialog" is turned on	These settings are unavailable when "Show download complete dialog" is turned on
 #. text in helpers.rs
 	They keep downloading if you close this window.	They keep downloading if you close this window.
@@ -4947,6 +4947,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Turks and Caicos Islands	Turks and Caicos Islands
+#. text in a download's progress window in the Calm layout
+#. Calm progress window, When done: under the switch while it is on: the rows below apply only when it is off
+	Turn it off to choose what happens below.	Turn it off to choose what happens below.
 #. text in the tray icon's menu
 #. verb: turn the Speed Limiter off
 	Turn off	Turn off

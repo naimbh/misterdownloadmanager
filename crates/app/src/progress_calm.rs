@@ -312,7 +312,10 @@ impl Progress {
         let lx = rc.right() + 12.0;
         let big = match frac {
             // Cut, not rounded, as the line under the name is (3.96 % is 3.9, not 4.0).
-            Some(f) => (format!("{:.1}", (f * 1000.0).floor() / 10.0), "%".to_owned()),
+            Some(f) => (
+                format!("{:.1}", (f * 1000.0).floor() / 10.0),
+                "%".to_owned(),
+            ),
             None => {
                 let (n, u) = bytes(item.downloaded);
                 (n, format!(" {u}"))
@@ -1160,9 +1163,8 @@ impl Progress {
         lines.push(ry);
         // i18n: Calm progress window, When done: switch for the window that says the download is complete
         let l1 = crate::i18n::t("Show “Download complete”");
-        let note = crate::i18n::t(
-            "These settings are unavailable when \"Show download complete dialog\" is turned on",
-        );
+        // i18n: Calm progress window, When done: under the switch while it is on: the rows below apply only when it is off
+        let note = crate::i18n::t("Turn it off to choose what happens below.");
         let rh = row(
             painter,
             p,
@@ -1558,14 +1560,11 @@ fn switch(
     let t = ui.ctx().animate_bool(Id::unique((id.0, id.1, "knob")), *on);
     let track = p.line2.lerp_to_gamma(p.accent, t);
     let fade = if enabled { 1.0 } else { 0.45 };
-    painter.rect_filled(
-        r,
-        CornerRadius::same(10),
-        alpha(track, fade * track.a() as f32 / 255.0),
-    );
+    painter.rect_filled(r, CornerRadius::same(10), track.gamma_multiply(fade));
     let kc = pos2(r.left() + 9.5 + 13.0 * t, r.center().y);
     painter.circle_filled(kc + vec2(0.0, 1.0), 7.5, alpha(Color32::BLACK, 0.2 * fade));
-    painter.circle_filled(kc, 7.5, alpha(Color32::WHITE, fade));
+    // A greyed switch's knob is dimmed into the card, not seen through.
+    painter.circle_filled(kc, 7.5, Color32::WHITE.lerp_to_gamma(p.bg, 1.0 - fade));
     clicked
 }
 
