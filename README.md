@@ -29,6 +29,8 @@
 
 Every file, with checksums: [Releases](https://github.com/naimbh/misterdownloadmanager/releases).
 
+**Browser extension** (the same one as the original’s, so downloads from the browser come straight to the app): [Firefox](https://addons.mozilla.org/firefox/addon/mister-download-manager/) · [Chrome](https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp) (also for Edge, Brave, Opera, Vivaldi and Helium).
+
 The builds aren’t code-signed, so the first start asks once. On a Mac, right-click the app and choose **Open**. On Windows, click **More info**, then **Run anyway**.
 
 Already using Mister Download Manager? This installs over it and keeps your downloads, settings and browser extension. The original look is still there: **View → Interface → Classic**.
