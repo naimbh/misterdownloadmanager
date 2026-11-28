@@ -1,20 +1,73 @@
-# Mister Download Manager
+# Mister Download Manager, modern
 
 <p align="center">
-  <img src="docs/images/logo.png" alt="Mister Download Manager's logo" width="160">
+  <img src="docs/images/logo.png" alt="Mister Download Manager’s logo, with the modern version’s sparkle" width="140">
 </p>
 
-<h3 align="center">Downloads faster than IDM. Free, forever.</h3>
+<h3 align="center">The more modern looking version of Mister Download Manager.</h3>
 
-<p align="center"><b>The more modern looking version of Mister Download Manager.</b><br>The same engine and features as the original, with a new interface, Calm. The downloads below are this version’s; the original is at <a href="https://github.com/anefzaoui/misterdownloadmanager">anefzaoui/misterdownloadmanager</a>.</p>
-
-<p align="center">🌐 <a href="https://misterdownloadmanager.com"><b>misterdownloadmanager.com</b></a>: the official website, with the downloads, help and news. Liked MDM? <a href="https://misterdownloadmanager.com/#rate">Rate it there</a>, one to five stars.</p>
+<p align="center">The same fast engine, the same features and the same settings as the original, with a new interface: <b>Calm</b>.<br>Built from the original’s source and kept in step with it. The downloads below are this version’s.</p>
 
 <p align="center">
   <a href="https://github.com/naimbh/misterdownloadmanager/releases/latest"><img src="https://img.shields.io/badge/Download%20for-Windows-2a78d6?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDMuNWw4LjUtMS4ydjguMkgyek0xMS41IDIuMkwyMiAuOHY5LjdIMTEuNXpNMiAxMS41aDguNXY4LjJMMiAxOC41ek0xMS41IDExLjVIMjJ2OS43bC0xMC41LTEuNHoiLz48L3N2Zz4%3D" alt="Download for Windows" height="34"></a>
   <a href="https://github.com/naimbh/misterdownloadmanager/releases/latest"><img src="https://img.shields.io/badge/Download%20for-macOS-2a78d6?style=flat-square&logo=apple&logoColor=white" alt="Download for macOS" height="34"></a>
   <a href="https://github.com/naimbh/misterdownloadmanager/releases/latest"><img src="https://img.shields.io/badge/Download%20for-Linux-2a78d6?style=flat-square&logo=linux&logoColor=white" alt="Download for Linux" height="34"></a>
 </p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/calm/main-dark.png">
+    <img src="docs/images/calm/main-light.png" alt="The Calm interface: a sidebar of views and file types, a live island, the speed with a bar for each connection, a speed wave, and the downloads in groups" width="920">
+  </picture>
+</p>
+
+## What’s new in Calm
+
+- **A calmer main window.** A sidebar of views and file types, with the disk’s space at the bottom (hover it for a breakdown). The toolbar is a row of colour-coded icons with instant labels.
+- **The live island.** Every running download’s progress in one pill at the top. Click it for each download’s time left, or to pause everything.
+- **Speed you can read.** The total speed, a bar for each open connection, and a wave of the last minute. Click the speed to choose how many connections each download uses.
+- **Downloads that fill as they come in.** Grouped as Downloading, Up next and Finished, with the address, the size, the speed and the time left on each row. A sort button sits in the first heading.
+- **A command bar.** Press ⌘K (Ctrl+K), or click Search. Paste a link to download it, type a command, or find a download by name.
+- **A mini window.** Just the island and the list, small. Use the button at the toolbar’s right end.
+- **Every other window redone:** the download progress window, Settings (every option of the original, with search), and About with update checks. The right-click menus, the shortcuts sheet (press ?) and dropping files onto the window are Calm too.
+- **Classic is one click away:** View → Interface → Classic.
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/images/calm/progress.png" width="300" alt="The download progress window: a ring, the speed with a bar per connection, a speed wave, the status and each connection"><br><sub>Download progress</sub></td>
+    <td align="center"><img src="docs/images/calm/settings.png" width="420" alt="Settings: a list of sections on the left, cards of switches on the right, and a search box"><br><sub>Settings</sub></td>
+    <td align="center"><img src="docs/images/calm/mini.png" width="230" alt="The mini window: the island and the list of downloads"><br><sub>Mini window</sub></td>
+  </tr>
+</table>
+
+## Installing
+
+The builds aren’t code-signed (signing needs a paid certificate), so Windows and macOS ask once before the first start:
+
+- **macOS:** open the `.dmg` and drag Mister Download Manager into Applications. The first time, right-click the app and choose **Open**. Or open it, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
+- **Windows:** run the setup. If SmartScreen says “Windows protected your PC”, click **More info**, then **Run anyway**.
+- **Linux:** the AppImage, `.deb` and `.rpm` work as the original’s do.
+
+Already using the original? This version installs over it and keeps your download list, settings and browser extension. The extension is the same one, from the Firefox and Chrome stores.
+
+## Staying up to date
+
+The app checks [this repository’s releases](https://github.com/naimbh/misterdownloadmanager/releases) (Settings → About, or the automatic check) and updates itself from the ones signed with this version’s key. The version numbers follow the original’s: when the original publishes a new version, its changes come here with the same number.
+
+## Credits
+
+- **Mister Download Manager** is made by [Ahmed Nefzaoui](https://github.com/anefzaoui) and its contributors: [anefzaoui/misterdownloadmanager](https://github.com/anefzaoui/misterdownloadmanager). Everything that downloads is theirs.
+- **The modern version** (the Calm interface, its icon and installers) is by Naim Bin Hasan.
+- Licensed under the [GNU GPL, version 3 or later](LICENSE), as the original is. The Geist font is under the [SIL Open Font License](crates/app/assets/fonts/geist/OFL.txt).
+
+---
+
+## The original Mister Download Manager
+
+Everything below is the original project’s own introduction. Its download links lead to the original, Classic-only version.
+
+<p align="center">🌐 <a href="https://misterdownloadmanager.com"><b>misterdownloadmanager.com</b></a>: the original’s website, with its downloads, help and news.</p>
+
 
 <p align="center">
   🧩 <b>Browser extension:</b><br>
@@ -104,9 +157,9 @@ same files, both programs at their default settings ([how we measured](#the-benc
 ## Download
 
 <p align="center">
-  <a href="https://github.com/naimbh/misterdownloadmanager/releases/latest"><img src="https://img.shields.io/badge/Download%20for-Windows-2a78d6?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDMuNWw4LjUtMS4ydjguMkgyek0xMS41IDIuMkwyMiAuOHY5LjdIMTEuNXpNMiAxMS41aDguNXY4LjJMMiAxOC41ek0xMS41IDExLjVIMjJ2OS43bC0xMC41LTEuNHoiLz48L3N2Zz4%3D" alt="Download for Windows" height="34"></a>
-  <a href="https://github.com/naimbh/misterdownloadmanager/releases/latest"><img src="https://img.shields.io/badge/Download%20for-macOS-2a78d6?style=flat-square&logo=apple&logoColor=white" alt="Download for macOS" height="34"></a>
-  <a href="https://github.com/naimbh/misterdownloadmanager/releases/latest"><img src="https://img.shields.io/badge/Download%20for-Linux-2a78d6?style=flat-square&logo=linux&logoColor=white" alt="Download for Linux" height="34"></a>
+  <a href="https://github.com/anefzaoui/misterdownloadmanager/releases/latest"><img src="https://img.shields.io/badge/Download%20for-Windows-2a78d6?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDMuNWw4LjUtMS4ydjguMkgyek0xMS41IDIuMkwyMiAuOHY5LjdIMTEuNXpNMiAxMS41aDguNXY4LjJMMiAxOC41ek0xMS41IDExLjVIMjJ2OS43bC0xMC41LTEuNHoiLz48L3N2Zz4%3D" alt="Download for Windows" height="34"></a>
+  <a href="https://github.com/anefzaoui/misterdownloadmanager/releases/latest"><img src="https://img.shields.io/badge/Download%20for-macOS-2a78d6?style=flat-square&logo=apple&logoColor=white" alt="Download for macOS" height="34"></a>
+  <a href="https://github.com/anefzaoui/misterdownloadmanager/releases/latest"><img src="https://img.shields.io/badge/Download%20for-Linux-2a78d6?style=flat-square&logo=linux&logoColor=white" alt="Download for Linux" height="34"></a>
 </p>
 
 On the [download page](https://github.com/anefzaoui/misterdownloadmanager/releases/latest), pick
