@@ -35,6 +35,10 @@ const ROW_H: f32 = 26.0;
 
 const IC_MINI: &str = r#"<path d="M4 14h6v6M20 10h-6V4M14 10l6.5-6.5M3.5 20.5 10 14"/>"#;
 const IC_X: &str = r#"<path d="M6 6l12 12M18 6 6 18"/>"#;
+const IC_LOCK: &str = r#"<rect x="4.5" y="10.5" width="15" height="10.5" rx="3"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>"#;
+const IC_LINK: &str = r#"<path d="M10.2 13.8a3.6 3.6 0 0 0 5.1 0l2.6-2.6a3.6 3.6 0 0 0-5.1-5.1l-.8.8"/><path d="M13.8 10.2a3.6 3.6 0 0 0-5.1 0l-2.6 2.6a3.6 3.6 0 0 0 5.1 5.1l.8-.8"/>"#;
+const IC_CHECK: &str = r#"<path d="m5 12.5 4.5 4.5L19 7.5"/>"#;
+const IC_GLOBE: &str = r#"<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>"#;
 const IC_COPY: &str = r#"<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>"#;
 const IC_PAUSE: &str = r#"<path d="M8.5 5v14M15.5 5v14"/>"#;
 const IC_PLAY: &str = r#"<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>"#;
@@ -57,9 +61,6 @@ pub(super) struct View {
     /// When the address was copied (its button says so for a moment).
     copied: Option<Instant>,
 }
-
-/// A Status card's cell: its label and its value in parts, each with its colour.
-type Cell<'a> = (&'a str, Vec<(&'a str, Color32)>);
 
 /// A card row's left side: its label and, under it, a line that explains it.
 struct Row<'a> {
@@ -655,33 +656,44 @@ impl Progress {
         status: &str,
     ) -> f32 {
         let bg = painter.add(egui::Shape::Noop);
-        let (ix0, ix1) = (x0 + 12.0, x1 - 12.0);
-        let label_w = 70.0;
-        let gap = 10.0;
-        let fr = (ix1 - ix0 - 2.0 * label_w - 3.0 * gap) / 2.0;
-        let col = [
-            ix0,
-            ix0 + label_w + gap,
-            ix0 + label_w + gap + fr + gap,
-            ix0 + 2.0 * (label_w + gap) + fr + gap,
-        ];
-        let mut ry = y + 2.0;
-        let rh = 25.0;
-        let mut lines: Vec<f32> = Vec::new();
-        let label = |cy: f32, x: f32, t: &str| {
-            text_mid(painter, x, cy, &[(t, 12.0, p.ink3)], label_w, false);
-        };
-        // Address, with its copy button.
+        let (ix0, ix1) = (x0 + 14.0, x1 - 14.0);
+        // The address, as the list's rows show it: a padlock for https, the link badge, the
+        // domain bright and the path faint; the copy button at the end.
         let addr = item.file_address().to_string();
-        let cy = ry + rh / 2.0;
-        label(cy, col[0], crate::i18n::t("Address"));
-        let copy = Rect::from_center_size(pos2(ix1 - 11.0, cy), vec2(22.0, 22.0));
+        let cy = y + 20.0;
+        let copy = Rect::from_center_size(pos2(ix1 - 11.0, cy), vec2(24.0, 24.0));
+        let mut ax = ix0;
+        if addr.starts_with("https") {
+            paint_icon(
+                ui,
+                painter,
+                "lock",
+                IC_LOCK,
+                p.ok,
+                Rect::from_center_size(pos2(ax + 6.0, cy), vec2(12.0, 12.0)),
+                2.0,
+            );
+            ax += 17.0;
+        }
+        let badge = Rect::from_center_size(pos2(ax + 8.0, cy), vec2(16.0, 16.0));
+        painter.rect_filled(badge, CornerRadius::same(5), p.accent);
+        paint_icon(
+            ui,
+            painter,
+            "link",
+            IC_LINK,
+            Color32::WHITE,
+            badge.shrink(2.5),
+            2.4,
+        );
+        ax += 24.0;
+        let (host, path) = crate::app::calm::host_and_path(&addr);
         text_mid(
             painter,
-            col[1],
+            ax,
             cy,
-            &[(addr.as_str(), 12.0, p.ink)],
-            copy.left() - 6.0 - col[1],
+            &[(host.as_str(), 12.5, p.ink), (path.as_str(), 12.5, p.ink3)],
+            copy.left() - 8.0 - ax,
             false,
         );
         let copied = self
@@ -709,11 +721,50 @@ impl Progress {
             tip(ui, p, copy, done_t);
             ui.ctx().request_repaint_after(Duration::from_millis(200));
         }
-        ry += rh;
-        lines.push(ry);
-        // Status: a dot and the words.
-        let cy = ry + rh / 2.0;
-        label(cy, col[0], crate::i18n::t("Status"));
+        // The chips: the state, whether it resumes, the server.
+        let chip_y = y + 46.0;
+        let mut cx = ix0;
+        let mut chip = |icon: Option<(&str, &str)>,
+                        dot: Option<Color32>,
+                        text: &str,
+                        ink: Color32,
+                        fill: Color32| {
+            let tw = text_width(painter, text, 11.5);
+            let lead = if icon.is_some() || dot.is_some() {
+                16.0
+            } else {
+                0.0
+            };
+            let w = 10.0 + lead + tw + 10.0;
+            if cx + w > ix1 {
+                return;
+            }
+            let r = Rect::from_min_size(pos2(cx, chip_y), vec2(w, 22.0));
+            painter.rect_filled(r, CornerRadius::same(11), fill);
+            if let Some(c) = dot {
+                painter.circle_filled(pos2(r.left() + 13.0, r.center().y), 3.0, c);
+            }
+            if let Some((key, svg)) = icon {
+                paint_icon(
+                    ui,
+                    painter,
+                    key,
+                    svg,
+                    ink,
+                    Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(12.0, 12.0)),
+                    2.0,
+                );
+            }
+            text_mid(
+                painter,
+                r.left() + 10.0 + lead,
+                r.center().y,
+                &[(text, 11.5, ink)],
+                tw + 2.0,
+                false,
+            );
+            cx += w + 6.0;
+        };
         let dot = match item.status {
             Status::Downloading => p.accent,
             Status::Stopped => p.warn,
@@ -721,112 +772,186 @@ impl Progress {
             Status::Complete => p.ok,
             Status::Queued => p.ink3,
         };
-        painter.circle_filled(pos2(col[1] + 3.0, cy), 3.0, dot);
         let status_t = calm_ellipsis(status);
-        text_mid(
-            painter,
-            col[1] + 12.0,
-            cy,
-            &[(status_t.as_str(), 12.0, p.ink)],
-            ix1 - col[1] - 12.0,
-            false,
-        );
-        ry += rh;
+        chip(None, Some(dot), &status_t, p.ink, alpha(dot, 0.14));
+        match item.resumable {
+            // i18n: Calm progress window: a chip: the server lets a stopped download continue
+            Some(true) => chip(
+                Some(("ok", IC_CHECK)),
+                None,
+                crate::i18n::t("Resumable"),
+                p.ok,
+                alpha(p.ok, 0.13),
+            ),
+            // i18n: Calm progress window: a chip: the server doesn't let a stopped download continue
+            Some(false) => chip(None, None, crate::i18n::t("Can’t resume"), p.ink2, p.line),
+            None => {}
+        }
+        let seen = snap
+            .and_then(|s| s.server.as_ref())
+            .map(crate::whereis::Seen::from)
+            .or_else(|| item.server.clone());
+        if let Some(why) = item.video_helper() {
+            chip(
+                Some(("srv", IC_GLOBE)),
+                None,
+                &helper_line(&why),
+                p.ink2,
+                p.line,
+            );
+        } else if item.torrent.is_none()
+            && item.gallery.is_none()
+            && let Some(ms) = seen.as_ref().and_then(|s| s.rtt_ms)
+        {
+            // i18n: Calm progress window: a chip: how long the server takes to answer; {n} is milliseconds
+            let t = crate::i18n::fmt(
+                crate::i18n::t("Server {n} ms away"),
+                &[("n", &ms.max(1).to_string())],
+            );
+            chip(Some(("srv", IC_GLOBE)), None, &t, p.ink2, p.line);
+        }
+        let mut ry = chip_y + 22.0 + 12.0;
         if explained(item) {
-            // The reason takes the rows of the sizes and times, which say nothing then.
-            lines.push(ry);
+            // The reason takes the place of the numbers, which say nothing then.
+            painter.line_segment([pos2(ix0, ry), pos2(ix1, ry)], Stroke::new(1.0, p.line));
             let why = crate::i18n::sentence_start(item.error.as_deref().unwrap_or_default());
             let mut job =
-                egui::text::LayoutJob::simple(why.to_string(), font(12.0), p.ink, ix1 - col[1]);
+                egui::text::LayoutJob::simple(why.to_string(), font(12.0), p.ink, ix1 - ix0);
             job.wrap.max_rows = 4;
             let g = painter.layout_job(job);
-            let h = g.size().y + 8.0;
-            painter.galley(pos2(col[1], ry + 4.0), g, p.ink);
+            let h = g.size().y + 16.0;
+            painter.galley(pos2(ix0, ry + 8.0), g, p.ink);
             ry += h;
         } else {
-            let size = item.size.map_or_else(|| "—".to_owned(), size_text);
-            let got = size_text(item.downloaded);
+            // The numbers: four tiles, each a heading, the figure (its unit faint) and a line.
+            painter.line_segment([pos2(ix0, ry), pos2(ix1, ry)], Stroke::new(1.0, p.line));
+            let split = |t: String| -> (String, String) {
+                match t.rsplit_once(' ') {
+                    Some((n, u)) if n.chars().any(|c| c.is_ascii_digit()) => {
+                        (n.to_owned(), format!(" {u}"))
+                    }
+                    _ => (t, String::new()),
+                }
+            };
             let pct = item
                 .fraction()
-                .map(|f| format!(" ({:.2}%)", f * 100.0))
+                .map(|f| format!("{:.1}%", f * 100.0))
                 .unwrap_or_default();
-            let rate = if item.status == Status::Downloading && !item.past_last_byte() {
+            let size = item.size.map_or_else(|| "—".to_owned(), size_text);
+            let downloading = item.status == Status::Downloading && !item.past_last_byte();
+            let (rate, rate_sub) = if downloading {
                 let r = format!("{} MB/s", mb(item.rate()));
-                match self.limit {
-                    Some(l) => l.after(&r),
-                    None => r,
+                let sub = self.limit.map(|l| l.after("")).unwrap_or_default();
+                (
+                    r,
+                    sub.trim()
+                        .trim_start_matches('(')
+                        .trim_end_matches(')')
+                        .to_owned(),
+                )
+            } else {
+                ("—".to_owned(), String::new())
+            };
+            let left = item.seconds_left();
+            let left_t = left.map_or_else(|| "—".to_owned(), eta);
+            let by = match (downloading, left) {
+                (true, Some(s)) => {
+                    use chrono::Timelike;
+                    let at = crate::clock::now()
+                        + chrono::Duration::seconds(s.clamp(0.0, 86_400.0 * 30.0) as i64);
+                    crate::i18n::fmt(
+                        crate::i18n::t("done by {time}"),
+                        &[("time", &crate::regional::clock_time(at.hour(), at.minute()))],
+                    )
                 }
+                _ => String::new(),
+            };
+            // i18n: Calm progress window: under the downloaded size, "3.6% of 700 MB"
+            let of = if item.size.is_some() {
+                crate::i18n::fmt(
+                    crate::i18n::t("{pct} of {size}"),
+                    &[("pct", &pct), ("size", &size)],
+                )
             } else {
-                "—".to_owned()
+                String::new()
             };
-            let left = item.seconds_left().map_or_else(|| "—".to_owned(), eta);
-            let (res, res_c) = match item.resumable {
-                Some(true) => (crate::i18n::t("Yes"), p.ok),
-                Some(false) => (crate::i18n::t("No"), p.ink2),
-                None => ("—", p.ink3),
-            };
-            let seen = snap
-                .and_then(|s| s.server.as_ref())
-                .map(crate::whereis::Seen::from)
-                .or_else(|| item.server.clone());
-            let server: Option<(String, String)> = if let Some(why) = item.video_helper() {
-                Some((helper_line(&why), String::new()))
-            } else if item.torrent.is_none() && item.gallery.is_none() {
-                let (host, _) = crate::app::calm::host_and_path(item.file_address().as_str());
-                let ms = seen
-                    .as_ref()
-                    .and_then(|s| s.rtt_ms)
-                    .map(|ms| format!(" · {} ms", ms.max(1)))
-                    .unwrap_or_default();
-                Some((host, ms))
+            let conns = snap
+                .map(|s| s.connections.iter().filter(|c| c.speed > 0).count())
+                .unwrap_or(0);
+            let conns_t = if downloading && conns > 0 {
+                crate::i18n::tn(conns as u64, "{n} connection", "{n} connections")
             } else {
-                None
+                rate_sub.clone()
             };
-            let cells: [[Cell; 2]; 3] = [
-                [
-                    (crate::i18n::t("File size"), vec![(size.as_str(), p.ink)]),
-                    (
-                        crate::i18n::t("Downloaded"),
-                        vec![(got.as_str(), p.ink), (pct.as_str(), p.ink3)],
-                    ),
-                ],
-                [
-                    // i18n: Calm progress window: label before the download's speed
-                    (crate::i18n::t("Speed"), vec![(rate.as_str(), p.ink)]),
-                    (crate::i18n::t("Time left"), vec![(left.as_str(), p.ink)]),
-                ],
-                [
-                    // i18n: Calm progress window: label: whether the server lets a stopped download continue (Yes / No)
-                    (crate::i18n::t("Resumable"), vec![(res, res_c)]),
-                    match &server {
-                        Some((a, b)) => (
-                            crate::i18n::t("Server"),
-                            vec![(a.as_str(), p.ink), (b.as_str(), p.ink3)],
-                        ),
-                        None => ("", Vec::new()),
+            let tiles: [(&str, (String, String), String, Color32); 4] = [
+                (
+                    crate::i18n::t("Downloaded"),
+                    split(size_text(item.downloaded)),
+                    of,
+                    p.ink,
+                ),
+                (
+                    crate::i18n::t("Speed"),
+                    split(rate),
+                    if rate_sub.is_empty() {
+                        conns_t
+                    } else {
+                        rate_sub
                     },
-                ],
+                    if downloading { p.accent_text } else { p.ink },
+                ),
+                (crate::i18n::t("Time left"), split(left_t), by, p.ink),
+                (
+                    crate::i18n::t("File size"),
+                    split(size),
+                    String::new(),
+                    p.ink,
+                ),
             ];
-            for row in &cells {
-                lines.push(ry);
-                let cy = ry + rh / 2.0;
-                for (k, (l, v)) in row.iter().enumerate() {
-                    if l.is_empty() {
-                        continue;
-                    }
-                    label(cy, col[k * 2], l);
-                    let parts: Vec<(&str, f32, Color32)> =
-                        v.iter().map(|(t, c)| (*t, 12.0, *c)).collect();
-                    text_mid(painter, col[k * 2 + 1], cy, &parts, fr, false);
+            let tw = (ix1 - ix0) / 4.0;
+            let ty = ry + 12.0;
+            for (k, (head, (num, unit), sub, ink)) in tiles.iter().enumerate() {
+                let tx = ix0 + k as f32 * tw;
+                if k > 0 {
+                    painter.line_segment(
+                        [pos2(tx - 1.0, ty + 2.0), pos2(tx - 1.0, ty + 50.0)],
+                        Stroke::new(1.0, p.line),
+                    );
                 }
-                ry += rh;
+                let lx = tx + if k > 0 { 12.0 } else { 0.0 };
+                let room = tw - if k > 0 { 16.0 } else { 6.0 };
+                crate::app::calm::tracked(
+                    painter,
+                    lx,
+                    ty + 6.0,
+                    &head.to_uppercase(),
+                    font(10.0),
+                    p.ink3,
+                    0.08,
+                );
+                text_mid(
+                    painter,
+                    lx,
+                    ty + 26.0,
+                    &[(num.as_str(), 17.0, *ink), (unit.as_str(), 11.5, p.ink3)],
+                    room,
+                    true,
+                );
+                if !sub.is_empty() {
+                    text_mid(
+                        painter,
+                        lx,
+                        ty + 45.0,
+                        &[(sub.as_str(), 11.0, p.ink3)],
+                        room,
+                        false,
+                    );
+                }
             }
+            ry = ty + 58.0;
         }
         let card = Rect::from_min_max(pos2(x0, y), pos2(x1, ry + 2.0));
         painter.set(bg, card_shape(p, card, 12));
-        for l in lines {
-            painter.line_segment([pos2(ix0, l), pos2(ix1, l)], Stroke::new(1.0, p.line));
-        }
         card.bottom()
     }
 

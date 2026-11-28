@@ -450,7 +450,7 @@
 #. text in preview.rs
 #. label in the preview pane: when the download was added to the list
 	Added:	Added:
-#. text in the Batch download window; text in the Options window; text in a dialog box; label in the Options window; text in a download's progress window; text in a download's progress window in the Calm layout
+#. text in the Batch download window; text in the Options window; text in a dialog box; label in the Options window; text in a download's progress window
 #. noun: the web address (URL)
 #. column title: the web address (URL)
 	Address	Address
@@ -844,6 +844,9 @@
 	Cannot read the file: {error}	Cannot read the file: {error}
 #. text in errors.rs
 	cannot resume: {detail}	cannot resume: {detail}
+#. text in a download's progress window in the Calm layout
+#. Calm progress window: a chip: the server doesn't let a stopped download continue
+	Can’t resume	Can’t resume
 #. text in the Options window; group box title in the Options window
 	Capture downloads from the following browsers:	Capture downloads from the following browsers:
 #. text in extension.rs
@@ -3077,7 +3080,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Niue	Niue
-#. button in a dialog box; text in a download's progress window; text in a download's progress window in the Calm layout
+#. button in a dialog box; text in a download's progress window
 	No	No
 #. text in the Options window
 #. Options → Accounts: the title in the empty list of debrid service accounts
@@ -3836,7 +3839,6 @@
 #. {result} = how the last attempt ended (a status or an error message)
 	Result: {result}	Result: {result}
 #. text in a download's progress window in the Calm layout
-#. Calm progress window: label: whether the server lets a stopped download continue (Yes / No)
 	Resumable	Resumable
 #. text in a download's progress window; text in the Calm interface's main window
 #. verb: continue the download
@@ -4019,9 +4021,12 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Serbia	Serbia
-#. text in the Options window; text in a dialog box; text in a download's progress window; text in a download's progress window in the Calm layout
+#. text in the Options window; text in a dialog box; text in a download's progress window
 #. label before where a download's server is (its country and round trip)
 	Server	Server
+#. text in a download's progress window in the Calm layout
+#. {n} = a number (keep the braces as they are)
+	Server {n} ms away	Server {n} ms away
 #. text in the Options window; text in a download's Properties window
 	Server:	Server:
 #. text in the Options window
@@ -4319,7 +4324,6 @@
 #. a country's name (where a download's server is)
 	Spain	Spain
 #. text in a download's progress window in the Calm layout; text in the Calm interface's main window
-#. Calm progress window: label before the download's speed
 	Speed	Speed
 #. text in a download's progress window in the Calm layout
 #. Calm progress window: tab with this download's speed limit
@@ -5760,7 +5764,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Yemen	Yemen
-#. button in a dialog box; text in the Options window; text in a download's progress window; text in a download's progress window in the Calm layout
+#. button in a dialog box; text in the Options window; text in a download's progress window
 	Yes	Yes
 #. button in helpers.rs
 #. the first start's helpers: download every missing helper (yt-dlp, ffmpeg, Node.js) at once (the recommended answer)
@@ -6069,6 +6073,9 @@
 #. text in the Link grabber window
 #. Link grabber's Source line: a gated Hugging Face repository ({package}: "owner/name"), whose files download only for an account that accepted its terms: where to give the account's access token (Options → Sites Logins, keep the names as the Options window shows them)
 	{package} is gated: accept its terms on Hugging Face, then add your access token in Options → Sites Logins (site huggingface.co, the token as its password)	{package} is gated: accept its terms on Hugging Face, then add your access token in Options → Sites Logins (site huggingface.co, the token as its password)
+#. text in a download's progress window in the Calm layout
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+	{pct} of {size}	{pct} of {size}
 #. text in the download list (sizes, speeds, status)
 #. a torrent's status while the user's debrid service downloads it, before MDM gets its files; {service} the service ("Real-Debrid"), {percent} how far it is ("45%")
 	{percent} at {service}	{percent} at {service}
