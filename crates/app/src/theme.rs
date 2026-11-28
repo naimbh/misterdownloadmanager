@@ -254,13 +254,13 @@ pub fn follow_system(ctx: &egui::Context) -> bool {
 
 /// Calm's text weight: the prototype's Geist, as a browser on the Mac draws it, is a little
 /// heavier than plain coverage on a light surface, so Calm's light mode lifts the glyphs' edges
-/// (gamma 0.6, matched by measuring the ink of the prototype's and Calm's text). Dark mode and
+/// (gamma 0.75, matched by measuring the ink of the prototype's and Calm's text). Dark mode and
 /// Classic keep [`apply_mode`]'s rendering. Run each frame; changes the atlas only on a change.
 pub fn calm_text_weight(ctx: &egui::Context, calm: bool) {
     let tf = if dark_surface() {
         egui::epaint::FontColorTransferFunction::DARK_MODE_DEFAULT
     } else if calm {
-        egui::epaint::FontColorTransferFunction::Gamma(0.6)
+        egui::epaint::FontColorTransferFunction::Gamma(0.75)
     } else {
         egui::epaint::FontColorTransferFunction::LIGHT_MODE_DEFAULT
     };
@@ -2124,8 +2124,12 @@ fn font_definitions(code: &str, all: bool) -> egui::FontDefinitions {
             &include_bytes!("../assets/fonts/geist/Geist-SemiBold.ttf")[..],
         ),
     ] {
-        defs.font_data
-            .insert(key.into(), std::sync::Arc::new(font_data(bytes.to_vec())));
+        // Unhinted, as a browser on the Mac draws it: hinting snapped the stems to pixels, which
+        // made the letters narrower and harder-edged than the prototype's.
+        let mut data = font_data(bytes.to_vec());
+        data.tweak.hinting = Some(false);
+        data.tweak.subpixel_binning = Some(true);
+        defs.font_data.insert(key.into(), std::sync::Arc::new(data));
         let mut list = vec![key.to_owned()];
         if let Some(ui) = defs.families.get(&egui::FontFamily::Proportional) {
             list.extend(ui.iter().cloned());
@@ -2245,7 +2249,11 @@ pub fn set_smooth_text(ctx: &egui::Context, on: bool) {
 /// macOS keep egui's defaults.
 #[cfg(windows)]
 fn sharp_text(defs: &mut egui::FontDefinitions) {
-    for data in defs.font_data.values_mut() {
+    // Not Calm's Geist: it is drawn unhinted, as the prototype is.
+    for (key, data) in defs.font_data.iter_mut() {
+        if key.starts_with("geist") {
+            continue;
+        }
         let data = std::sync::Arc::make_mut(data);
         data.tweak.hinting_target =
             egui::epaint::text::HintingTarget::Smooth(egui::epaint::text::SmoothHinting {
