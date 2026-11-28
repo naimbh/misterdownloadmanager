@@ -493,84 +493,6 @@ fn close(ctx: &egui::Context) {
     ctx.data_mut(|d| d.remove::<Id>(key));
 }
 
-/// A drop-down list: the choice made, its icon, and a chevron; a click (or Alt+Down) lists the
-/// choices under it. Returns the choice picked.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn select(
-    ui: &mut Ui,
-    p: &Pal,
-    rc: Rect,
-    id: Id,
-    items: &[Choice],
-    at: Option<usize>,
-    enabled: bool,
-    label: &str,
-) -> Option<usize> {
-    let sense = if enabled {
-        Sense::click()
-    } else {
-        Sense::hover()
-    };
-    let resp = ui.interact(rc, id, sense);
-    let current = at.and_then(|i| items.get(i));
-    resp.widget_info(|| {
-        egui::WidgetInfo::labeled(
-            egui::Role::ComboBox,
-            enabled,
-            current.map_or(label, |c| c.label.as_str()),
-        )
-    });
-    let open = is_open(ui.ctx(), id);
-    field_frame(ui, p, rc, enabled, open || resp.has_focus(), false);
-    let painter = ui.painter().clone();
-    let mut x = rc.left() + 11.0;
-    if let Some((key, svg, ink)) = current.and_then(|c| c.icon) {
-        paint_icon(
-            ui,
-            &painter,
-            key,
-            svg,
-            ink,
-            Rect::from_center_size(pos2(x + 7.0, rc.center().y), vec2(15.0, 15.0)),
-            1.8,
-        );
-        x += 23.0;
-    }
-    let ink = if enabled { p.ink } else { p.ink3 };
-    if let Some(c) = current {
-        text_mid(
-            &painter,
-            x,
-            rc.center().y,
-            &[(c.label.as_str(), 13.0, ink)],
-            rc.right() - 30.0 - x,
-            false,
-        );
-    }
-    paint_icon(
-        ui,
-        &painter,
-        "sheet-chevron",
-        IC_CHEVRON,
-        if enabled { p.ink2 } else { p.ink3 },
-        Rect::from_center_size(pos2(rc.right() - 15.0, rc.center().y), vec2(13.0, 13.0)),
-        2.0,
-    );
-    let keys = enabled
-        && resp.has_focus()
-        && ui.input_mut(|i| {
-            i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowDown)
-                || i.consume_key(egui::Modifiers::NONE, egui::Key::Space)
-        });
-    if enabled && (resp.clicked() || keys) {
-        toggle(ui.ctx(), id);
-    }
-    if !is_open(ui.ctx(), id) {
-        return None;
-    }
-    list(ui, p, rc, id, items, at, "", rc)
-}
-
 /// The list of `items` under `anchor` (over it where the window has no room below), while list
 /// `id` is open: the one clicked, or None. `own` is the control that opened it (a click on it
 /// isn't a click away). Escape, a click away or a pick closes it.
@@ -728,6 +650,3 @@ pub(crate) fn list(
     }
     chosen
 }
-
-/// The folder icon's drawing.
-pub(crate) const IC_FOLDER: &str = crate::app::calm::ic::FOLDER;

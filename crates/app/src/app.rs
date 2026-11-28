@@ -1615,6 +1615,9 @@ pub struct App {
     /// File downloads' smoothed speed, when measured, and the global limiter's byte count
     /// then (`file_speed`).
     file_speed: (f64, Instant, u64),
+    /// A download's speed as last seen while some ran (bytes a second): the Calm Download File
+    /// Info's estimate.
+    recent_speed: Option<f64>,
     /// A blocklist is being fetched (torrents::refresh_blocklist).
     blocklist_busy: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The public tracker list, as last fetched (#1776, torrents::PublicTrackers).
@@ -2461,6 +2464,7 @@ impl App {
             torrent_cap: (None, Instant::now()),
             global_cap: None,
             file_speed: (0.0, Instant::now(), 0),
+            recent_speed: None,
             blocklist_busy: Default::default(),
             public_trackers: Default::default(),
             torrents_started: false,
@@ -2966,7 +2970,8 @@ impl App {
             self.start(id, true);
         } else {
             // "Download Later": the main download queue (IDM's default), or the one picked.
-            self.queue_later(vec![id], self.settings.queue_panel_later);
+            // Tonight is the main queue's.
+            self.queue_later(vec![id], self.settings.queue_panel_later && !fi.tonight());
         }
         self.dirty = true;
     }
@@ -3016,9 +3021,25 @@ impl App {
         if matches!(start, Start::Now) {
             self.start(id, true);
         } else {
-            self.queue_later(vec![id], self.settings.queue_panel_later);
+            self.queue_later(vec![id], self.settings.queue_panel_later && !fi.tonight());
         }
         self.dirty = true;
+    }
+
+    /// Calm's Download File Info → Start → Tonight: the main queue starts every day at 01:00
+    /// when it has no start time of its own (the Scheduler's start time, as set there).
+    fn start_tonight(&mut self) {
+        let Some(q) = self.queues.first_mut() else {
+            return;
+        };
+        if q.schedule.start_at.is_none() {
+            q.schedule.start_at = Some((1, 0, 0));
+            q.schedule.once = None;
+            if !q.schedule.days.iter().any(|d| *d) {
+                q.schedule.days = [true; 7];
+            }
+            self.dirty = true;
+        }
     }
 
     /// Options → Downloads → "Start downloading immediately while displaying Download File    /// Info": once the address answered (name and size known) and its folder exists, the
@@ -3112,7 +3133,7 @@ impl App {
             self.stop(id);
         }
         if !now {
-            self.queue_later(vec![id], self.settings.queue_panel_later);
+            self.queue_later(vec![id], self.settings.queue_panel_later && !fi.tonight());
         }
         self.dirty = true;
     }
@@ -14909,6 +14930,20 @@ impl App {
         // Each Download File Info window open (#1741), in the order they opened: each answers
         // for its own address.
         let mut still_open = Vec::new();
+        // A recent speed per download, for the Calm window's estimate: the running ones'
+        // average, the last seen once none runs.
+        if !self.file_infos.is_empty() {
+            let (sum, n) = self
+                .items
+                .iter()
+                .filter_map(|i| i.live.as_ref())
+                .map(|l| l.speed.average())
+                .filter(|v| *v > 0.0)
+                .fold((0.0, 0u32), |(s, n), v| (s + v, n + 1));
+            if n > 0 {
+                self.recent_speed = Some(sum / f64::from(n));
+            }
+        }
         for mut fi in std::mem::take(&mut self.file_infos) {
             self.start_early(&mut fi);
             // The downloads waiting for a window (a browser selection's arrive one by one, more
@@ -14920,6 +14955,8 @@ impl App {
                 self.zip_preview_asked = None;
             }
             fi.calm = self.settings.interface == "calm";
+            fi.connections = self.settings.max_connections;
+            fi.speed = self.recent_speed;
             let out = fi.show(ctx, &mut self.icons);
             if std::mem::take(&mut fi.new_category) {
                 self.category_for_file_info = Some(fi.nth);
@@ -14978,11 +15015,19 @@ impl App {
                         self.after_stop.push((id, None));
                     }
                     self.add_zip_pick(&fi, start);
+                    if fi.tonight() {
+                        self.start_tonight();
+                    }
                 }
-                Outcome::Done(start) => match fi.early {
-                    Some(id) => self.adopt_early(&fi, id, start),
-                    None => self.add(&mut fi, start),
-                },
+                Outcome::Done(start) => {
+                    match fi.early {
+                        Some(id) => self.adopt_early(&fi, id, start),
+                        None => self.add(&mut fi, start),
+                    }
+                    if fi.tonight() {
+                        self.start_tonight();
+                    }
+                }
             }
         }
         // Any opened meanwhile come after them.

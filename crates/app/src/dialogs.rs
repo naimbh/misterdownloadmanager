@@ -1545,6 +1545,12 @@ pub struct FileInfo {
     cert_ask: Option<(String, mdm_engine::CertInfo)>,
     /// Drawn in the Calm design (View → Interface → Calm, `calm_add.rs`); the app sets it.
     pub calm: bool,
+    /// The Calm window's Start: Now (0), Tonight (1) or After others (2); Download does it.
+    when: u8,
+    /// Connections per download and a recent download speed (bytes a second), for the Calm
+    /// window's estimate at its foot. The app sets them each frame.
+    pub connections: u32,
+    pub speed: Option<f64>,
 }
 
 /// How `FileInfo`'s background probe failed (#1964).
@@ -1665,7 +1671,16 @@ impl FileInfo {
             new_allowed_certs: Vec::new(),
             cert_ask: None,
             calm: false,
+            when: 0,
+            connections: 8,
+            speed: None,
         }
+    }
+
+    /// Calm's Start → Tonight was chosen: the download goes to the main queue, which starts at
+    /// night when it has no start time of its own (`App::start_tonight`).
+    pub fn tonight(&self) -> bool {
+        self.calm && self.when == 1
     }
 
     /// Its window, to bring it to the front (the same address handed over again, #1741).

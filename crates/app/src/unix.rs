@@ -7037,6 +7037,54 @@ pub fn macos_unified_titlebar_of(title: &str, on: bool) -> bool {
     }
 }
 
+/// macOS: the window titled `title` with its window buttons (close, minimize, zoom) shown or
+/// hidden: a Calm sheet that draws its own × hides them. Returns whether the window was found.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_window_buttons_of(title: &str, shown: bool) -> bool {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyObject, Bool};
+    let title = objc2_foundation::NSString::from_str(title);
+    // SAFETY: on the main thread (`ns_app`); reads and sets the window's own buttons.
+    unsafe {
+        let Some(app) = ns_app() else {
+            return false;
+        };
+        let windows: *mut AnyObject = msg_send![app, windows];
+        if windows.is_null() {
+            return false;
+        }
+        let count: usize = msg_send![windows, count];
+        for i in 0..count {
+            let win: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            if win.is_null() {
+                continue;
+            }
+            let t: *mut AnyObject = msg_send![win, title];
+            if t.is_null() {
+                continue;
+            }
+            let same: Bool = msg_send![t, isEqualToString: &*title];
+            if !same.as_bool() {
+                continue;
+            }
+            // NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton.
+            for kind in 0usize..3 {
+                let b: *mut AnyObject = msg_send![win, standardWindowButton: kind];
+                if b.is_null() {
+                    continue;
+                }
+                let hidden: Bool = msg_send![b, isHidden];
+                if hidden.as_bool() == shown {
+                    let _: () = msg_send![b, setHidden: Bool::new(!shown)];
+                }
+            }
+            return true;
+        }
+        false
+    }
+}
+
 /// Elsewhere the volume has no name Calm shows: it says "Download disk".
 #[cfg(not(target_os = "macos"))]
 pub fn volume_name(_dir: &Path) -> Option<String> {

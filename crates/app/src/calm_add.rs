@@ -1,32 +1,37 @@
 //! New download in the Calm design (View → Interface → Calm): Download File Info and Enter new
-//! address to download drawn as Calm sheets, each still its own window. The same fields as the
-//! classic windows, bound to the same state and giving the same answers: only the drawing is
-//! their own.
+//! address to download drawn as Calm sheets, each still its own window, bound to the same state
+//! as the classic windows. Download File Info is the prototype's New download sheet: Save to (the
+//! category's folder, or one picked), Name and Start (now, tonight, after the others); the
+//! address, description and server are left to Details.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use egui::{Color32, Id, Pos2, Rect, Ui, pos2, vec2};
+use egui::{Color32, CornerRadius, Id, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-use super::{AddUrl, FILE_INFO, FileInfo, NewUrl, Outcome, Start, display_path, resolve_path};
-use super::{dialog_size, window, window_nth};
-use crate::app::calm::{Pal, ic, pal, text_mid, tip, type_color};
+use super::{AddUrl, FILE_INFO, FileInfo, NewUrl, Outcome, Start, display_path};
+use super::{window, window_nth};
+use crate::app::calm::{
+    Pal, Weight, alpha, bold, bytes, eta, font, ic, line_galley_in, line_galley_w, paint_file_icon,
+    paint_icon, pal, text_mid, text_width, tip, type_color,
+};
 use crate::calm_form::{
-    self as sheet, CTL_H, Choice, FOOT_H, Header, IC_CHEVRON, IC_FOLDER, IC_PLUS, Kind, ROW_H,
-    Sheet,
+    self as sheet, CTL_H, Choice, FOOT_H, Header, IC_CHEVRON, IC_PLUS, Kind, ROW_H, Sheet,
 };
 use crate::model::Category;
 use crate::winui;
 
-/// Download File Info's width.
-const W: f32 = 500.0;
+/// Download File Info's width and height (the prototype's New download sheet).
+const W: f32 = 480.0;
+const H: f32 = 287.0;
 /// Enter new address's width.
 const ADD_W: f32 = 460.0;
-/// The Remember row's height (the switch's words and the folder under them).
-const REMEMBER_H: f32 = 46.0;
 /// A row of a switch alone.
 const SWITCH_H: f32 = 34.0;
-/// The Server row.
-const SERVER_H: f32 = 30.0;
+/// The "Download through" row, under Start.
+const THROUGH_H: f32 = 42.0;
+/// Where the rows' controls start, and their width.
+const CTL_X: f32 = 109.0;
+const CTL_W: f32 = 350.0;
 
 /// A category's icon in the lists: the Calm sidebar's, in its colour.
 pub(super) fn category_icon(p: &Pal, c: Category) -> (&'static str, &'static str, Color32) {
@@ -46,19 +51,237 @@ fn value_x(ui: &Ui, s: &Sheet, labels: &[&str]) -> f32 {
     s.left() + sheet::label_width(ui, labels, 82.0)
 }
 
+/// Save As cut before its file name: the folder with its last separator, and the name. A name
+/// emptied in the Name box leaves the separator, so the folder stays as it was.
+fn split_name(save_as: &str) -> (&str, &str) {
+    match save_as.rfind(std::path::is_separator) {
+        Some(i) => (&save_as[..=i], &save_as[i + 1..]),
+        None => ("", save_as),
+    }
+}
+
+/// A folder as Save to shows it: its last two parts ("Downloads / Programs").
+fn short_folder(dir: &Path) -> String {
+    let parts: Vec<String> = dir
+        .components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(s) => Some(s.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect();
+    if parts.is_empty() {
+        return dir.display().to_string();
+    }
+    parts[parts.len().saturating_sub(2)..].join(" / ")
+}
+
+/// The file's name at the top: semibold, letters drawn a little closer (the prototype's
+/// −0.01 em), cut with "…" past `max_w`.
+fn title_text(painter: &egui::Painter, x: f32, cy: f32, text: &str, ink: Color32, max_w: f32) {
+    let mut job = egui::text::LayoutJob::default();
+    let mut fmt = egui::TextFormat::simple(bold(14.0), ink);
+    fmt.extra_letter_spacing = -0.14;
+    job.append(text, 0.0, fmt);
+    job.wrap = egui::text::TextWrapping {
+        max_width: max_w.max(4.0),
+        max_rows: 1,
+        break_anywhere: true,
+        overflow_character: Some('…'),
+    };
+    let g = painter.layout_job(job);
+    painter.galley(pos2(x, (cy - g.size().y / 2.0).round()), g, ink);
+}
+
+/// A medium-weight label's width (the sheet's buttons).
+fn medium_w(painter: &egui::Painter, text: &str, size: f32) -> f32 {
+    line_galley_w(
+        painter,
+        &[(text, size, Color32::WHITE, Weight::Medium)],
+        f32::INFINITY,
+    )
+    .size()
+    .x
+}
+
+/// The soft box behind Save to and Name: an accent edge and ring while it has the keys.
+fn soft_frame(painter: &egui::Painter, p: &Pal, rc: Rect, focused: bool) {
+    painter.rect_filled(rc, CornerRadius::same(10), p.line);
+    if focused {
+        painter.rect_stroke(
+            rc,
+            CornerRadius::same(10),
+            Stroke::new(3.0, p.soft),
+            StrokeKind::Outside,
+        );
+        painter.rect_stroke(
+            rc,
+            CornerRadius::same(10),
+            Stroke::new(1.0, p.accent),
+            StrokeKind::Inside,
+        );
+    }
+}
+
+/// The foot's buttons: medium-weight words, the accent one, a frame or none (`kind`); `why` is
+/// said on hover while it is greyed.
+#[allow(clippy::too_many_arguments)]
+fn foot_button(
+    ui: &Ui,
+    p: &Pal,
+    rc: Rect,
+    id: Id,
+    label: &str,
+    kind: Kind,
+    enabled: bool,
+    why: Option<&str>,
+) -> egui::Response {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let resp = ui.interact(rc, id, sense);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
+    let hot = enabled && resp.hovered();
+    let down = hot && resp.is_pointer_button_down_on();
+    let painter = ui.painter();
+    let r = if down { rc.shrink(0.5) } else { rc };
+    let ink = match kind {
+        Kind::Primary => {
+            let fill = if hot {
+                p.accent.lerp_to_gamma(Color32::BLACK, 0.12)
+            } else {
+                p.accent
+            };
+            let fill = if enabled {
+                fill
+            } else {
+                fill.gamma_multiply(0.45)
+            };
+            painter.rect_filled(r, CornerRadius::same(8), fill);
+            if enabled {
+                Color32::WHITE
+            } else {
+                alpha(Color32::WHITE, 0.8)
+            }
+        }
+        Kind::Normal | Kind::Ghost => {
+            if hot {
+                painter.rect_filled(r, CornerRadius::same(8), p.line);
+            }
+            if kind == Kind::Normal {
+                painter.rect_stroke(
+                    r,
+                    CornerRadius::same(8),
+                    Stroke::new(1.0, p.line2),
+                    StrokeKind::Inside,
+                );
+            }
+            if !enabled {
+                p.ink3
+            } else if hot {
+                p.ink
+            } else {
+                p.ink2
+            }
+        }
+    };
+    let g = line_galley_w(
+        painter,
+        &[(label, 13.0, ink, Weight::Medium)],
+        r.width() - 12.0,
+    );
+    painter.galley(
+        pos2(
+            r.center().x - g.size().x / 2.0,
+            (r.center().y - g.size().y / 2.0).round(),
+        ),
+        g,
+        ink,
+    );
+    if resp.has_focus() {
+        painter.rect_stroke(
+            rc.expand(2.0),
+            CornerRadius::same(10),
+            Stroke::new(2.0, p.accent),
+            StrokeKind::Outside,
+        );
+    }
+    if !enabled
+        && resp.hovered()
+        && let Some(why) = why.filter(|w| !w.is_empty())
+    {
+        tip(ui, p, rc, why);
+    }
+    resp
+}
+
+/// A segmented control at `at` (its top left): the choices side by side in a soft track, the
+/// one chosen raised. Returns the choice clicked.
+fn segmented(ui: &Ui, p: &Pal, at: Pos2, id: Id, labels: &[&str], chosen: usize) -> Option<usize> {
+    let painter = ui.painter().clone();
+    let widths: Vec<f32> = labels
+        .iter()
+        .map(|l| text_width(&painter, l, 12.5) + 22.0)
+        .collect();
+    let track_w = widths.iter().sum::<f32>() + 2.0 * (labels.len() as f32 - 1.0) + 4.0;
+    let track = Rect::from_min_size(at, vec2(track_w, 30.1));
+    painter.rect_filled(track, CornerRadius::same(8), p.line);
+    let mut x = at.x + 2.0;
+    let mut clicked = None;
+    for (i, (label, w)) in labels.iter().zip(&widths).enumerate() {
+        let r = Rect::from_min_size(pos2(x, at.y + 2.0), vec2(*w, 26.1));
+        x += w + 2.0;
+        let resp = ui.interact(r, id.with(i), Sense::click());
+        let on = i == chosen;
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, label));
+        if on {
+            let shadow = egui::epaint::Shadow {
+                offset: [0, 1],
+                blur: 2,
+                spread: 0,
+                color: alpha(Color32::BLACK, 0.12),
+            };
+            painter.add(shadow.as_shape(r, CornerRadius::same(6)));
+            painter.rect_filled(r, CornerRadius::same(6), p.bg);
+        }
+        let ink = if on || resp.hovered() { p.ink } else { p.ink2 };
+        let g = line_galley_in(&painter, &[(label, 12.5, ink)], f32::INFINITY, false);
+        painter.galley(
+            pos2(
+                r.center().x - g.size().x / 2.0,
+                (r.center().y - g.size().y / 2.0).round(),
+            ),
+            g,
+            ink,
+        );
+        if resp.has_focus() {
+            painter.rect_stroke(
+                r.expand(1.0),
+                CornerRadius::same(7),
+                Stroke::new(2.0, p.accent),
+                StrokeKind::Outside,
+            );
+        }
+        if resp.clicked() {
+            clicked = Some(i);
+        }
+    }
+    clicked
+}
+
 impl FileInfo {
     /// The client height the Calm window needs.
     fn calm_height(&self) -> f32 {
-        let through = if self.through.is_some() {
-            SWITCH_H
+        H + if self.through.is_some() {
+            THROUGH_H
         } else {
             0.0
-        };
-        Sheet::head_room() + 4.0 + 4.0 * ROW_H + REMEMBER_H + through + SERVER_H + 6.0 + FOOT_H
+        }
     }
 
-    /// The window in the Calm design: what the classic one answers, from the same state.
-    /// `open_zip` is set when Preview is pressed.
+    /// The window in the Calm design: the prototype's New download sheet, from the same state
+    /// as the classic window. `open_zip` is set when Preview is pressed.
     pub(super) fn calm_window(
         &mut self,
         ctx: &egui::Context,
@@ -91,310 +314,285 @@ impl FileInfo {
         open_zip: &mut bool,
     ) -> Outcome<Start> {
         let nth = self.nth;
-        let own = |base: &str| nth.id(base);
         let title = crate::i18n::os_text(&nth.title("Download File Info"));
         let s = Sheet::of(ui, &title, o, size);
+        // The sheet draws its own × where the title bar is merged into it.
+        #[cfg(target_os = "macos")]
+        if s.merged {
+            crate::unix::macos_window_buttons_of(&title, false);
+        }
         // A list open as the frame began: Escape and Enter are its own.
         let was_open = sheet::list_open(ui.ctx());
+        let o = s.full.min;
+        let at = |x: f32, y: f32| pos2(o.x + x, o.y + y);
+        let painter = ui.painter().clone();
 
-        // ---- the header: the file, its size and where it comes from ----------------------
-        let name = Path::new(&self.save_as)
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        // ---- the header: the file, its size and where it comes from, × -------------------
+        if s.merged {
+            // Its empty part moves the window, as the title bar it stands in for.
+            let band = Rect::from_min_size(o, vec2(s.full.width(), 69.0));
+            let drag = ui.interact(band, Id::unique(("calm-fi-drag", nth.0)), Sense::drag());
+            if drag.drag_started() {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+            }
+        }
+        let (prefix, name) = split_name(&self.save_as);
+        let (prefix, name) = (prefix.to_owned(), name.to_owned());
+        let host = self.url.host_str().unwrap_or_default().to_owned();
+        let shown_name = if name.is_empty() { &host } else { &name };
+        paint_file_icon(
+            ui,
+            &painter,
+            Rect::from_min_size(at(23.5, 22.0), vec2(34.3, 40.0)),
+            shown_name,
+        );
+        let close_rc = Rect::from_min_size(at(433.0, 28.2), vec2(26.0, 26.0));
+        let tx = o.x + 73.0;
+        let tw = if s.merged {
+            close_rc.left() - 12.0 - tx
+        } else {
+            s.full.right() - 21.0 - tx
+        };
+        title_text(&painter, tx, o.y + 31.2, shown_name, p.ink, tw);
         let (size_text, size_ink) = match &self.info {
             None => ("…".to_owned(), p.ink3),
             Some(Ok(pi)) => (
-                pi.size
-                    .map_or(crate::i18n::t("unknown").to_owned(), dialog_size),
+                pi.size.map_or_else(
+                    || crate::i18n::t("unknown").to_owned(),
+                    |b| {
+                        let (n, u) = bytes(b);
+                        format!("{n} {u}")
+                    },
+                ),
                 p.ink2,
             ),
-            Some(Err(_)) => (crate::i18n::t("Error").to_owned(), p.bad),
+            // Why the look failed, in words (whole on hover, copied on a click).
+            Some(Err(reason)) => (reason.text().to_owned(), p.bad),
         };
-        let host = self.url.host_str().unwrap_or_default().to_owned();
-        let dot = if host.is_empty() { "" } else { "  ·  " };
-        let shown_name = if name.is_empty() {
-            host.as_str()
-        } else {
-            &name
-        };
-        let mut y = s.header(
-            ui,
-            p,
-            Header::File(shown_name),
-            shown_name,
-            &[(&size_text, size_ink), (dot, p.ink3), (&host, p.ink3)],
-        );
-
-        // ---- the rows ----------------------------------------------------------------------
-        let l_url = crate::i18n::t("URL");
-        // i18n: noun: label before the list of categories
-        let l_cat = crate::i18n::t("Category");
-        let l_save = crate::i18n::t("Save As");
-        // i18n: noun: label before a free-text box describing the file
-        let l_desc = crate::i18n::t("Description");
-        // i18n: label before where a download's server is (its country and round trip)
-        let l_server = crate::i18n::t("Server");
-        let x = value_x(ui, &s, &[l_url, l_cat, l_save, l_desc, l_server]);
-        let right = s.right();
-        let lw = x - s.left() - 8.0;
-
-        // URL: an edited address is the one downloaded.
-        let cy = y + ROW_H / 2.0;
-        sheet::label(ui, p, s.left(), cy, l_url, lw);
-        let url_rc = Rect::from_min_max(pos2(x, cy - CTL_H / 2.0), pos2(right, cy + CTL_H / 2.0));
-        let url_box = sheet::field(
-            ui,
-            p,
-            url_rc,
-            Id::unique(("calm-fi-url", nth.0)),
-            &mut self.url_text,
-            "",
-            true,
-            self.url_bad,
+        let dot = if host.is_empty() { "" } else { " · " };
+        let mw = text_mid(
+            &painter,
+            tx,
+            o.y + 52.4,
+            &[
+                (size_text.as_str(), 12.5, size_ink),
+                (dot, 12.5, p.ink2),
+                (host.as_str(), 12.5, p.ink2),
+            ],
+            tw,
             false,
-            0.0,
         );
-        if url_box.changed() {
-            self.url_edited(ui.ctx());
-        }
-        y += ROW_H;
-
-        // Category, and "+" for a new one (the app's category window).
-        let cy = y + ROW_H / 2.0;
-        sheet::label(ui, p, s.left(), cy, l_cat, lw);
-        let all = Category::all();
-        let choices: Vec<Choice> = all
-            .iter()
-            .map(|c| Choice {
-                label: c.shown(),
-                icon: Some(category_icon(p, *c)),
-            })
-            .collect();
-        let at = all.iter().position(|c| *c == self.category);
-        let plus = Rect::from_min_size(pos2(right - CTL_H, cy - CTL_H / 2.0), vec2(CTL_H, CTL_H));
-        let cat_rc = Rect::from_min_max(
-            pos2(x, cy - CTL_H / 2.0),
-            pos2((x + 240.0).min(plus.left() - 8.0), cy + CTL_H / 2.0),
-        );
-        let cat_id = Id::unique(("calm-fi-category", nth.0));
-        if winui::take_open_for_shot("category") && !sheet::is_open(ui.ctx(), cat_id) {
-            sheet::toggle(ui.ctx(), cat_id);
-        }
-        if let Some(i) = sheet::select(ui, p, cat_rc, cat_id, &choices, at, true, l_cat)
-            && let Some(c) = all.get(i)
-        {
-            self.set_category(*c);
-        }
-        let plus_rc = Rect::from_min_size(
-            pos2(cat_rc.right() + 6.0, cy - CTL_H / 2.0),
-            vec2(CTL_H, CTL_H),
-        );
-        if sheet::icon_button(
-            ui,
-            p,
-            plus_rc,
-            Id::unique(("calm-fi-add-category", nth.0)),
-            "sheet-plus",
-            IC_PLUS,
-            crate::i18n::t("Add category"),
-            true,
-        )
-        .clicked()
-        {
-            self.new_category = true;
-        }
-        y += ROW_H;
-
-        // Save As: its name is what one changes here; the folders saved to before in its
-        // list; Browse opens the system's Save dialog.
-        let cy = y + ROW_H / 2.0;
-        sheet::label(ui, p, s.left(), cy, l_save, lw);
-        let browse_rc =
-            Rect::from_min_size(pos2(right - CTL_H, cy - CTL_H / 2.0), vec2(CTL_H, CTL_H));
-        let save_rc = Rect::from_min_max(
-            pos2(x, cy - CTL_H / 2.0),
-            pos2(browse_rc.left() - 6.0, cy + CTL_H / 2.0),
-        );
-        let save = sheet::field(
-            ui,
-            p,
-            save_rc,
-            Id::unique(("calm-fi-save-as", nth.0)),
-            &mut self.save_as,
-            "",
-            true,
-            false,
-            false,
-            24.0,
-        );
-        if !self.focused {
-            save.request_focus();
-            self.focused = true;
-        }
-        if save.changed() {
-            self.typed();
-        }
-        let hist_id = Id::unique(("calm-fi-folders", nth.0));
-        let arrow =
-            Rect::from_center_size(pos2(save_rc.right() - 15.0, cy), vec2(24.0, CTL_H - 6.0));
-        // i18n: Calm Download File Info: tooltip of the arrow in Save As that lists the folders downloads were saved to before
-        let folders_t = crate::i18n::t("Folders saved to before");
-        if sheet::icon_button(
-            ui,
-            p,
-            arrow,
-            hist_id.with("arrow"),
-            "sheet-chevron",
-            IC_CHEVRON,
-            folders_t,
-            true,
-        )
-        .clicked()
-            || winui::combo_keys(ui, &save)
-        {
-            sheet::toggle(ui.ctx(), hist_id);
-        }
-        // Up / Down step through the folders saved to before (the file name stays).
-        let dir = Path::new(&self.save_as).parent().map(Path::to_path_buf);
-        let at = self
-            .folders
-            .iter()
-            .position(|f| dir.as_deref() == Some(resolve_path(f).as_path()));
-        if !sheet::is_open(ui.ctx(), hist_id)
-            && let Some(i) = winui::history_keys(ui, &save, self.folders.len(), at)
-        {
-            let folder = resolve_path(&self.folders[i]);
-            self.set_folder(&folder);
-            self.edited = true;
-        }
-        if sheet::is_open(ui.ctx(), hist_id) {
-            let shown: Vec<Choice> = self
-                .folders
-                .iter()
-                .map(|f| Choice {
-                    label: display_path(Path::new(f)),
-                    icon: Some(("cat-folder", ic::FOLDER, p.ink2)),
-                })
-                .collect();
-            if let Some(i) = sheet::list(
-                ui,
-                p,
-                save_rc,
-                hist_id,
-                &shown,
-                at,
-                crate::i18n::t("No folders yet"),
-                arrow,
-            ) {
-                let folder = PathBuf::from(&self.folders[i]);
-                self.set_folder(&folder);
+        if matches!(self.info, Some(Err(_))) {
+            let rc = Rect::from_min_size(pos2(tx, o.y + 43.4), vec2(mw, 18.0));
+            let resp = ui.interact(rc, Id::unique(("calm-fi-failed", nth.0)), Sense::click());
+            if resp.hovered() {
+                tip(ui, p, rc, &size_text);
+            }
+            if resp.clicked() {
+                ui.ctx().copy_text(size_text.clone());
             }
         }
-        if sheet::icon_button(
-            ui,
-            p,
-            browse_rc,
-            Id::unique(("calm-fi-browse", nth.0)),
-            "sheet-folder",
-            IC_FOLDER,
-            crate::i18n::t("Browse"),
-            true,
-        )
-        .clicked()
-        {
-            let dest = self.dest();
-            let dir = dest.parent().map(Path::to_path_buf).unwrap_or_default();
-            let name = dest
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let title = crate::i18n::t("Save As").to_owned();
-            let replaces = self.picked_replaces.clone();
-            winui::start_pick(ui.ctx(), &own("file-info-save-as"), move || {
-                let picked = winui::save_dialog(&title, &dir, &name).save_file()?;
-                let saved = winui::saved_name(&name, &picked);
-                replaces.store(
-                    winui::replaces_picked(&picked, &saved),
-                    std::sync::atomic::Ordering::Relaxed,
+        let mut close = false;
+        if s.merged {
+            let resp = ui.interact(
+                close_rc,
+                Id::unique(("calm-fi-close", nth.0)),
+                Sense::click(),
+            );
+            let close_t = crate::i18n::t("Close");
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, close_t));
+            let hot = resp.hovered();
+            if hot {
+                painter.rect_filled(close_rc, CornerRadius::same(7), p.line);
+            }
+            paint_icon(
+                ui,
+                &painter,
+                "sheet-x",
+                ic::CLOSE,
+                if hot { p.ink } else { p.ink3 },
+                Rect::from_center_size(close_rc.center() + vec2(1.0, 1.0), vec2(16.0, 16.0)),
+                1.7,
+            );
+            if resp.has_focus() {
+                painter.rect_stroke(
+                    close_rc.expand(1.0),
+                    CornerRadius::same(8),
+                    Stroke::new(2.0, p.accent),
+                    StrokeKind::Outside,
                 );
-                Some(saved)
-            });
+            }
+            close = resp.clicked();
         }
-        if let Some(path) = winui::picked(ui.ctx(), &own("file-info-save-as")) {
-            let replace = self
-                .picked_replaces
-                .load(std::sync::atomic::Ordering::Relaxed);
-            self.set_saved(&path, replace);
-        }
-        y += ROW_H;
 
-        // "Remember this path for … category", the category's folder under it.
-        let caption = crate::i18n::fmt(
-            crate::i18n::t("Remember this path for \"{category}\" category"),
-            &[("category", &self.folder_category().shown())],
-        );
-        let sw = Rect::from_min_size(pos2(x, y + 7.0), vec2(32.0, 19.0));
-        sheet::switch(
+        // ---- the rows ----------------------------------------------------------------------
+        // i18n: Calm Download File Info: label before the folder the file is saved to
+        let l_save = crate::i18n::t("Save to");
+        // i18n: Calm Download File Info: label before the file's name
+        let l_name = crate::i18n::t("Name");
+        // i18n: Calm Download File Info: label before when the download starts (Now, Tonight, After others)
+        let l_start = crate::i18n::t("Start");
+        let lw = CTL_X - 21.0 - 12.0;
+        sheet::label(ui, p, o.x + 21.0, o.y + 98.9, l_save, lw);
+        sheet::label(ui, p, o.x + 21.0, o.y + 146.7, l_name, lw);
+        sheet::label(ui, p, o.x + 21.0, o.y + 192.8, l_start, lw);
+
+        // Save to: the folder (its last two parts); its menu lists the categories (each with
+        // its folder), a new category and the system's folder picker.
+        let pick_rc = Rect::from_min_size(at(CTL_X, 81.4), vec2(CTL_W, 34.8));
+        let pick_id = Id::unique(("calm-fi-save-to", nth.0));
+        let pick = ui.interact(pick_rc, pick_id, Sense::click());
+        let dir = self
+            .dest()
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let folder_full = display_path(&dir);
+        pick.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::Role::ComboBox,
+                true,
+                format!("{l_save}: {folder_full}"),
+            )
+        });
+        if winui::take_open_for_shot("category") && !sheet::is_open(ui.ctx(), pick_id) {
+            sheet::toggle(ui.ctx(), pick_id);
+        }
+        let keys = pick.has_focus()
+            && ui.input_mut(|i| {
+                i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowDown)
+                    || i.consume_key(egui::Modifiers::NONE, egui::Key::Space)
+            });
+        if pick.clicked() || keys {
+            sheet::toggle(ui.ctx(), pick_id);
+        }
+        let menu_open = sheet::is_open(ui.ctx(), pick_id);
+        soft_frame(&painter, p, pick_rc, menu_open || pick.has_focus());
+        let cy = pick_rc.center().y;
+        paint_icon(
             ui,
-            p,
-            sw,
-            Id::unique(("calm-fi-remember", nth.0)),
-            &mut self.remember,
-            true,
-            &caption,
+            &painter,
+            "sheet-folder",
+            ic::FOLDER,
+            p.ink,
+            Rect::from_min_size(pos2(pick_rc.left() + 12.0, cy - 8.0), vec2(16.0, 16.0)),
+            1.7,
         );
-        let tx = sw.right() + 10.0;
-        let painter = ui.painter().clone();
+        let chev_x = pick_rc.right() - 16.0;
+        let folder_shown = short_folder(&dir);
         text_mid(
             &painter,
-            tx,
-            sw.center().y,
-            &[(caption.as_str(), 12.5, p.ink)],
-            right - tx,
+            pick_rc.left() + 37.0,
+            cy,
+            &[(folder_shown.as_str(), 13.0, p.ink)],
+            chev_x - 10.0 - (pick_rc.left() + 37.0),
             false,
         );
-        let folder = display_path(&self.folder_of(self.category));
-        let fw = text_mid(
-            &painter,
-            tx,
-            sw.center().y + 18.0,
-            &[(folder.as_str(), 11.5, p.ink3)],
-            right - tx,
-            false,
-        );
-        let folder_rc = Rect::from_min_size(pos2(tx, sw.center().y + 10.0), vec2(fw, 16.0));
-        let folder_resp = ui.interact(
-            folder_rc,
-            Id::unique(("calm-fi-folder", nth.0)),
-            egui::Sense::click(),
-        );
-        winui::name(&folder_resp, crate::i18n::t("Category folder"));
-        if folder_resp.hovered() {
-            tip(ui, p, folder_rc, &folder);
+        // The prototype's "⌄": a small open chevron, low in the box.
+        let c = pos2(chev_x - 0.4, cy + 3.7);
+        painter.add(egui::Shape::line(
+            vec![
+                c + vec2(-2.6, -1.5),
+                c + vec2(0.0, 1.1),
+                c + vec2(2.6, -1.5),
+            ],
+            Stroke::new(1.2, p.ink3),
+        ));
+        if pick.hovered() && !menu_open {
+            tip(ui, p, pick_rc, &folder_full);
         }
-        if folder_resp.clicked() {
-            ui.ctx().copy_text(folder.clone());
+        if menu_open {
+            let all = Category::all();
+            let mut choices: Vec<Choice> = all
+                .iter()
+                .map(|c| Choice {
+                    label: c.shown(),
+                    icon: Some(category_icon(p, *c)),
+                })
+                .collect();
+            choices.push(Choice {
+                // i18n: Calm Download File Info: Save to's menu item that opens the window to add a category
+                label: crate::i18n::t("New category…").to_owned(),
+                icon: Some(("sheet-plus", IC_PLUS, p.ink2)),
+            });
+            choices.push(Choice {
+                // i18n: Calm Download File Info: Save to's menu item that opens the system's folder picker
+                label: crate::i18n::t("Choose folder…").to_owned(),
+                icon: Some(("cat-folder", ic::FOLDER, p.ink2)),
+            });
+            let chosen = all.iter().position(|c| *c == self.category);
+            // Under the box, raised as far as the window needs to show every item at once.
+            let want = choices.len() as f32 * 28.0 + 10.0;
+            let top = (pick_rc.bottom() + 4.0)
+                .min(s.full.bottom() - 8.0 - want)
+                .max(s.full.top() + 8.0);
+            let anchor = Rect::from_min_max(
+                pos2(pick_rc.left(), top - 4.0 - pick_rc.height()),
+                pos2(pick_rc.right(), top - 4.0),
+            );
+            match sheet::list(ui, p, anchor, pick_id, &choices, chosen, "", pick_rc) {
+                Some(i) if i < all.len() => self.set_category(all[i]),
+                Some(i) if i == all.len() => self.new_category = true,
+                Some(_) => {
+                    let title = crate::i18n::t("Choose folder…").to_owned();
+                    let from = dir.clone();
+                    winui::start_pick(ui.ctx(), &nth.id("file-info-folder"), move || {
+                        winui::file_dialog(&title)
+                            .set_directory(&from)
+                            .pick_folder()
+                    });
+                }
+                None => {}
+            }
         }
-        y += REMEMBER_H;
+        if let Some(folder) = winui::picked(ui.ctx(), &nth.id("file-info-folder")) {
+            self.set_folder(&folder);
+        }
 
-        // Description.
-        let cy = y + ROW_H / 2.0;
-        sheet::label(ui, p, s.left(), cy, l_desc, lw);
-        let desc_rc = Rect::from_min_max(pos2(x, cy - CTL_H / 2.0), pos2(right, cy + CTL_H / 2.0));
-        sheet::field(
+        // Name: the file's name in Save As (its folder is Save to's).
+        let name_rc = Rect::from_min_size(at(CTL_X, 128.3), vec2(CTL_W, 36.8));
+        let name_id = Id::unique(("calm-fi-name", nth.0));
+        let focused = ui.ctx().memory(|m| m.has_focus(name_id));
+        soft_frame(&painter, p, name_rc, focused);
+        let inner = Rect::from_min_max(
+            pos2(name_rc.left() + 13.0, name_rc.top()),
+            pos2(name_rc.right() - 12.0, name_rc.bottom()),
+        );
+        let mut typed = name.clone();
+        let edit = egui::TextEdit::singleline(&mut typed)
+            .id(name_id)
+            .frame(egui::Frame::NONE)
+            .margin(egui::Margin::ZERO)
+            .font(font(13.0))
+            .text_color(p.ink)
+            .align(egui::Align2::LEFT_CENTER)
+            .desired_width(inner.width());
+        let name_box = ui.put(inner, edit);
+        winui::name(&name_box, l_name);
+        if name_box.changed() {
+            self.save_as = format!("{prefix}{typed}");
+            self.typed();
+        }
+
+        // Start: now, tonight (the main queue, started at night) or after the others queued.
+        let starts = [
+            // i18n: Calm Download File Info, Start: the download starts at once
+            crate::i18n::t("Now"),
+            // i18n: Calm Download File Info, Start: the download waits in the main queue, which starts at night
+            crate::i18n::t("Tonight"),
+            // i18n: Calm Download File Info, Start: the download waits in the main queue after the downloads already there
+            crate::i18n::t("After others"),
+        ];
+        if let Some(i) = segmented(
             ui,
             p,
-            desc_rc,
-            Id::unique(("calm-fi-description", nth.0)),
-            &mut self.description,
-            "",
-            true,
-            false,
-            false,
-            0.0,
-        );
-        y += ROW_H;
+            at(CTL_X, 177.7),
+            Id::unique(("calm-fi-start-when", nth.0)),
+            &starts,
+            usize::from(self.when),
+        ) {
+            self.when = i as u8;
+        }
 
         // Through a debrid account (#44): on, the service unlocks the link; off, the address
         // is downloaded directly. Either way it is looked up again.
@@ -404,7 +602,8 @@ impl FileInfo {
                 crate::i18n::t("Download through {service}"),
                 &[("service", &through)],
             );
-            let sw = Rect::from_min_size(pos2(x, y + 7.5), vec2(32.0, 19.0));
+            let cy = o.y + 213.2 + THROUGH_H / 2.0;
+            let sw = Rect::from_min_size(pos2(o.x + CTL_X, cy - 9.5), vec2(32.0, 19.0));
             if sheet::switch(
                 ui,
                 p,
@@ -420,57 +619,16 @@ impl FileInfo {
             text_mid(
                 &painter,
                 sw.right() + 10.0,
-                sw.center().y,
+                cy,
                 &[(caption.as_str(), 12.5, p.ink)],
-                right - sw.right() - 10.0,
+                s.full.right() - 21.0 - sw.right() - 10.0,
                 false,
             );
-            y += SWITCH_H;
         }
 
-        // Where the server is (#140), as the look saw it; why the look failed, in words.
-        let cy = y + SERVER_H / 2.0;
-        sheet::label(ui, p, s.left(), cy, l_server, lw);
-        match &self.info {
-            None => crate::whereis::line(ui, x, cy + 5.0, right, None, &own(FILE_INFO)),
-            Some(Ok(pi)) => {
-                if let Some(server) = &pi.server {
-                    let seen = crate::whereis::Seen::from(server);
-                    crate::whereis::line(ui, x, cy + 5.0, right, Some(&seen), &own(FILE_INFO));
-                } else {
-                    // i18n: Calm Download File Info, where the server is: nothing was asked of it (the browser had the answer)
-                    let t = crate::i18n::t("asked by the browser");
-                    text_mid(&painter, x, cy, &[(t, 12.5, p.ink3)], right - x, false);
-                }
-            }
-            Some(Err(reason)) => {
-                let text = reason.text().to_owned();
-                let w = text_mid(
-                    &painter,
-                    x,
-                    cy,
-                    &[(text.as_str(), 12.5, p.bad)],
-                    right - x,
-                    false,
-                );
-                let rc = Rect::from_min_size(pos2(x, cy - 9.0), vec2(w, 18.0));
-                let resp = ui.interact(
-                    rc,
-                    Id::unique(("calm-fi-failed", nth.0)),
-                    egui::Sense::click(),
-                );
-                if resp.hovered() {
-                    tip(ui, p, rc, &text);
-                }
-                if resp.clicked() {
-                    ui.ctx().copy_text(text);
-                }
-            }
-        }
-
-        // ---- the foot: Preview (a ZIP), Cancel, Download Later, Start Download ------------
+        // ---- the foot: the estimate (or Preview, for a ZIP), Cancel, Download -------------
         // Held back while the address or the file's name can't be downloaded to (an empty
-        // Save As, or a folder, made it the profile folder).
+        // name, or a folder, made it the profile folder).
         let name_bad = {
             let typed = self.save_as.trim();
             let dest = self.dest();
@@ -493,48 +651,33 @@ impl FileInfo {
         let blocked = if self.url_bad {
             Some(crate::i18n::t("Invalid address"))
         } else if name_bad {
-            Some(crate::i18n::t("Type the file's name in Save As"))
+            // i18n: Calm Download File Info: why Download is greyed while the Name box is empty
+            Some(crate::i18n::t("Type a name for the file"))
         } else {
             None
         };
-        let by = s.foot_y();
-        let start_t = crate::i18n::t("Start Download");
-        let later_t = crate::i18n::t("Download Later");
+        let bottom = s.full.bottom();
+        let by = bottom - 53.8;
+        let right = s.full.right() - 21.0;
+        // i18n: Calm Download File Info: the button that adds the download (and starts it, or queues it, as Start says)
+        let download_t = crate::i18n::t("Download");
         let cancel_t = crate::i18n::t("Cancel");
-        let start_rc = Rect::from_min_size(
-            pos2(right - sheet::button_w(ui, start_t), by),
-            vec2(sheet::button_w(ui, start_t), CTL_H),
-        );
-        let later_rc = Rect::from_min_size(
-            pos2(start_rc.left() - 8.0 - sheet::button_w(ui, later_t), by),
-            vec2(sheet::button_w(ui, later_t), CTL_H),
-        );
-        let cancel_w = sheet::button_w(ui, cancel_t);
-        let cancel_rc = Rect::from_min_size(
-            pos2(later_rc.left() - 4.0 - cancel_w, by),
-            vec2(cancel_w, CTL_H),
-        );
-        let start = sheet::button(
+        let dw = medium_w(&painter, download_t, 13.0) + 30.0;
+        let cw = medium_w(&painter, cancel_t, 13.0) + 30.0;
+        let download_rc = Rect::from_min_size(pos2(right - dw, by), vec2(dw, 32.8));
+        let cancel_rc =
+            Rect::from_min_size(pos2(download_rc.left() - 8.0 - cw, by), vec2(cw, 32.8));
+        let download = foot_button(
             ui,
             p,
-            start_rc,
+            download_rc,
             Id::unique(("calm-fi-start", nth.0)),
-            start_t,
+            download_t,
             Kind::Primary,
             blocked.is_none(),
             blocked,
         );
-        let later = sheet::button(
-            ui,
-            p,
-            later_rc,
-            Id::unique(("calm-fi-later", nth.0)),
-            later_t,
-            Kind::Normal,
-            blocked.is_none(),
-            blocked,
-        );
-        let cancel = sheet::button(
+        let cancel = foot_button(
             ui,
             p,
             cancel_rc,
@@ -544,17 +687,18 @@ impl FileInfo {
             true,
             None,
         );
+        let mut nx = o.x + 21.0;
         // A ZIP on a server that sends parts: its files to pick (#1775, Zip preview).
         if let Some(state) = zip_state {
             // i18n: verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
             let preview_t = crate::i18n::t("Preview");
-            let pw = sheet::button_w(ui, preview_t);
-            let prc = Rect::from_min_size(pos2(s.left(), by), vec2(pw, CTL_H));
+            let pw = (medium_w(&painter, preview_t, 13.0) + 30.0).ceil();
+            let prc = Rect::from_min_size(pos2(nx, by), vec2(pw, 32.8));
             let why = match state {
                 Ok(()) => None,
                 Err(why) => Some(why.as_str()),
             };
-            let preview = sheet::button(
+            let preview = foot_button(
                 ui,
                 p,
                 prc,
@@ -575,54 +719,79 @@ impl FileInfo {
             if preview.clicked() && state.is_ok() {
                 *open_zip = true;
             }
-            // The files picked in Zip preview: their number beside Preview, where they go on
-            // hover.
-            if let Some(c) = &self.zip_pick {
-                let n = crate::i18n::tn(c.files.len() as u64, "{n} file", "{n} files");
-                let nx = prc.right() + 10.0;
-                let w = text_mid(
-                    &painter,
-                    nx,
-                    prc.center().y,
-                    &[(n.as_str(), 12.0, p.ink3)],
-                    (cancel_rc.left() - 8.0 - nx).max(10.0),
-                    false,
-                );
-                let whole = crate::i18n::fmt(
-                    crate::i18n::t(
-                        "Start downloads only the {files} picked in the ZIP ({size}), into {folder}",
+            nx = prc.right() + 10.0;
+        }
+        let note_w = (cancel_rc.left() - 12.0 - nx).max(10.0);
+        let note_cy = bottom - 38.2;
+        if let Some(c) = &self.zip_pick {
+            // The files picked in Zip preview: their number, where they go on hover.
+            let n = crate::i18n::tn(c.files.len() as u64, "{n} file", "{n} files");
+            let w = text_mid(
+                &painter,
+                nx,
+                note_cy,
+                &[(n.as_str(), 12.0, p.ink3)],
+                note_w,
+                false,
+            );
+            let whole = crate::i18n::fmt(
+                crate::i18n::t(
+                    "Start downloads only the {files} picked in the ZIP ({size}), into {folder}",
+                ),
+                &[
+                    ("files", &n),
+                    ("size", &crate::model::size(c.size)),
+                    (
+                        "folder",
+                        &crate::i18n::isolate(&display_path(&self.zip_folder())),
                     ),
-                    &[
-                        ("files", &n),
-                        ("size", &crate::model::size(c.size)),
-                        (
-                            "folder",
-                            &crate::i18n::isolate(&display_path(&self.zip_folder())),
-                        ),
-                    ],
-                );
-                let rc = Rect::from_min_size(pos2(nx, prc.center().y - 9.0), vec2(w, 18.0));
-                let resp = ui.interact(
-                    rc,
-                    Id::unique(("calm-fi-zip-pick", nth.0)),
-                    egui::Sense::hover(),
-                );
-                if resp.hovered() {
-                    tip(ui, p, rc, &whole);
-                }
+                ],
+            );
+            let rc = Rect::from_min_size(pos2(nx, note_cy - 9.0), vec2(w, 18.0));
+            let resp = ui.interact(rc, Id::unique(("calm-fi-zip-pick", nth.0)), Sense::hover());
+            if resp.hovered() {
+                tip(ui, p, rc, &whole);
             }
+        } else {
+            // How it will go: the connections per download, and about how long at the speed
+            // downloads had lately (once the size is known).
+            let mut note = crate::i18n::tn(
+                u64::from(self.connections.max(1)),
+                "{n} connection",
+                "{n} connections",
+            );
+            if let (Some(size), Some(v)) = (self.size(), self.speed)
+                && v > 0.0
+            {
+                note.push_str(" · ");
+                note.push_str(&crate::i18n::fmt(
+                    // i18n: Calm Download File Info: how long the download should take; {time} is like "7 min"
+                    crate::i18n::t("about {time}"),
+                    &[("time", &eta(size as f64 / v))],
+                ));
+            }
+            text_mid(
+                &painter,
+                nx,
+                note_cy,
+                &[(note.as_str(), 12.0, p.ink3)],
+                note_w,
+                false,
+            );
         }
 
-        // Escape closes an open list first, then the dialog.
+        // Escape closes an open list first, then the dialog; Enter does what Start says.
         let open = was_open || sheet::list_open(ui.ctx());
-        if cancel.clicked() || (!open && winui::escape_pressed(ui)) {
+        if close || cancel.clicked() || (!open && winui::escape_pressed(ui)) {
             Outcome::Closed
         } else if blocked.is_some() {
             Outcome::Open
-        } else if start.clicked() || (!open && winui::enter_pressed(ui)) {
-            Outcome::Done(Start::Now)
-        } else if later.clicked() {
-            Outcome::Done(Start::Later)
+        } else if download.clicked() || (!open && winui::enter_pressed(ui)) {
+            Outcome::Done(if self.when == 0 {
+                Start::Now
+            } else {
+                Start::Later
+            })
         } else {
             Outcome::Open
         }
