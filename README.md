@@ -1,17 +1,33 @@
 # Mister Download Manager, modern
 
 <p align="center">
-  <img src="docs/images/logo.png" alt="Mister Download Manager’s logo with the modern version’s sparkle" width="120">
+  <img src="docs/images/logo.png" alt="Mister Download Manager’s logo with the modern version’s sparkle" width="160">
 </p>
 
-<p align="center"><b>IDM → Mister Download Manager → Mister Download Manager with a modern look.</b></p>
+<h3 align="center">Downloads faster than IDM. Now with a modern look.</h3>
 
 <p align="center">The same engine, features and settings as <a href="https://github.com/anefzaoui/misterdownloadmanager">Mister Download Manager</a>, with a new interface. It updates itself, and it gets the original’s updates under the same version numbers.</p>
 
 <p align="center">
+  <a href="#download"><img src="https://img.shields.io/badge/Download%20for-Windows-6b5cf6?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDMuNWw4LjUtMS4ydjguMkgyek0xMS41IDIuMkwyMiAuOHY5LjdIMTEuNXpNMiAxMS41aDguNXY4LjJMMiAxOC41ek0xMS41IDExLjVIMjJ2OS43bC0xMC41LTEuNHoiLz48L3N2Zz4%3D" alt="Download for Windows" height="34"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/Download%20for-macOS-6b5cf6?style=flat-square&logo=apple&logoColor=white" alt="Download for macOS" height="34"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/Download%20for-Linux-6b5cf6?style=flat-square&logo=linux&logoColor=white" alt="Download for Linux" height="34"></a>
+</p>
+
+<p align="center">
+  🧩 <b>Browser extension:</b><br>
+  <a href="https://addons.mozilla.org/firefox/addon/mister-download-manager/"><img src="https://img.shields.io/badge/Add%20to-Firefox-6b5cf6?style=flat-square&logo=firefoxbrowser&logoColor=white" alt="Add to Firefox" height="34"></a>
+  <a href="https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp"><img src="https://img.shields.io/badge/Add%20to-Chrome-6b5cf6?style=flat-square&logo=googlechrome&logoColor=white" alt="Add to Chrome" height="34"></a><br>
+  <sub>The Chrome Web Store’s is for
+  <img src="docs/images/browsers/edge.png" width="16" height="16" alt=""> Edge,
+  <img src="docs/images/browsers/brave.png" width="16" height="16" alt=""> Brave,
+  <img src="docs/images/browsers/opera.png" width="16" height="16" alt=""> Opera, Vivaldi and Helium too.</sub>
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/calm/main-dark.png">
-    <img src="docs/images/calm/main-light.png" alt="The modern interface: a sidebar, a live progress pill, the speed with a bar for each connection, and the downloads in groups" width="900">
+    <img src="docs/images/calm/main-light.png" alt="The modern interface while downloading: a sidebar, a live progress pill, the speed with a bar for each connection, the downloads in groups, and a toast for a finished file" width="880">
   </picture>
 </p>
 
@@ -38,8 +54,6 @@
 | Linux (ARM64) | [AppImage](https://github.com/naimbh/misterdownloadmanager/releases/latest/download/MisterDownloadManager-linux-arm64.AppImage) · [.deb](https://github.com/naimbh/misterdownloadmanager/releases/latest/download/MisterDownloadManager-linux-arm64.deb) · [.rpm](https://github.com/naimbh/misterdownloadmanager/releases/latest/download/MisterDownloadManager-linux-arm64.rpm) |
 
 Every file, with checksums: [Releases](https://github.com/naimbh/misterdownloadmanager/releases).
-
-**Browser extension** (the same one as the original’s, so downloads from the browser come straight to the app): [Firefox](https://addons.mozilla.org/firefox/addon/mister-download-manager/) · [Chrome](https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp) (also for Edge, Brave, Opera, Vivaldi and Helium).
 
 The builds aren’t code-signed, so the first start asks once. On a Mac, right-click the app and choose **Open**. On Windows, click **More info**, then **Run anyway**.
 
