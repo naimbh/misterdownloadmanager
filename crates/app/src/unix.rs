@@ -4745,30 +4745,66 @@ pub fn macos_float_window(title: &str) -> bool {
 #[cfg(target_os = "macos")]
 static LIFTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// macOS: about to close a window MDM lifted over another app (a finished download's progress
-/// window). If it is still MDM's key window, MDM steps back (`deactivate`) first, so the app
-/// the user was in gets the keyboard back and MDM's main window stays where it was, instead of
-/// AppKit bringing it up as the next window of the active app.
+/// macOS: MDM's windows now, by address (only compared, never used).
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+unsafe fn window_addresses(app: *mut objc2::runtime::AnyObject) -> Vec<usize> {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    // SAFETY: main thread; reads `[NSApp windows]`.
+    unsafe {
+        let windows: *mut AnyObject = msg_send![app, windows];
+        if windows.is_null() {
+            return Vec::new();
+        }
+        let count: usize = msg_send![windows, count];
+        (0..count)
+            .map(|i| {
+                let w: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+                w as usize
+            })
+            .collect()
+    }
+}
+
+/// macOS, each frame: a window MDM lifted over another app (Download File Info, the video
+/// button's window, a progress window) that closes while MDM is still active, and the user
+/// didn't turn to another MDM window meanwhile: MDM steps back (`deactivate`), so the app the
+/// user was in gets the keyboard again and MDM's main window isn't brought up in its place (as
+/// AppKit does with the next window of the active app).
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub fn macos_step_back_if_lifted() {
     use objc2::msg_send;
     use objc2::runtime::{AnyObject, Bool};
-    let lifted = LIFTED.swap(0, std::sync::atomic::Ordering::Relaxed);
+    let lifted = LIFTED.load(std::sync::atomic::Ordering::Relaxed);
     if lifted == 0 {
         return;
     }
-    // SAFETY: on the main thread (`ns_app`); reads NSApp's key window and active state.
+    // SAFETY: on the main thread (`ns_app`); reads NSApp's windows, key window and state.
     unsafe {
         let Some(app) = ns_app() else {
             return;
         };
         let active: Bool = msg_send![app, isActive];
-        let key: *mut AnyObject = msg_send![app, keyWindow];
-        if active.as_bool() && key as usize == lifted {
-            let _: () = msg_send![app, deactivate];
-            tracing::info!("a lifted window closes in front: MDM steps back");
+        if !active.as_bool() {
+            // The user went elsewhere: nothing to hand back.
+            LIFTED.store(0, std::sync::atomic::Ordering::Relaxed);
+            return;
         }
+        let open = window_addresses(app).contains(&lifted);
+        let key: *mut AnyObject = msg_send![app, keyWindow];
+        let key = key as usize;
+        if open {
+            // Still open: the user picking another MDM window ends the watch.
+            if key != 0 && key != lifted {
+                LIFTED.store(0, std::sync::atomic::Ordering::Relaxed);
+            }
+            return;
+        }
+        LIFTED.store(0, std::sync::atomic::Ordering::Relaxed);
+        let _: () = msg_send![app, deactivate];
+        tracing::info!("a lifted window closed in front: MDM steps back");
     }
 }
 

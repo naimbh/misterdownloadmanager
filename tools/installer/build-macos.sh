@@ -40,13 +40,14 @@ stage="$dist/stage-macos"
 rm -rf "$stage"
 mkdir -p "$stage"
 
-# The icon: every size macOS asks for, from the 1254 px artwork.
+# The icon: every size macOS asks for, from the macOS tile (art/macos-icon.png: the artwork on a
+# rounded square, so macOS does not set it on a grey one of its own).
 set_dir="$stage/AppIcon.iconset"
 mkdir -p "$set_dir"
 for s in 16 32 128 256 512; do
-  sips -z "$s" "$s" "$root/art/Mister Download Manager.png" --out "$set_dir/icon_${s}x${s}.png" >/dev/null
+  sips -z "$s" "$s" "$root/art/macos-icon.png" --out "$set_dir/icon_${s}x${s}.png" >/dev/null
   d=$((s * 2))
-  sips -z "$d" "$d" "$root/art/Mister Download Manager.png" --out "$set_dir/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z "$d" "$d" "$root/art/macos-icon.png" --out "$set_dir/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$set_dir" -o "$stage/AppIcon.icns"
 

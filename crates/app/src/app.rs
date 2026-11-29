@@ -9658,6 +9658,19 @@ impl App {
             Cmd::HelpPage(page) => crate::help::open_page(page),
             Cmd::Shortcuts => self.shortcuts = Some(crate::help::Shortcuts),
             Cmd::ReportProblem => crate::help::report_problem(),
+            // Calm: Settings → About, this version's own page (its updates, its repository),
+            // not the classic window; Check for updates starts its check there at once.
+            Cmd::CheckUpdates | Cmd::About if self.settings.interface == "calm" => {
+                let check = matches!(cmd, Cmd::CheckUpdates);
+                self.run(Cmd::Options, None, ctx);
+                self.options = self
+                    .options
+                    .take()
+                    .map(|o| o.on_page(crate::options::calm::ABOUT_PAGE));
+                if check && let Some(o) = &mut self.options {
+                    o.check_updates_now();
+                }
+            }
             Cmd::CheckUpdates => {
                 if self.updates.is_none() {
                     self.updates = Some(crate::help::Updates::check(&self.rt, ctx));
@@ -10285,7 +10298,6 @@ impl App {
         // completion tab), read before the window closes.
         let window = self.progress.iter().find(|p| p.id == id);
         let this_file = window.is_none_or(|p| p.shows_complete());
-        let had_window = window.is_some();
         if let Some(w) = window.and_then(Progress::when_done) {
             self.when_done(w);
         }
@@ -10297,12 +10309,6 @@ impl App {
                 self.complete_window(id);
             }
             return;
-        }
-        // A progress window that came up over another app hands the keyboard back as it closes,
-        // so the main window doesn't come up in its place.
-        #[cfg(target_os = "macos")]
-        if had_window && !crate::offscreen() {
-            crate::unix::macos_step_back_if_lifted();
         }
         self.progress.retain(|p| p.id != id);
         if early.contains(&id) {
@@ -11909,6 +11915,10 @@ impl App {
             }
         }
         crate::theme::calm_text_weight(ui.ctx(), self.settings.interface == "calm");
+        #[cfg(target_os = "macos")]
+        if !crate::offscreen() {
+            crate::unix::macos_step_back_if_lifted();
+        }
         if self.settings.interface == "calm" {
             return self.paint_calm(ui, full);
         }

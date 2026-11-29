@@ -67,6 +67,8 @@ pub(crate) struct State {
     pub asks: Vec<Ask>,
     query: String,
     upd: Upd,
+    /// Help → Check for updates opened this page: the check starts at once.
+    pub check_now: bool,
 }
 
 impl State {
@@ -4204,6 +4206,8 @@ impl OptionsDialog {
             }
         }
         r.y = y + h;
+        start_check |= std::mem::take(&mut self.calm.check_now)
+            && matches!(self.calm.upd, Upd::Idle | Upd::Latest | Upd::Failed(_));
         if start_check && let Some(rt) = &self.calm.rt {
             self.s.update_checked = chrono::Utc::now().timestamp();
             self.calm.upd = Upd::Checking(crate::help::check(rt, &ctx));

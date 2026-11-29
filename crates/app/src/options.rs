@@ -449,6 +449,11 @@ impl OptionsDialog {
         self
     }
 
+    /// Calm: Help → Check for updates opened its About page: the check starts at once.
+    pub fn check_updates_now(&mut self) {
+        self.calm.check_now = true;
+    }
+
     /// With Save to's category `key` chosen (its settings name, `Programs`; a user's by its
     /// name), for `/show options:saveto:<category>`: screenshots of a category's file types.
     pub fn with_category(mut self, key: &str, downloads: &std::path::Path) -> Self {

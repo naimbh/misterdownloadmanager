@@ -1908,6 +1908,10 @@ impl App {
             .auto_shrink([false, false])
             .show(&mut child, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                // The box selection's layer, under the rows: a row takes clicks (and right-clicks),
+                // a press and drag anywhere falls through to it.
+                let content_top = ui.cursor().min;
+                let band = ui.interact(ui.clip_rect(), Id::unique("calm-band"), Sense::drag());
                 let w = ui.available_width();
                 let lp = ui.painter().clone();
                 let mut first = true;
@@ -2040,23 +2044,21 @@ impl App {
                 // Selecting by dragging: a press anywhere in the list (a row takes only clicks)
                 // and a drag draw a box; every row it touches is selected (with ⌘/Ctrl or Shift,
                 // added to what was).
-                let content = ui.min_rect().union(ui.clip_rect());
-                let band = ui.interact(content, Id::unique("calm-band"), Sense::drag());
                 let band_id = Id::unique("calm-band-from");
-                if band.drag_started()
+                if band.drag_started_by(egui::PointerButton::Primary)
                     && let Some(q) = band.interact_pointer_pos()
                 {
                     // Kept in the list's own coordinates, so scrolling while dragging is fine.
-                    let from = q - content.min;
+                    let from = q - content_top;
                     ui.data_mut(|d| d.insert_temp(band_id, from));
                 }
-                if band.dragged()
+                if band.dragged_by(egui::PointerButton::Primary)
                     && let (Some(from), Some(q)) = (
                         ui.data(|d| d.get_temp::<egui::Vec2>(band_id)),
                         band.interact_pointer_pos(),
                     )
                 {
-                    let r = Rect::from_two_pos(content.min + from, q);
+                    let r = Rect::from_two_pos(content_top + from, q);
                     let picked: Vec<u64> = row_rects
                         .iter()
                         .filter(|(_, rr)| rr.intersects(r))
