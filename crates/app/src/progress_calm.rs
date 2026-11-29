@@ -423,8 +423,19 @@ impl Progress {
             let close_t = crate::i18n::t("Close");
             let cw = button_width(&painter, close_t, false);
             let cr = Rect::from_min_size(pos2(right - cw, fy), vec2(cw, 28.0));
-            if button(ui, p, &painter, cr, ("calm-done-close", self.id), close_t, None, true, true, true)
-                .clicked()
+            if button(
+                ui,
+                p,
+                &painter,
+                cr,
+                ("calm-done-close", self.id),
+                close_t,
+                None,
+                true,
+                true,
+                true,
+            )
+            .clicked()
             {
                 action = Action::Close;
             }
@@ -433,8 +444,19 @@ impl Progress {
             let open_t = crate::i18n::t("Open");
             let ow = button_width(&painter, open_t, false);
             let or = Rect::from_min_size(pos2(right - ow, fy), vec2(ow, 28.0));
-            if button(ui, p, &painter, or, ("calm-done-open", self.id), open_t, None, false, true, false)
-                .clicked()
+            if button(
+                ui,
+                p,
+                &painter,
+                or,
+                ("calm-done-open", self.id),
+                open_t,
+                None,
+                false,
+                true,
+                false,
+            )
+            .clicked()
             {
                 action = Action::Open;
             }
@@ -443,8 +465,19 @@ impl Progress {
             let reveal_t = crate::i18n::t("Show in folder");
             let rw = button_width(&painter, reveal_t, false);
             let rr = Rect::from_min_size(pos2(right - rw, fy), vec2(rw, 28.0));
-            if button(ui, p, &painter, rr, ("calm-done-reveal", self.id), reveal_t, None, false, true, false)
-                .clicked()
+            if button(
+                ui,
+                p,
+                &painter,
+                rr,
+                ("calm-done-reveal", self.id),
+                reveal_t,
+                None,
+                false,
+                true,
+                false,
+            )
+            .clicked()
             {
                 action = Action::Reveal;
             }

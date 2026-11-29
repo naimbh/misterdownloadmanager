@@ -268,7 +268,13 @@ pub fn calm_text_weight(ctx: &egui::Context, calm: bool) {
     } else {
         egui::epaint::FontColorTransferFunction::LIGHT_MODE_DEFAULT
     };
-    if ctx.style_of(ctx.theme()).visuals.text_options.color_transfer_function != tf {
+    if ctx
+        .style_of(ctx.theme())
+        .visuals
+        .text_options
+        .color_transfer_function
+        != tf
+    {
         ctx.all_styles_mut(|s| s.visuals.text_options.color_transfer_function = tf);
     }
 }

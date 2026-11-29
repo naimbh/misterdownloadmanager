@@ -1513,7 +1513,9 @@ mod tests {
         );
         assert!(!notice.link.is_empty());
         assert!(
-            notice.url.starts_with("https://github.com/naimbh/misterdownloadmanager/")
+            notice
+                .url
+                .starts_with("https://github.com/naimbh/misterdownloadmanager/")
                 && notice.url.ends_with("/docs/video.md#javascript-runtime"),
             "{}",
             notice.url

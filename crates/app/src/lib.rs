@@ -635,7 +635,10 @@ fn app() -> eframe::Result {
     if offscreen()
         && let Some((w, h)) = std::env::var("MDM_SHOT_SIZE")
             .ok()
-            .and_then(|v| v.split_once('x').map(|(w, h)| (w.parse().ok(), h.parse().ok())))
+            .and_then(|v| {
+                v.split_once('x')
+                    .map(|(w, h)| (w.parse().ok(), h.parse().ok()))
+            })
             .and_then(|(w, h): (Option<f32>, Option<f32>)| Some((w?, h?)))
     {
         size = [w, h];

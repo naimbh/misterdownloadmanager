@@ -552,7 +552,10 @@ pub(crate) fn paint_file_icon(ui: &Ui, p: &egui::Painter, rect: Rect, name: &str
     let g = p.layout_job(job);
     let band_c = rect.min + vec2(11.75 * u.x, 21.8 * u.y);
     p.galley(
-        pos2(band_c.x - g.size().x / 2.0, (band_c.y - g.size().y / 2.0).round()),
+        pos2(
+            band_c.x - g.size().x / 2.0,
+            (band_c.y - g.size().y / 2.0).round(),
+        ),
         g,
         Color32::WHITE,
     );
@@ -1185,7 +1188,11 @@ impl App {
                 painter.rect(
                     card,
                     CornerRadius::same(12),
-                    if p.dark { p.line } else { Color32::from_white_alpha(153) },
+                    if p.dark {
+                        p.line
+                    } else {
+                        Color32::from_white_alpha(153)
+                    },
                     Stroke::new(1.0, p.line2),
                     egui::StrokeKind::Inside,
                 );
@@ -2203,9 +2210,18 @@ impl App {
                     let sub = format!("{} · {n} {u}", crate::i18n::t("Downloaded"));
                     // i18n: Calm's finished toast: opens the file
                     let open_l = crate::i18n::t("Open");
-                    let name_w = text_width(&painter, &name, 13.0).max(text_width(&painter, &sub, 12.0));
+                    let name_w =
+                        text_width(&painter, &name, 13.0).max(text_width(&painter, &sub, 12.0));
                     let open_w = text_width(&painter, open_l, 13.0) + 20.0;
-                    let w = (12.0 + 30.0 + 12.0 + name_w.min(360.0) + 12.0 + open_w + 8.0 + 34.0 + 10.0)
+                    let w = (12.0
+                        + 30.0
+                        + 12.0
+                        + name_w.min(360.0)
+                        + 12.0
+                        + open_w
+                        + 8.0
+                        + 34.0
+                        + 10.0)
                         .min(main.width() - 40.0);
                     let h = 54.0;
                     let r = Rect::from_min_size(
@@ -2250,13 +2266,30 @@ impl App {
                         vec2(open_w, 30.0),
                     );
                     let tw = open_r.left() - 12.0 - tx;
-                    text_mid_w(&painter, tx, r.center().y - 8.5, &[(name.as_str(), 13.0, p.island_ink, Weight::Medium)], tw);
-                    text_mid(&painter, tx, r.center().y + 9.0, &[(sub.as_str(), 12.0, p.island_ink2)], tw, false);
+                    text_mid_w(
+                        &painter,
+                        tx,
+                        r.center().y - 8.5,
+                        &[(name.as_str(), 13.0, p.island_ink, Weight::Medium)],
+                        tw,
+                    );
+                    text_mid(
+                        &painter,
+                        tx,
+                        r.center().y + 9.0,
+                        &[(sub.as_str(), 12.0, p.island_ink2)],
+                        tw,
+                        false,
+                    );
                     let mut clicked_btn = None;
                     for (k, br) in [(0, open_r), (1, folder_r)] {
                         let b = ui.interact(br, Id::unique(("calm-toast-btn", k)), Sense::click());
                         let fill = if b.hovered() { 0.28 } else { 0.18 };
-                        painter.rect_filled(br, CornerRadius::same(9), alpha(Color32::from_gray(127), fill));
+                        painter.rect_filled(
+                            br,
+                            CornerRadius::same(9),
+                            alpha(Color32::from_gray(127), fill),
+                        );
                         if b.hovered() {
                             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                         }
@@ -2304,7 +2337,11 @@ impl App {
             let (entries, target) = self.popup_entries(kind);
             // The menu button's menu belongs to its button: a press on it isn't "outside", and
             // the menu closes once the pointer has left both for a moment.
-            let owner = if matches!(kind, Popup::AppMenu) { Some(menu_btn) } else { None };
+            let owner = if matches!(kind, Popup::AppMenu) {
+                Some(menu_btn)
+            } else {
+                None
+            };
             match calm_popup(
                 &ctx,
                 &format!("popup-{serial}"),
@@ -2579,7 +2616,11 @@ fn calm_popup(
             let mut y = card.top() + 4.0;
             let mut found = None;
             for (k, e) in level.iter().enumerate() {
-                let h = if matches!(e, MenuEntry::Sep) { 7.0 } else { 25.0 };
+                let h = if matches!(e, MenuEntry::Sep) {
+                    7.0
+                } else {
+                    25.0
+                };
                 let row = Rect::from_min_size(pos2(card.left() + 4.0, y), vec2(w - 8.0, h));
                 if !matches!(e, MenuEntry::Sep) && pointer.is_some_and(|q| row.contains(q)) {
                     found = Some(k);
@@ -2630,9 +2671,8 @@ fn calm_popup(
                         MenuEntry::Sep => unreachable!(),
                     };
                     let over = enabled && pointer.is_some_and(|q| row.contains(q));
-                    let open_here = sub
-                        && path.get(depth) == Some(&k)
-                        && hover_k.is_none_or(|h| h == k);
+                    let open_here =
+                        sub && path.get(depth) == Some(&k) && hover_k.is_none_or(|h| h == k);
                     if over || open_here {
                         painter.rect_filled(row, CornerRadius::same(6), p.accent);
                     }
@@ -2721,7 +2761,8 @@ fn calm_popup(
             None => break,
         }
     }
-    let mine = |q: Pos2| cards.iter().any(|c| c.contains(q)) || owner.is_some_and(|o| o.contains(q));
+    let mine =
+        |q: Pos2| cards.iter().any(|c| c.contains(q)) || owner.is_some_and(|o| o.contains(q));
     let outside = ctx.input(|i| {
         (i.pointer.any_pressed() || i.pointer.secondary_clicked())
             && i.pointer.interact_pos().is_some_and(|q| !mine(q))
@@ -2730,7 +2771,9 @@ fn calm_popup(
         result = PopupResult::Dismissed;
     }
     // Away from the menu, its submenus close; a button's menu closes too after a moment.
-    let away = ctx.input(|i| i.pointer.hover_pos()).is_none_or(|q| !mine(q));
+    let away = ctx
+        .input(|i| i.pointer.hover_pos())
+        .is_none_or(|q| !mine(q));
     let left_id = Id::unique(("calm-popup-left", id));
     if away {
         path.clear();
@@ -3805,7 +3848,11 @@ fn draw_row(
     let refs: Vec<(&str, f32, Color32, Weight)> = meta
         .iter()
         .map(|(t, s, c)| {
-            let w = if *c == p.ink2 { Weight::Medium } else { Weight::Regular };
+            let w = if *c == p.ink2 {
+                Weight::Medium
+            } else {
+                Weight::Regular
+            };
             (t.as_str(), *s, *c, w)
         })
         .collect();
@@ -4023,7 +4070,11 @@ mod tests {
         let ctx = egui::Context::default();
         let entries = vec![
             MenuEntry::Item("Find", Cmd::Find, true, false),
-            MenuEntry::Sub("Tasks", true, vec![MenuEntry::Item("Batch", Cmd::Batch, true, false)]),
+            MenuEntry::Sub(
+                "Tasks",
+                true,
+                vec![MenuEntry::Item("Batch", Cmd::Batch, true, false)],
+            ),
         ];
         let owner = Rect::from_min_size(pos2(10.0, 10.0), vec2(30.0, 30.0));
         let frame = |t: f64, events: Vec<egui::Event>| {
@@ -4035,7 +4086,14 @@ mod tests {
             };
             let mut res = PopupResult::Open;
             let mut out = ctx.run_ui(input, |ui| {
-                res = calm_popup(ui.ctx(), "t", pos2(10.0, 44.0), &entries, &|_| None, Some(owner));
+                res = calm_popup(
+                    ui.ctx(),
+                    "t",
+                    pos2(10.0, 44.0),
+                    &entries,
+                    &|_| None,
+                    Some(owner),
+                );
             });
             out.textures_delta.clear();
             res
@@ -4048,14 +4106,29 @@ mod tests {
             modifiers: egui::Modifiers::NONE,
         };
         // Over the button, then a press on it: still open (the button's own click decides).
-        assert!(matches!(frame(0.0, vec![at(20.0, 20.0)]), PopupResult::Open));
-        assert!(matches!(frame(0.1, vec![press(20.0, 20.0, true)]), PopupResult::Open));
-        assert!(matches!(frame(0.15, vec![press(20.0, 20.0, false)]), PopupResult::Open));
+        assert!(matches!(
+            frame(0.0, vec![at(20.0, 20.0)]),
+            PopupResult::Open
+        ));
+        assert!(matches!(
+            frame(0.1, vec![press(20.0, 20.0, true)]),
+            PopupResult::Open
+        ));
+        assert!(matches!(
+            frame(0.15, vec![press(20.0, 20.0, false)]),
+            PopupResult::Open
+        ));
         // Over the menu: open, however long.
-        assert!(matches!(frame(0.2, vec![at(40.0, 60.0)]), PopupResult::Open));
+        assert!(matches!(
+            frame(0.2, vec![at(40.0, 60.0)]),
+            PopupResult::Open
+        ));
         assert!(matches!(frame(2.0, vec![]), PopupResult::Open));
         // Away: open for a moment, then closed.
-        assert!(matches!(frame(2.1, vec![at(600.0, 500.0)]), PopupResult::Open));
+        assert!(matches!(
+            frame(2.1, vec![at(600.0, 500.0)]),
+            PopupResult::Open
+        ));
         assert!(matches!(frame(2.3, vec![]), PopupResult::Open));
         assert!(matches!(frame(2.6, vec![]), PopupResult::Dismissed));
     }
@@ -4068,8 +4141,16 @@ mod tests {
         let ctx = egui::Context::default();
         let path_id = Id::unique(("calm-popup-path", "u"));
         let entries = vec![
-            MenuEntry::Sub("View", true, vec![MenuEntry::Item("Find", Cmd::Find, true, false)]),
-            MenuEntry::Sub("Help", true, vec![MenuEntry::Item("Batch", Cmd::Batch, true, false)]),
+            MenuEntry::Sub(
+                "View",
+                true,
+                vec![MenuEntry::Item("Find", Cmd::Find, true, false)],
+            ),
+            MenuEntry::Sub(
+                "Help",
+                true,
+                vec![MenuEntry::Item("Batch", Cmd::Batch, true, false)],
+            ),
         ];
         let frame = |t: f64, at: Pos2| {
             let input = egui::RawInput {
@@ -4084,12 +4165,12 @@ mod tests {
             });
             out.textures_delta.clear();
             assert!(matches!(res, PopupResult::Open));
-            ctx.data(|d| d.get_temp::<Vec<usize>>(path_id)).unwrap_or_default()
+            ctx.data(|d| d.get_temp::<Vec<usize>>(path_id))
+                .unwrap_or_default()
         };
         // Rows: View at y 14..39, Help at 39..64.
         assert_eq!(frame(0.0, pos2(40.0, 50.0)), vec![1]);
         assert_eq!(frame(0.1, pos2(40.0, 25.0)), vec![0]);
         assert_eq!(frame(0.2, pos2(40.0, 50.0)), vec![1]);
     }
-
 }
