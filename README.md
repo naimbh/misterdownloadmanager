@@ -15,6 +15,16 @@
   </picture>
 </p>
 
+## What’s new
+
+- **A modern interface:** a sidebar of views and file types, a live progress pill, the speed with a bar for each connection, and the downloads in groups. Smooth, readable text in light and dark.
+- **A simpler New download window:** choose where to save, the name, and when to start: **Now**, **Tonight** or **After others**.
+- **Stays out of your way:** a download never pulls the app to the front. When one finishes, its progress window offers **Open** and **Show in folder**, and a toast in the main window says it is done.
+- **Select by dragging:** drag a box over the list to select downloads, then delete or pause them all at once.
+- **Every window redone:** Details, download progress, Settings, Scheduler, the confirmations and the other dialogs.
+- **A command bar** (⌘K / Ctrl+K) and a **mini window**.
+- **The original look is a click away:** View → Interface → Classic.
+
 ## Download
 
 | System | Download |

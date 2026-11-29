@@ -397,7 +397,6 @@ struct CalmState {
 
 const SIDE_W: f32 = 236.0;
 const BAR_H: f32 = 52.0;
-const FOOT_H: f32 = 27.0;
 const ROW_H: f32 = 50.0;
 /// A running download's card (a flat row is `ROW_H`), 5 apart.
 const CARD_H: f32 = 52.0;
@@ -1855,7 +1854,7 @@ impl App {
         };
         let list_rect = Rect::from_min_max(
             pos2(main.left(), list_top),
-            pos2(main.right(), main.bottom() - FOOT_H),
+            pos2(main.right(), main.bottom()),
         );
         let shown: Vec<&Item> = self.view_items();
         let mut infos: Vec<RowInfo> = shown
@@ -2137,63 +2136,6 @@ impl App {
             }
         }
 
-        // ---- footer -------------------------------------------------------------------------
-        let foot = Rect::from_min_max(pos2(main.left(), main.bottom() - FOOT_H), main.max);
-        painter.line_segment(
-            [foot.left_top(), foot.right_top()],
-            Stroke::new(1.0, p.line),
-        );
-        let n = crate::i18n::tn(ids.len() as u64, "{n} download", "{n} downloads");
-        let nw = text_mid(
-            &painter,
-            foot.left() + 18.0,
-            foot.center().y,
-            &[(n.as_str(), 11.0, p.ink3)],
-            200.0,
-            false,
-        );
-        if !mini {
-            // " · press ? for shortcuts", the ? in a key cap.
-            // i18n: Calm footer: before a key cap showing "?"; the whole reads "press ? for shortcuts"
-            let before = format!("  ·  {} ", crate::i18n::t("press"));
-            let bw = text_mid(
-                &painter,
-                foot.left() + 18.0 + nw,
-                foot.center().y,
-                &[(before.as_str(), 11.0, p.ink3)],
-                200.0,
-                false,
-            );
-            let kx = foot.left() + 18.0 + nw + bw;
-            let kr = Rect::from_min_size(pos2(kx, foot.center().y - 7.0), vec2(14.0, 14.0));
-            painter.rect_stroke(
-                kr,
-                CornerRadius::same(4),
-                Stroke::new(1.0, p.line2),
-                StrokeKind::Inside,
-            );
-            painter.text(kr.center(), Align2::CENTER_CENTER, "?", font(10.0), p.ink3);
-            // i18n: Calm footer: after a key cap showing "?"; the whole reads "press ? for shortcuts"
-            let after = format!(" {}", crate::i18n::t("for shortcuts"));
-            text_mid(
-                &painter,
-                kr.right(),
-                foot.center().y,
-                &[(after.as_str(), 11.0, p.ink3)],
-                200.0,
-                false,
-            );
-        }
-        if let Some(hint) = self.limiter_hint() {
-            painter.text(
-                pos2(foot.right() - 18.0, foot.center().y),
-                Align2::RIGHT_CENTER,
-                hint,
-                font(11.0),
-                p.warn,
-            );
-        }
-
         // ---- pop-overs ----------------------------------------------------------------------
         if st.pop == 1 && running_n == 0 {
             st.pop = 0;
@@ -2267,7 +2209,7 @@ impl App {
                         .min(main.width() - 40.0);
                     let h = 54.0;
                     let r = Rect::from_min_size(
-                        pos2(main.right() - 20.0 - w, main.bottom() - 54.0 - h),
+                        pos2(main.right() - 20.0 - w, main.bottom() - 24.0 - h),
                         vec2(w, h),
                     );
                     let resp = ui.interact(r, Id::unique("calm-toast-area"), Sense::click());
