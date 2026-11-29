@@ -25,14 +25,25 @@
 </p>
 
 <p align="center">
-  <a href="docs/images/calm/downloading.gif">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/images/calm/main-dark.png">
-      <img src="docs/images/calm/downloading.png" alt="The modern interface downloading two files at 25.5 MB/s: a sidebar, a live progress pill, the speed with a bar for each connection, and the downloads in groups" width="880">
-    </picture>
-  </a><br>
-  <sub>▶ <a href="docs/images/calm/downloading.gif"><b>Watch it download</b></a>: files arrive, the speed climbs, and a finished one says so in the corner.</sub>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/calm/main-dark.png">
+    <img src="docs/images/calm/downloading.png" alt="The modern interface downloading two files at 25.5 MB/s: a sidebar, a live progress pill, the speed with a bar for each connection, and the downloads in groups" width="880">
+  </picture>
 </p>
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/calm/new-download.png" alt="New download: where to save, the name, and when to start: Now, Tonight or After others" width="420"><br><sub><b>New download:</b> where, what, and when</sub></td>
+    <td align="center" width="50%"><img src="docs/images/calm/progress-live.png" alt="A download's progress window: 12.8 MB/s over 8 connections, its address, and how much is left" width="420"><br><sub><b>Progress:</b> speed, connections and time left, live</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/calm/details.png" alt="Details: where the file came from, where it is saved, when it was added, and its connections" width="420"><br><sub><b>Details:</b> everything about a download, editable in place</sub></td>
+    <td align="center"><img src="docs/images/calm/scheduler.png" alt="The scheduler: the main queue starting at 01:00 every day" width="420"><br><sub><b>Scheduler:</b> download overnight</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/images/calm/settings.png" alt="Settings: every option of the original, in the modern look, with search" width="640"><br><sub><b>Settings:</b> every option of the original, with search</sub></td>
+  </tr>
+</table>
 
 ## What’s new
 
