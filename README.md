@@ -25,10 +25,13 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/calm/main-dark.png">
-    <img src="docs/images/calm/main-light.png" alt="The modern interface while downloading: a sidebar, a live progress pill, the speed with a bar for each connection, the downloads in groups, and a toast for a finished file" width="880">
-  </picture>
+  <a href="docs/images/calm/downloading.gif">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/calm/main-dark.png">
+      <img src="docs/images/calm/downloading.png" alt="The modern interface downloading two files at 25.5 MB/s: a sidebar, a live progress pill, the speed with a bar for each connection, and the downloads in groups" width="880">
+    </picture>
+  </a><br>
+  <sub>▶ <a href="docs/images/calm/downloading.gif"><b>Watch it download</b></a>: files arrive, the speed climbs, and a finished one says so in the corner.</sub>
 </p>
 
 ## What’s new
