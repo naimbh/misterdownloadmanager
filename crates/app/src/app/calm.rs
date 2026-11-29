@@ -4026,7 +4026,7 @@ mod tests {
             MenuEntry::Sub("Tasks", true, vec![MenuEntry::Item("Batch", Cmd::Batch, true, false)]),
         ];
         let owner = Rect::from_min_size(pos2(10.0, 10.0), vec2(30.0, 30.0));
-        let mut frame = |t: f64, events: Vec<egui::Event>| {
+        let frame = |t: f64, events: Vec<egui::Event>| {
             let input = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
                 time: Some(t),
@@ -4071,7 +4071,7 @@ mod tests {
             MenuEntry::Sub("View", true, vec![MenuEntry::Item("Find", Cmd::Find, true, false)]),
             MenuEntry::Sub("Help", true, vec![MenuEntry::Item("Batch", Cmd::Batch, true, false)]),
         ];
-        let mut frame = |t: f64, at: Pos2| {
+        let frame = |t: f64, at: Pos2| {
             let input = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
                 time: Some(t),

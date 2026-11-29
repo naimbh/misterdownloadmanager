@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 #[path = "torrentdlg_calm.rs"]
 mod calm;
+#[path = "torrentsettings_calm.rs"]
+mod settings_calm;
 
 use egui::{Color32, Pos2, Rect, Stroke, Ui, pos2, vec2};
 use mdm_torrent::{Lookup, LookupStatus, Meta, Source};
@@ -1156,6 +1158,8 @@ pub struct TorrentSettings {
     stop_ratio: String,
     stop_min_on: bool,
     stop_min: String,
+    /// The Calm layout merged the window's title bar into its page (macOS).
+    merged: bool,
 }
 
 /// Torrent settings' seeding limits as OK gives them (`Settings::torrent_stop_*`).
@@ -1259,10 +1263,15 @@ impl TorrentSettings {
             stop_ratio: format!("{:.2}", f64::from(s.torrent_stop_ratio.max(1)) / 100.0),
             stop_min_on: s.torrent_stop_minutes_on,
             stop_min: s.torrent_stop_minutes.max(1).to_string(),
+            merged: false,
         }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<TorrentChoice> {
+        if crate::dialogs::calm() {
+            return self.calm_show(ctx);
+        }
+        self.leave_calm();
         window(
             ctx,
             "torrent-settings",

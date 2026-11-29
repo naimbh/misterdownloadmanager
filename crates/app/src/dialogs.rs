@@ -21,6 +21,9 @@ mod complete_calm;
 #[path = "calm_msg.rs"]
 mod calm_msg;
 
+#[path = "calm_dlg.rs"]
+mod calm_dlg;
+
 /// Whether the message boxes and questions are drawn in the Calm design (View → Interface →
 /// Calm, `calm_msg.rs`): the app says so each frame, before its windows are drawn.
 static CALM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -30,7 +33,9 @@ pub fn set_calm(on: bool) {
     CALM.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-fn calm() -> bool {
+/// Whether the Calm design is on: the message boxes, and the windows drawn from a classic
+/// one's state that read it rather than keep a flag of their own (Download video, Find…).
+pub(crate) fn calm() -> bool {
     CALM.load(std::sync::atomic::Ordering::Relaxed)
 }
 
@@ -3290,6 +3295,8 @@ pub struct GroupDone {
     pub dont_show: bool,
     pub seen: bool,
     pub snooze: Option<crate::finish::SnoozeFor>,
+    /// The Calm layout merged the window's title bar into its page (macOS).
+    merged: bool,
 }
 
 /// How many failed downloads a summary names; "and N more" says the rest.
@@ -3324,6 +3331,7 @@ impl GroupDone {
             dont_show: false,
             seen: false,
             snooze: None,
+            merged: false,
         }
     }
 
@@ -3359,6 +3367,10 @@ impl GroupDone {
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<GroupAction> {
+        if calm() {
+            return self.calm_show(ctx);
+        }
+        self.leave_calm();
         let id = format!("group-done-{}", self.group);
         self.seen |= notice_seen(ctx, &id);
         let client = self.client();
@@ -3538,6 +3550,10 @@ pub struct SpeedSettings {
     /// How much taller the note is than IDM's three lines (a longer translation): the rows
     /// below it and the window move down by this much (from the frame before).
     note_extra: f32,
+    /// The Calm layout's: how much taller its note is than three lines, and whether it merged
+    /// the window's title bar (macOS).
+    calm_extra: f32,
+    merged: bool,
 }
 
 /// What Speed Limiter settings → OK sets.
@@ -3558,10 +3574,16 @@ impl SpeedSettings {
             global_kb: s.global_limit_kb.to_string(),
             only_active: s.global_only_active,
             note_extra: 0.0,
+            calm_extra: 0.0,
+            merged: false,
         }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<SpeedChoice> {
+        if calm() {
+            return self.calm_show(ctx);
+        }
+        self.leave_calm();
         let extra = self.note_extra;
         window(
             ctx,
@@ -4247,6 +4269,9 @@ pub struct Columns {
     /// window grows by what it takes beyond that, the list keeps its width. Measured as the
     /// window is drawn (a new window is hidden until its second frame, so it opens at its size).
     side_w: f32,
+    /// The Calm layout's list, and whether it merged the window's title bar (macOS).
+    calm_list: crate::calm_sheet::ListState,
+    merged: bool,
 }
 
 impl Columns {
@@ -4261,6 +4286,8 @@ impl Columns {
             reset: false,
             focus_requested: false,
             side_w: 95.0,
+            calm_list: Default::default(),
+            merged: false,
         }
     }
 
@@ -4286,7 +4313,22 @@ impl Columns {
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<ColumnsChoice> {
-        let out = window(
+        let out = if calm() {
+            self.calm_show(ctx)
+        } else {
+            self.leave_calm();
+            self.classic(ctx)
+        };
+        if matches!(out, Outcome::Open) && !self.focus_requested && focus_when_shown(ctx, "columns")
+        {
+            focus(ctx, dialog_viewport("columns"));
+            self.focus_requested = true;
+        }
+        out
+    }
+
+    fn classic(&mut self, ctx: &egui::Context) -> Outcome<ColumnsChoice> {
+        window(
             ctx,
             "columns",
             "Columns",
@@ -4473,13 +4515,7 @@ impl Columns {
                     Outcome::Open
                 }
             },
-        );
-        if matches!(out, Outcome::Open) && !self.focus_requested && focus_when_shown(ctx, "columns")
-        {
-            focus(ctx, dialog_viewport("columns"));
-            self.focus_requested = true;
-        }
-        out
+        )
     }
 }
 
@@ -5139,6 +5175,8 @@ pub struct QueuePick {
     icons: Vec<winui::ItemIcon>,
     chosen: usize,
     start: bool,
+    /// The Calm layout merged the window's title bar into its page (macOS).
+    merged: bool,
 }
 
 impl QueuePick {
@@ -5153,10 +5191,15 @@ impl QueuePick {
             icons,
             chosen: 0,
             start: false,
+            merged: false,
         }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<(usize, bool)> {
+        if calm() {
+            return self.calm_show(ctx);
+        }
+        self.leave_calm();
         window(
             ctx,
             "queue-pick",

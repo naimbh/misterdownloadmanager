@@ -6,6 +6,7 @@ mod batch;
 mod browsericons;
 mod calm_form;
 mod calm_sheet;
+mod calm_win;
 mod categories;
 mod checksum;
 mod chrome;

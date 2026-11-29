@@ -9,6 +9,9 @@ use std::time::Duration;
 use egui::{pos2, vec2};
 
 use crate::dialogs::{Outcome, window};
+
+#[path = "help_calm.rs"]
+mod calm;
 use crate::winui::{self, ButtonKind, r};
 
 /// The repository: problem reports, releases, source, licences (the modern version's own fork;
@@ -1142,6 +1145,10 @@ pub struct Shortcuts;
 
 impl Shortcuts {
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+        if crate::dialogs::calm() {
+            return self.calm_show(ctx);
+        }
+        calm::leave(ctx, "Keyboard shortcuts");
         let rows = SHORTCUTS.len() as f32;
         window(
             ctx,
@@ -1225,6 +1232,48 @@ impl TellFriend {
         TellFriend { said: None }
     }
 
+    /// Copy: the message to the clipboard, and what became of it under it.
+    fn copy(&mut self, message: &str) {
+        // The user asked for it: the message goes to the clipboard (a busy clipboard
+        // says so; it showed nothing).
+        let to_clipboard = crate::set_clipboard;
+        self.said = Some(if to_clipboard(message) {
+            (crate::i18n::mark("Copied to the clipboard."), false)
+        } else {
+            // i18n: Tell a friend: Copy failed (another program holds the clipboard)
+            (crate::i18n::mark("The clipboard is busy: try again."), true)
+        });
+    }
+
+    /// Email: the message in a new mail; copied instead where no mail program opens.
+    fn email(&mut self, message: &str) {
+        let to_clipboard = crate::set_clipboard;
+        let enc = |s: &str| {
+            url::form_urlencoded::byte_serialize(s.as_bytes())
+                .collect::<String>()
+                .replace('+', "%20")
+        };
+        let subject = crate::i18n::t("Mister Download Manager");
+        let opened = open::that_detached(format!(
+            "mailto:?subject={}&body={}",
+            enc(subject),
+            enc(message)
+        ));
+        // No mail program: the message is copied instead, and said so.
+        if opened.is_err() {
+            self.said = Some(if to_clipboard(message) {
+                // i18n: Tell a friend: Email found no mail program, so the message was copied
+                (
+                    crate::i18n::mark("No mail app: the message is copied, paste it in your mail."),
+                    false,
+                )
+            } else {
+                // i18n: Tell a friend: Email found no mail program
+                (crate::i18n::mark("No mail app opened."), true)
+            });
+        }
+    }
+
     fn message() -> String {
         crate::i18n::fmt(
             crate::i18n::t(
@@ -1235,6 +1284,10 @@ impl TellFriend {
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+        if crate::dialogs::calm() {
+            return self.calm_show(ctx);
+        }
+        calm::leave(ctx, "Tell a friend");
         let message = Self::message();
         // The message's box grows with a long translation, the window with it.
         let extra = crate::dialogs::grow_extra(ctx, "tell-a-friend");
@@ -1337,44 +1390,11 @@ impl TellFriend {
                     None,
                 )
                 .clicked();
-                // The user asked for it: the message goes to the clipboard (a busy clipboard
-                // says so; it showed nothing).
-                let to_clipboard = crate::set_clipboard;
                 if copy {
-                    self.said = Some(if to_clipboard(&message) {
-                        (crate::i18n::mark("Copied to the clipboard."), false)
-                    } else {
-                        // i18n: Tell a friend: Copy failed (another program holds the clipboard)
-                        (crate::i18n::mark("The clipboard is busy: try again."), true)
-                    });
+                    self.copy(&message);
                 }
                 if email {
-                    let enc = |s: &str| {
-                        url::form_urlencoded::byte_serialize(s.as_bytes())
-                            .collect::<String>()
-                            .replace('+', "%20")
-                    };
-                    let subject = crate::i18n::t("Mister Download Manager");
-                    let opened = open::that_detached(format!(
-                        "mailto:?subject={}&body={}",
-                        enc(subject),
-                        enc(&message)
-                    ));
-                    // No mail program: the message is copied instead, and said so.
-                    if opened.is_err() {
-                        self.said = Some(if to_clipboard(&message) {
-                            // i18n: Tell a friend: Email found no mail program, so the message was copied
-                            (
-                                crate::i18n::mark(
-                                    "No mail app: the message is copied, paste it in your mail.",
-                                ),
-                                false,
-                            )
-                        } else {
-                            // i18n: Tell a friend: Email found no mail program
-                            (crate::i18n::mark("No mail app opened."), true)
-                        });
-                    }
+                    self.email(&message);
                 }
                 if close || winui::escape_pressed(ui) {
                     Outcome::Closed
@@ -1740,12 +1760,18 @@ mod tests {
         let at = |doc, lang| page_url(doc, lang);
         let docs = "https://github.com/naimbh/misterdownloadmanager/blob/main/docs";
         assert_eq!(at("README.md", "en"), format!("{docs}/README.md"));
-        assert_eq!(at("README.md#tutorials", "de"), format!("{docs}/README.md#tutorials"));
+        assert_eq!(
+            at("README.md#tutorials", "de"),
+            format!("{docs}/README.md#tutorials")
+        );
         assert_eq!(
             at("queues-and-scheduler.md#the-scheduler-window", "ar"),
             format!("{docs}/queues-and-scheduler.md#the-scheduler-window")
         );
-        assert_eq!(at("", "fr"), "https://github.com/naimbh/misterdownloadmanager#readme");
+        assert_eq!(
+            at("", "fr"),
+            "https://github.com/naimbh/misterdownloadmanager#readme"
+        );
     }
 
     /// The repository's root.

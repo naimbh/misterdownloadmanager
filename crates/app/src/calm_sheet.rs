@@ -735,6 +735,14 @@ pub(crate) struct ListState {
     offset: f32,
 }
 
+impl ListState {
+    /// Row `i` selected and scrolled into view on the next frame.
+    pub(crate) fn reveal(&mut self, i: usize) {
+        self.selected = Some(i);
+        self.reveal = Some(i);
+    }
+}
+
 /// What happened in a list this frame.
 #[derive(Default)]
 pub(crate) struct ListEvents {
@@ -744,6 +752,8 @@ pub(crate) struct ListEvents {
     /// Right and Left on the selected row (a tree opens and closes it).
     pub(crate) right: Option<usize>,
     pub(crate) left: Option<usize>,
+    /// The list has the keys.
+    pub(crate) focused: bool,
 }
 
 /// Rows of `row_h` in `rc`, scrolled when they don't all fit, only those in view drawn: the row
@@ -768,6 +778,7 @@ pub(crate) fn list(
     let resp = ui.interact(rc, lid, Sense::focusable_noninteractive());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ListBox, true, name));
     let focused = ui.ctx().memory(|m| m.has_focus(lid));
+    ev.focused = focused;
     if focused {
         ui.ctx().memory_mut(|m| {
             m.set_focus_lock_filter(
