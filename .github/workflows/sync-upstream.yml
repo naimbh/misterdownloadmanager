@@ -1,0 +1,101 @@
+# Keep this fork up to date with the original Mister Download Manager, every day:
+#   1. merge the original's newest release (or its main) on a branch, sync/upstream;
+#   2. run the full CI on that branch;
+#   3. if it passes, move main to it, and when it was a new release, tag the same version here,
+#      which starts release.yml and builds every installer.
+# A clash it can't settle (tools/sync/upstream.sh) or a failed test stops it before main changes;
+# GitHub emails the failed run, and its summary lists what needs a hand.
+#
+# Needs a secret, SYNC_TOKEN: a fine-grained token for this repository with "Contents" and
+# "Workflows" set to read and write. (The built-in token can't push the original's changes to
+# .github/workflows, and a tag it pushes wouldn't start the release.)
+name: Sync with the original
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    if: github.repository == 'naimbh/misterdownloadmanager'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      changed: ${{ steps.merge.outputs.changed }}
+      release: ${{ steps.merge.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN }}
+      - name: Merge the original
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "Naim Bin Hasan"
+          git config user.email "63418133+naimbh@users.noreply.github.com"
+          bash tools/sync/upstream.sh
+      - name: Push it to sync/upstream
+        if: steps.merge.outputs.changed == 'true'
+        run: git push --force origin HEAD:refs/heads/sync/upstream
+
+  test:
+    needs: merge
+    if: needs.merge.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Run CI on sync/upstream
+        run: |
+          since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          gh workflow run ci.yml --ref sync/upstream
+          for _ in $(seq 1 30); do
+            sleep 10
+            id="$(gh run list --workflow ci.yml --branch sync/upstream --event workflow_dispatch \
+              --limit 5 --json databaseId,createdAt \
+              --jq "map(select(.createdAt >= \"$since\")) | .[0].databaseId // empty")"
+            [ -n "$id" ] && break
+          done
+          [ -n "$id" ] || { echo "CI didn't start"; exit 1; }
+          echo "CI run: https://github.com/$GH_REPO/actions/runs/$id" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run watch "$id" --exit-status --interval 60 >/dev/null
+
+  promote:
+    needs: [merge, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: sync/upstream
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN }}
+      - name: Move main to the merge
+        run: |
+          # A fast-forward only: if main changed meanwhile, this stops, and tomorrow's run merges again.
+          git push origin HEAD:refs/heads/main
+      - name: Tag the original's release here
+        if: needs.merge.outputs.release != ''
+        env:
+          TAG: ${{ needs.merge.outputs.release }}
+        run: |
+          git tag "$TAG" HEAD
+          git push origin "refs/tags/$TAG"
+          echo "Tagged $TAG: the release is building." >>"$GITHUB_STEP_SUMMARY"
+      - name: Remove sync/upstream
+        run: git push origin --delete sync/upstream
