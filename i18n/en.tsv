@@ -144,6 +144,10 @@
 #. {n} = a number (keep the braces as they are)
 @plural	{n} tracker added|{n} trackers added	{n} tracker added|{n} trackers added
 #. count in the main window
+#. event log entry: user's own trackers (Torrent settings) were added to a new torrent
+#. {n} = a number (keep the braces as they are)
+@plural	{n} tracker added from Torrent settings|{n} trackers added from Torrent settings	{n} tracker added from Torrent settings|{n} trackers added from Torrent settings
+#. count in the main window
 #. event log entry: trackers from the public tracker list (Torrent settings) were added to a torrent
 #. {n} = a number (keep the braces as they are)
 @plural	{n} tracker added from the public list|{n} trackers added from the public list	{n} tracker added from the public list|{n} trackers added from the public list
@@ -285,6 +289,8 @@
 	A playlist's videos are downloaded whole	A playlist's videos are downloaded whole
 #. message or event log entry in the main window
 	A private torrent: the public tracker list isn't added	A private torrent: the public tracker list isn't added
+#. message or event log entry in the main window
+	A private torrent: your own trackers aren't added	A private torrent: your own trackers aren't added
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the tooltip of the profile box
 	A profile's name or its folder. Empty: the profile used last. For a browser built on Chromium that isn't listed (Helium, Thorium...), choose Chromium and its profile's folder.	A profile's name or its folder. Empty: the profile used last. For a browser built on Chromium that isn't listed (Helium, Thorium...), choose Chromium and its profile's folder.
@@ -330,6 +336,9 @@
 #. text in the New download window (Download File Info, Enter new address) in the Calm layout
 #. Calm Enter new address to download: the line under the window's heading
 	A web or FTP address, or a magnet link	A web or FTP address, or a magnet link
+#. text in the Download video window; text in the Download video window in the Calm layout
+#. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
+	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC
 #. text in the Options window
 #. Calm Options: page name: the program's name, version, authors and updates
 	About	About
@@ -438,7 +447,8 @@
 	Add Torrent	Add Torrent
 #. message or event log entry in the main window; window title in the Add torrent window; window title in the Add torrent window in the Calm layout; text in the Add torrent window in the Calm layout
 	Add torrent	Add torrent
-#. window title in the Add torrent window
+#. text in the Add torrent window
+#. Add trackers window title
 	Add trackers	Add trackers
 #. text in the Calm interface's main window
 	Add URL	Add URL
@@ -446,6 +456,8 @@
 #. asked before a playlist adds many downloads at once; {n} is how many
 #. {n} = a number (keep the braces as they are)
 	Add {n} downloads to the list? Each video gets its own row.	Add {n} downloads to the list? Each video gets its own row.
+#. text in the Add torrent window
+	add-trackers	add-trackers
 #. text in the Options window; button in the Options window
 #. button: add a debrid service account (opens the sign-in)
 #. the trailing ... means it opens a window: keep it
@@ -1646,6 +1658,9 @@
 #. text in the Batch download window; text in the Batch download window in the Calm layout; text in the Link grabber window; text in the Link grabber window in the Calm layout
 #. Link grabber, in the empty "Save to" box: each file goes to its category's folder (Options → Save to)
 	Each file's category folder	Each file's category folder
+#. text in the Options window
+#. Options → Regional → Videos' sound: the first choice, each video's own sound (the language it was made in), the default
+	Each video's original	Each video's original
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Ecuador	Ecuador
@@ -1974,6 +1989,9 @@
 #. text in a download's progress window in the Calm layout
 #. Calm progress window, When done: under the switch: for shutting down while an app asks to save
 	For shutting down while something asks to save.	For shutting down while something asks to save.
+#. text in the Options window
+#. Options → Regional → Videos' sound: a note under the language list
+	For videos whose sound comes in several languages (dubbed ones), and playlists. A video without it keeps its original sound.	For videos whose sound comes in several languages (dubbed ones), and playlists. A video without it keeps its original sound.
 #. text in the Add torrent window; text in the Torrent settings window in the Calm layout
 #. Torrent settings, under the switch that makes MDM open magnet links and .torrent files (macOS, Linux)
 	For your account only. Another app set as the default stays first.	For your account only. Another app set as the default stays first.
@@ -3125,6 +3143,9 @@
 	Network adapter:	Network adapter:
 #. text in errors.rs
 	network error	network error
+#. text in the Add torrent window
+#. Own trackers: under the box
+	Never added to private torrents. Existing torrents stay as they are.	Never added to private torrents. Existing torrents stay as they are.
 #. text in the Options window
 	Never show it on these sites:	Never show it on these sites:
 #. text in the Options window; button in the Options window
@@ -3482,6 +3503,9 @@
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Linux): the computer's wake alarm can be set by an administrator only
 	Only an administrator can allow this	Only an administrator can allow this
+#. text in the Download video window; text in the Download video window in the Calm layout
+#. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is a video, which is saved as it is
+	Only an audio file gets a cover: a video is saved as it is	Only an audio file gets a cover: a video is saved as it is
 #. tooltip (why a control is greyed) in the Download video window; text in the Download video window in the Calm layout
 #. why "Put them into the video" is greyed: the chosen file type can't hold subtitles
 	Only MP4 and MKV videos can hold subtitles	Only MP4 and MKV videos can hold subtitles
@@ -3568,6 +3592,15 @@
 #. text in a download's progress window in the Calm layout
 #. Calm progress window, Speed limit: under the switch: other downloads are not slowed
 	Others keep their own speed.	Others keep their own speed.
+#. text in the Add torrent window
+#. Own trackers window title
+	Own trackers	Own trackers
+#. button in the Add torrent window; text in the Torrent settings window in the Calm layout
+#. Torrent settings: button opening the Own trackers window
+#. the trailing ... means it opens a window: keep it
+	Own trackers...	Own trackers...
+#. text in the Add torrent window
+	own-trackers	own-trackers
 #. text in the Link grabber window
 #. Link grabber: the box that edits the selected package
 	Package	Package
@@ -3782,6 +3815,9 @@
 #. text in the Batch download window
 #. why Batch download's OK is greyed
 	Put a * in the address where the numbers or letters go	Put a * in the address where the numbers or letters go
+#. text in the Download video window; text in the Download video window in the Calm layout
+#. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
+	Put the video's thumbnail in the audio file as its cover	Put the video's thumbnail in the audio file as its cover
 #. checkbox in the Download video window; text in the Download video window in the Calm layout
 #. checkbox in Download video: subtitles go inside the video file instead of a separate .srt file beside it
 	Put them into the video	Put them into the video
@@ -4419,8 +4455,15 @@
 	some of its volumes are still downloading	some of its volumes are still downloading
 #. text in calm_msg.rs; text in a dialog box
 	Some of the torrent's files are already in this folder:	Some of the torrent's files are already in this folder:
+#. text in the Download video window; text in the Download video window in the Calm layout
+#. label in Download video before the list of the languages a video's sound comes in (its original and the dubbed ones)
+#. Download video: label before the list of the languages the video's sound comes in
+	Sound	Sound
 #. text in the Options window
 	Sound file	Sound file
+#. text in the Options window
+#. Options → Regional → Videos' sound: label before the list of languages
+	Sound language:	Sound language:
 #. page title in the Options window
 	Sound settings	Sound settings
 #. text in the Options window
@@ -5254,6 +5297,7 @@
 #. why "Embed chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why "Split into chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why Part is greyed in Download video: ffmpeg (a helper program) is not installed
+#. why the thumbnail-as-cover checkbox is greyed: ffmpeg (a helper program) is not installed
 #. why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
 	This needs ffmpeg	This needs ffmpeg
 #. text in the Add torrent window; text in the Add torrent window in the Calm layout
@@ -5779,6 +5823,9 @@
 #. text in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist)
 #. what a screen reader calls the list of a playlist's videos
 	Videos	Videos
+#. group box title in the Options window
+#. Options → Regional: group box title: the language of a video's sound, for videos that come with several (dubbed ones)
+	Videos' sound	Videos' sound
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Vietnam	Vietnam
@@ -5981,6 +6028,9 @@
 #. Video helpers: {path} = the program the person chose, {version} = its version
 #. {version} = a version number (keep the braces as they are)
 	Your own program: {path} ({version})	Your own program: {path} ({version})
+#. text in the Add torrent window
+#. Own trackers: above the multi-line box
+	Your own trackers for new public torrents, one address a line:	Your own trackers for new public torrents, one address a line:
 #. text in helpers.rs
 #. Video helpers: {path} = the system's yt-dlp, ffmpeg or gallery-dl
 	Your system's: {path}	Your system's: {path}
@@ -6168,8 +6218,14 @@
 #. an error: the server's address is IPv6 (or IPv4) and the chosen network adapter has none of that kind; {ip} the address, {adapter} the adapter's name
 	{ip} can't be reached through {adapter}: it has no address of that kind (IPv4 or IPv6)	{ip} can't be reached through {adapter}: it has no address of that kind (IPv4 or IPv6)
 #. text in the Download video window
+#. in Download video's Sound list: a language's sound track that describes the picture for people who can't see it; {language} is the language's name
+	{language}, audio description	{language}, audio description
+#. text in the Download video window
 #. in the Subtitles list of Download video: {language} = a language's name; the site made these subtitles automatically (speech recognition)
 	{language}, automatic	{language}, automatic
+#. text in the Download video window
+#. in Download video's Sound list and the browser's video menu: the video's own sound, the language it was made in (the others are dubbed); {language} is the language's name
+	{language}, original	{language}, original
 #. text in a download's progress window
 #. {live} = peers connected now; {known} = peers heard of
 	{live} connected, {known} known	{live} connected, {known} known

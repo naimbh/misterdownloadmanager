@@ -445,7 +445,30 @@ impl TorrentSettings {
             ],
             "torrent-settings-calm",
         );
-        if b[1].clicked() || winui::escape_pressed(ui) {
+        // The extra trackers for new public torrents (#1959): their own small window.
+        // i18n: Torrent settings: button opening the Own trackers window
+        let own_l = crate::i18n::t("Own trackers...");
+        let own_rc = Rect::from_min_size(
+            pos2(x0, top),
+            vec2(sheet::button_w(ui, own_l), sheet::BTN_H),
+        );
+        let modal = self.own_trackers.is_some();
+        if sheet::button(
+            ui,
+            p,
+            own_rc,
+            own_l,
+            Btn::Ghost,
+            !modal,
+            Id::unique("torrent-own-calm"),
+        )
+        .clicked()
+        {
+            self.open_own_trackers();
+        }
+        if modal {
+            Outcome::Open
+        } else if b[1].clicked() || winui::escape_pressed(ui) {
             Outcome::Closed
         } else if b[0].clicked() || winui::enter_pressed(ui) {
             let mut net = self.net.clone();

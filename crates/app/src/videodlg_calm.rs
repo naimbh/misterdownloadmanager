@@ -58,7 +58,14 @@ impl VideoDialog {
         } else {
             0.0
         };
-        [W, H + split]
+        // The Sound row (#1961) while the video's sound comes in several languages, and the
+        // cover's row (#1962) under the chapters.
+        let sound = if self.sound_row() > 0.0 {
+            FORM_ROW
+        } else {
+            0.0
+        };
+        [W, H + split + sound + SPLIT_ROW]
     }
 
     /// The window in the Calm layout: `Done(())` on Download Now or Later, as the classic one's.
@@ -167,7 +174,9 @@ impl VideoDialog {
         };
         let subs_l = crate::i18n::t("Subtitles");
         let part_l = crate::i18n::t("Part");
-        let lw = sheet::label_w(ui, &[page_l, save_l, name_l, subs_l, part_l]);
+        // i18n: Download video: label before the list of the languages the video's sound comes in
+        let sound_l = crate::i18n::t("Sound");
+        let lw = sheet::label_w(ui, &[page_l, save_l, name_l, subs_l, part_l, sound_l]);
         let fx = x0 + lw;
 
         // ---- the page's address and Look up -----------------------------------------------
@@ -442,6 +451,28 @@ impl VideoDialog {
             );
         }
         y += FORM_ROW;
+        if self.sound_row() > 0.0 {
+            sheet::label(ui, p, x0, y + 15.0, sound_l, lw - 8.0);
+            let items: Vec<String> = self
+                .sound_langs
+                .iter()
+                .map(|l| super::sound_language_name(&l.code, l.original))
+                .collect();
+            let pick = self.sound_pick.min(items.len().saturating_sub(1));
+            if let Some(i) = calm_win::select(
+                ui,
+                p,
+                Rect::from_min_size(pos2(fx, y), vec2((x1 - fx).min(280.0), 30.0)),
+                Id::unique("video-calm-sound"),
+                &items,
+                pick,
+                true,
+                sound_l,
+            ) {
+                self.choose_sound(i);
+            }
+            y += FORM_ROW;
+        }
         sheet::label(ui, p, x0, y + 15.0, subs_l, lw - 8.0);
         if self.list.is_none() {
             self.calm_subtitles(ui, p, fx, x1, y, ffmpeg.is_some());
@@ -463,6 +494,14 @@ impl VideoDialog {
         self.calm_part(ui, p, fx, x1, y, ffmpeg.is_some());
         y += FORM_ROW + 26.0;
         self.calm_chapters(ui, p, fx, x1, y, ffmpeg.is_some());
+        let cover_y = y
+            + SPLIT_ROW
+            + if self.calm_view.split_wraps {
+                SPLIT_ROW
+            } else {
+                0.0
+            };
+        self.calm_cover(ui, p, fx, x1, cover_y, ffmpeg.is_some());
 
         // ---- the foot: Helpers… at the left; Cancel, Later, Download Now ------------------
         let top = sheet::footer(ui, p, full);
@@ -898,6 +937,57 @@ impl VideoDialog {
         );
         if can_split {
             self.split_chapters = split_on;
+        }
+    }
+
+    /// The video's thumbnail as an audio file's cover (#1962), under the chapters: greyed for a
+    /// video, without ffmpeg and for a WebM, as in the classic layout.
+    fn calm_cover(&mut self, ui: &mut Ui, p: &Pal, fx: f32, x1: f32, y: f32, ffmpeg: bool) {
+        let (sound, holds) = match &self.list {
+            Some(list) => (
+                list.sound_only(),
+                mdm_tools::cover::holds_cover(list.sound_ext()),
+            ),
+            None => self
+                .video
+                .as_ref()
+                .and_then(|(_, c)| c.get(self.chosen))
+                .map_or((false, false), |c| {
+                    (
+                        mdm_tools::resolve::is_audio(c),
+                        mdm_tools::cover::holds_cover(&c.ext),
+                    )
+                }),
+        };
+        let can = ffmpeg && sound && holds;
+        let mut on = self.cover && can;
+        let resp = sheet::check_row(
+            ui,
+            p,
+            pos2(fx, y + 7.0),
+            &mut on,
+            crate::i18n::t("Put the video's thumbnail in the audio file as its cover"),
+            can,
+            x1,
+            Id::unique("video-calm-cover"),
+        );
+        calm_win::why(ui, p, &resp, !ffmpeg, "This needs ffmpeg");
+        calm_win::why(
+            ui,
+            p,
+            &resp,
+            ffmpeg && !sound,
+            "Only an audio file gets a cover: a video is saved as it is",
+        );
+        calm_win::why(
+            ui,
+            p,
+            &resp,
+            ffmpeg && sound && !holds,
+            "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC",
+        );
+        if can {
+            self.cover = on;
         }
     }
 }
