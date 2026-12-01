@@ -720,7 +720,11 @@ impl CreateFolder {
                     b.text_in(e, bad);
                 }
                 let pressed = b.buttons(&[(t("No"), Look::Ghost), (t("Yes"), Look::Primary)]);
-                self.answered(b.ui, pressed[1], pressed[0])
+                self.answer(
+                    b.ui,
+                    pressed[1] || crate::winui::enter_pressed(b.ui),
+                    pressed[0],
+                )
             },
         )
     }
@@ -775,6 +779,7 @@ pub(super) fn cert_warning(
     ctx: &egui::Context,
     site_line: &str,
     reason: &str,
+    details: &[(String, bool)],
     fp: &str,
     fp_line: &str,
     nth: Option<Nth>,
@@ -793,6 +798,14 @@ pub(super) fn cert_warning(
             b.gap(6.0);
             b.text(reason);
             b.gap(10.0);
+            for (line, failing) in details {
+                let ink = if *failing { b.p.bad } else { b.p.ink3 };
+                b.text_in(line, ink);
+                b.gap(3.0);
+            }
+            if !details.is_empty() {
+                b.gap(7.0);
+            }
             let ink = b.p.ink3;
             let rc = b.text_in(fp_line, ink);
             winui::copyable(b.ui, rc, b.key.with("fp"), fp, true);

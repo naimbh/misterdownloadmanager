@@ -551,6 +551,23 @@ impl FileInfo {
             }
             nx = prc.right() + 10.0;
         }
+        // Send to (#2141): to a paired phone or computer instead of this one.
+        let mut send_pick = None;
+        if !self.peers.is_empty() {
+            let send_t = crate::i18n::t("Send to");
+            let sw = (medium_w(&painter, send_t, 13.0) + 44.0).ceil();
+            let src = Rect::from_min_size(pos2(nx, by), vec2(sw, 32.8));
+            let names: Vec<String> = self.peers.iter().map(|(n, _)| n.clone()).collect();
+            send_pick = super::calm_dlg::menu_button(
+                ui,
+                p,
+                src,
+                send_t,
+                &names,
+                Id::unique(("calm-fi-send-to", nth.0)),
+            );
+            nx = src.right() + 10.0;
+        }
         let note_w = (cancel_rc.left() - 12.0 - nx).max(10.0);
         let note_cy = bottom - 38.2;
         if let Some(c) = &self.zip_pick {
@@ -616,6 +633,14 @@ impl FileInfo {
             Outcome::Closed
         } else if blocked.is_some() {
             Outcome::Open
+        } else if let Some(i) = send_pick {
+            // A peer that takes it as a file only: downloaded here first, then sent.
+            self.send_to = Some(i);
+            if self.peers.get(i).is_some_and(|(_, file)| *file) {
+                Outcome::Done(Start::Now)
+            } else {
+                Outcome::Closed
+            }
         } else if download.clicked() || (!open && winui::enter_pressed(ui)) {
             Outcome::Done(if self.when == 0 {
                 Start::Now

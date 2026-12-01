@@ -110,9 +110,8 @@ impl VideoDialog {
         }
         let busy = self.lookup.is_some() || self.install.is_some();
         let installing = self.install.as_ref().map(|(t, _)| *t);
-        let runtime_note =
-            self.error.is_none() && self.video.as_ref().is_some_and(|(v, _)| v.needs_js_runtime);
-        let offer = self.offer(&dir, &ytdlp, &ffmpeg, runtime_note);
+        let runtime_note = self.runtime_note();
+        let offer = self.offer(&dir, &ytdlp, &ffmpeg);
         let merge_note = self
             .video
             .as_ref()
@@ -224,7 +223,7 @@ impl VideoDialog {
             && can_look
             && let Some(tool) = &ytdlp
         {
-            self.start_look_up(tool, ui.ctx(), rt);
+            self.start_lookup(ui.ctx(), rt, tool.exe.clone());
         }
         y += 40.0;
 

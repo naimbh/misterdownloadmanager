@@ -2440,6 +2440,9 @@ impl App {
             View::All => crate::i18n::t("All").to_owned(),
             View::Unfinished(None) => crate::i18n::t("Downloading").to_owned(),
             View::Finished(None) => crate::i18n::t("Finished").to_owned(),
+            // The phone's filters (phone.rs), never the Calm sidebar's.
+            View::Active => crate::i18n::t("Downloading").to_owned(),
+            View::Failed => crate::i18n::t("Failed").to_owned(),
             View::Unfinished(Some(c)) | View::Finished(Some(c)) | View::Cat(c) => {
                 category_name(c).to_owned()
             }

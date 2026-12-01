@@ -486,7 +486,7 @@ impl QueuePick {
 }
 
 /// A button with a chevron that lists `items` under it (the Snooze menu): the one picked.
-fn menu_button(
+pub(super) fn menu_button(
     ui: &mut Ui,
     p: &Pal,
     rc: Rect,

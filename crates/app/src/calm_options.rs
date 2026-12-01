@@ -82,7 +82,7 @@ impl State {
 
 /// Whether the interface is Calm.
 pub(crate) fn on(look: &Look) -> bool {
-    look.interface == "calm"
+    look.interface == "calm" && !crate::app::phone::on()
 }
 
 // ---- the window -------------------------------------------------------------------------------
@@ -3698,6 +3698,17 @@ impl OptionsDialog {
                     self.device_rows.selected = None;
                 }
             }
+            _ => {}
+        }
+        // Send to devices (#2141) and the aria2 RPC server (#2171): their own windows, as the
+        // classic Remote tab opens them; the server's state under them.
+        let send_t = crate::i18n::t("Send to devices...");
+        let aria2_t = crate::i18n::t("aria2 RPC...");
+        let (state, bad) = self.aria2_state_line();
+        let ink = bad.then_some(p.bad);
+        match r.buttons_ink("", &state, ink, true, &[(send_t, true), (aria2_t, true)]) {
+            Some(0) => self.sub = Some(super::Sub::SendTo(Box::default())),
+            Some(1) => self.sub = Some(super::Sub::Aria2),
             _ => {}
         }
     }

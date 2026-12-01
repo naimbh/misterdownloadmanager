@@ -152,6 +152,10 @@ pub struct PlaylistView {
     confirm: Option<(Confirm, bool)>,
 }
 
+// The phone's rows for a playlist (Download video's page, videophone.rs).
+#[path = "playlistphone.rs"]
+mod phone;
+
 impl PlaylistView {
     pub fn start(
         exe: &Path,
@@ -373,7 +377,7 @@ impl PlaylistView {
         winui::readable(ui, rc, "playlist-status", &status);
     }
 
-    /// The status line's words: how far the listing is, or the title and how many.
+    /// The status line's words: listing (how far) or listed (the title, how many).
     fn status_text(&self) -> String {
         let n = self.entries.len();
         if self.listing.is_some() {
