@@ -24,6 +24,9 @@ mod calm_msg;
 #[path = "calm_dlg.rs"]
 mod calm_dlg;
 
+#[path = "offer_calm.rs"]
+mod offer_calm;
+
 /// Whether the message boxes and questions are drawn in the Calm design (View → Interface →
 /// Calm, `calm_msg.rs`): the app says so each frame, before its windows are drawn.
 static CALM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -6122,6 +6125,10 @@ impl Offer {
         if crate::app::phone::active(ctx) {
             return self.phone(ctx);
         }
+        if calm() {
+            return self.calm(ctx);
+        }
+        calm_msg::leave(self.title, Nth::FIRST);
         let w = Self::W;
         let id = self.id.as_str();
         let extra = grow_extra(ctx, id);
