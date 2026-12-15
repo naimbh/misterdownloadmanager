@@ -51,8 +51,22 @@ pub(crate) fn alpha(c: Color32, a: f32) -> Color32 {
     Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), (a.clamp(0.0, 1.0) * 255.0) as u8)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: light or dark for this thread's Calm windows, whatever the theme is.
+    static TEST_DARK: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tests: this thread's Calm windows in dark (`Some(true)`), light, or the theme's mode.
+#[cfg(test)]
+pub(crate) fn test_dark(dark: Option<bool>) {
+    TEST_DARK.with(|d| d.set(dark));
+}
+
 pub(crate) fn pal() -> Pal {
     let dark = crate::theme::colors().dark;
+    #[cfg(test)]
+    let dark = TEST_DARK.with(|d| d.get()).unwrap_or(dark);
     if dark {
         Pal {
             dark,

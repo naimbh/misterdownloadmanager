@@ -1049,17 +1049,17 @@ msgstr "代理服务器可能正在读取 HTTPS"
 msgid "A queue downloads its files a few at a time, now or on a schedule. Add a download to one with Download later."
 msgstr "队列一次下载少量文件，可立即下载或按计划下载。使用“稍后下载”将下载任务添加到队列。"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 #. crash report window, when the user chose to send crash reports automatically: what happens to this report
 msgid "A report was saved. It goes to the developers by itself when you close this window, with your note if you write one. Nothing personal is sent."
 msgstr "报告已保存。关闭此窗口后，报告会自动发送给开发者；如果您填写了备注，也会一并附上。不会发送任何个人信息。"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 #. crash report window, when Send automatically and Send manually are offered: what the report is
 msgid "A report was saved. Sending it to the developers helps them fix this; you can read everything it holds below first."
 msgstr "报告已保存。将其发送给开发者有助于修复此问题；您可以先在下方查看报告的全部内容。"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 #. crash report window: what the report is and what Send does
 msgid "A report was saved. Sending it to the developers on GitHub helps them fix this; you can read everything it holds below first. Nothing is sent by itself: Send opens the report form in your browser, filled in, for you to check and submit."
 msgstr "报告已保存。将其发送给 GitHub 上的开发者有助于修复此问题；您可以先在下方查看报告的全部内容。不会自动发送任何内容：“发送”会在浏览器中打开已填写好的报告表单，供您检查后提交。"
@@ -1847,7 +1847,7 @@ msgstr "已在您的列表中"
 msgid "Already reported as issue #{number}: {title}"
 msgstr "已报告为问题 #{number}：{title}"
 
-#. checkbox in crashui.rs
+#. checkbox in crashui.rs; text in crashui_calm.rs
 #. crash report window: checkbox; the .dmp file holds what MDM had in memory
 msgid "Also attach the crash data (.dmp): it may hold addresses, cookies and passwords"
 msgstr "同时附加崩溃数据（.dmp）：可能包含地址、Cookie 和密码"
@@ -2246,7 +2246,7 @@ msgstr "自动开始下载以下文件类型："
 msgid "Automation API"
 msgstr "自动化 API"
 
-#. text in a download's Properties window; text in statswin.rs
+#. text in a download's Properties window; text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Where from: the column of a site's average speed
 msgid "Average speed"
 msgstr ""
@@ -2257,7 +2257,7 @@ msgstr ""
 msgid "Average speed  {rate}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Summary: the data over the time spent downloading
 msgid "Average speed:"
 msgstr ""
@@ -2314,10 +2314,6 @@ msgstr ""
 #. event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
 #. {error} = an error message (keep the braces as they are)
 msgid "Banned, but a torrent couldn't let the peer go: {error}"
-msgstr ""
-
-#. text in the Add torrent window
-msgid "banned-peers"
 msgstr ""
 
 #. text in countries.rs
@@ -2536,7 +2532,7 @@ msgstr "布基纳法索"
 msgid "Burundi"
 msgstr "布隆迪"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Reliability → Records: the day with the most data finished
 msgid "Busiest day:"
 msgstr ""
@@ -2555,12 +2551,12 @@ msgstr "按钮大小："
 msgid "by batch download"
 msgstr "通过批量下载"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
 msgid "By category"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
 msgid "By kind"
 msgstr ""
@@ -2614,7 +2610,7 @@ msgstr "无法续传：停止后将从头开始"
 msgid "Canada"
 msgstr "加拿大"
 
-#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; text in trackerbox_calm.rs; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 msgid "Cancel"
@@ -3184,7 +3180,7 @@ msgstr "剪贴板"
 msgid "Clock:"
 msgstr "时钟："
 
-#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; text in crashui_calm.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; text in statswin_calm.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3499,7 +3495,7 @@ msgstr "复制链接"
 msgid "Copy magnet link"
 msgstr "复制磁力链接"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 #. crash report window button: copy the report's text
 msgid "Copy report"
 msgstr "复制报告"
@@ -3698,17 +3694,17 @@ msgstr "深色"
 msgid "Dark Mode support"
 msgstr "深色模式支持"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Summary: the data in the downloads finished in the period
 msgid "Data downloaded:"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Summary: the chart's title: data finished each day
 msgid "Data per day"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Summary: the chart's title: data finished each month
 msgid "Data per month"
 msgstr ""
@@ -4035,7 +4031,7 @@ msgstr "不显示"
 msgid "Don't show pop-ups while a full-screen app or presentation is running"
 msgstr "当全屏应用或演示文稿正在运行时，不显示弹出窗口"
 
-#. checkbox in a dialog box; text in a dialog box
+#. checkbox in a dialog box; text in a dialog box; text in startcheck_calm.rs
 msgid "Don't show this again"
 msgstr "不再显示此信息"
 
@@ -4965,7 +4961,7 @@ msgstr "正在解压..."
 msgid "Failed"
 msgstr "失败"
 
-#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in a dialog box; text in statswin.rs
+#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in a dialog box; text in statswin.rs; text in statswin_calm.rs
 #. label over the list of the downloads of the group that failed
 #. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
@@ -5001,7 +4997,7 @@ msgstr "快速下载，持续进行，可从任何应用或网页下载。"
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "快速：流按原样复制，因此截取的部分可能比“从”稍早开始"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Reliability → Records: the highest average speed of one download
 msgid "Fastest download:"
 msgstr ""
@@ -5140,7 +5136,7 @@ msgstr "文件已存在"
 msgid "Files at most"
 msgstr "文件数上限"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Summary: how many downloads finished in the period
 msgid "Files finished:"
 msgstr ""
@@ -5254,7 +5250,7 @@ msgstr "已完成的文件保留；未完成的部分被删除"
 msgid "Finished its part"
 msgstr ""
 
-#. text in preview.rs; text in statswin.rs
+#. text in preview.rs; text in statswin.rs; text in statswin_calm.rs
 #. label in the preview pane: when the download finished
 #. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
@@ -5277,7 +5273,7 @@ msgstr "正在完成…"
 msgid "Finland"
 msgstr "芬兰"
 
-#. text in netcheck.rs
+#. text in netcheck.rs; text in netcheck_calm.rs
 #. the network notice's button (#2545): opens Windows' "Allow an app through Windows Firewall" page
 msgid "Firewall settings"
 msgstr "防火墙设置"
@@ -6697,7 +6693,7 @@ msgstr "保留列表中的文件，未完成则继续"
 msgid "Kenya"
 msgstr "肯尼亚"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
 msgid "Kept on this computer only."
 msgstr ""
@@ -6777,7 +6773,7 @@ msgstr "老挝"
 msgid "larger than a feed can be"
 msgstr "超出源的大小上限"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Reliability → Records: the largest file finished
 msgid "Largest file:"
 msgstr ""
@@ -7764,7 +7760,7 @@ msgstr "Mister Download Manager 上次意外关闭。发送报告有助于修复
 msgid "Mister Download Manager Configuration"
 msgstr "Mister Download Manager 配置"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 msgid "Mister Download Manager crash report"
 msgstr "Mister Download Manager 崩溃报告"
 
@@ -7923,7 +7919,7 @@ msgstr "更多画质和格式"
 msgid "Morocco"
 msgstr "摩洛哥"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 msgid "Most common failure reasons"
 msgstr ""
 
@@ -7937,7 +7933,7 @@ msgstr "最兼容（H.264 + AAC）"
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "最兼容（H.264 + AAC）· {height}"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 msgid "Most: {size}"
@@ -8693,8 +8689,9 @@ msgstr "此页无字幕"
 msgid "None ticked: every feed."
 msgstr "未勾选：适用于所有源。"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: no speed to show (nothing timed in the period)
+#. Statistics window: an empty list
 msgid "None yet"
 msgstr ""
 
@@ -8971,7 +8968,7 @@ msgstr "无正在下载的任务"
 msgid "Nothing matches"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: nothing recorded in the period
 msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
 msgstr ""
@@ -9101,7 +9098,7 @@ msgstr "离线"
 msgid "Offline ({status})"
 msgstr "离线（{status}）"
 
-#. button in the Batch download window; text in the Batch download window in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in the Torrent settings window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in the Batch download window in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in moved.rs; text in netcheck_calm.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in the Torrent settings window in the Calm layout; text in trackerbox_calm.rs; text in zipphone.rs; text in zippreview.rs
 #. the phone's browser: OK
 msgid "OK"
 msgstr "确定"
@@ -9316,7 +9313,7 @@ msgstr "打开 Bitdefender → Protection → Firewall → Settings → Rules �
 msgid "Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK."
 msgstr "打开 ESET 并按 F5（高级设置）→“保护”→“网络访问保护”→“防火墙”→“规则”→“编辑”→“添加”：操作设为“允许”，方向设为“出站”，应用程序选择 {program}，然后点击“确定”。"
 
-#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Download complete window in the Calm layout; text in crashui.rs; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
+#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Download complete window in the Calm layout; text in crashui.rs; text in crashui_calm.rs; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
 #. button that opens the torrent's containing folder in the file manager
@@ -9824,7 +9821,7 @@ msgstr ""
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "已找到节点，但尚未收到回复。防火墙或 VPN 可能正在阻止连接。"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: label before the period picker
 msgid "Period:"
 msgstr ""
@@ -10230,7 +10227,7 @@ msgstr ""
 msgid "Read on this computer only, and sent only to the video's site."
 msgstr "仅在本机读取，并仅发送到视频所在网站。"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 #. crash report window: shown while the crash dump is being read
 msgid "Reading the crash data…"
 msgstr "正在读取崩溃数据…"
@@ -10240,7 +10237,7 @@ msgstr "正在读取崩溃数据…"
 msgid "Reading the file list..."
 msgstr "正在读取文件列表..."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: while the record is being read
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the statistics..."
@@ -10318,7 +10315,7 @@ msgstr "重新校验失败：{error}"
 msgid "Recording..."
 msgstr "正在录制..."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
 msgid "Records"
 msgstr ""
@@ -10368,7 +10365,7 @@ msgstr "区域"
 msgid "Regular expressions"
 msgstr "正则表达式"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
 msgid "Reliability"
 msgstr ""
@@ -10495,7 +10492,7 @@ msgstr "从列表中移除 {name}？"
 msgid "Removed \"{name}\""
 msgstr "已移除“{name}”"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Reliability: downloads removed from the list before they finished, in the period
 msgid "Removed before finishing:"
 msgstr ""
@@ -10586,7 +10583,7 @@ msgstr "重置"
 msgid "Reset statistics"
 msgstr ""
 
-#. text in statswin.rs; button in statswin.rs
+#. text in statswin.rs; button in statswin.rs; text in statswin_calm.rs
 #. Statistics window: a button: deletes the statistics record, after a question
 #. the trailing ... means it opens a window: keep it
 msgid "Reset statistics..."
@@ -11076,12 +11073,12 @@ msgstr "选择这些"
 msgid "Selected: {files}, {size}"
 msgstr "已选择：{files}，{size}"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 #. crash report window button: send this report to the developers now, and every report after it by itself (changed in Options → General)
 msgid "Send automatically"
 msgstr "自动发送"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 #. crash report window, under the note box, when Send automatically is offered: what an automatic report holds
 msgid "Send automatically sends where in MDM's code this happened and which MDM and system it ran on, and your note privately. Nothing personal."
 msgstr "“自动发送”会发送此问题在 MDM 代码中发生的位置、运行的 MDM 及系统版本，以及您的附注信息（保密传输）。不包含任何个人隐私。"
@@ -11154,6 +11151,7 @@ msgid "Sent"
 msgstr "发送量"
 
 #. text in crashui.rs
+#. crash report window: the automatic report reached the developers (not filed as a public issue, or no number given)
 msgid "Sent: the developers have it. Thank you."
 msgstr "已发送：开发者已收到。谢谢。"
 
@@ -12191,12 +12189,12 @@ msgstr ""
 msgid "State"
 msgstr "状态"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. the Statistics window's title (Downloads → Statistics...)
 msgid "Statistics"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
 msgid "Statistics are off: new downloads aren't counted."
 msgstr ""
@@ -12453,7 +12451,7 @@ msgstr ""
 msgid "Sudan"
 msgstr "苏丹"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: the tab with the totals and the chart of data per day
 msgid "Summary"
 msgstr ""
@@ -12970,6 +12968,7 @@ msgid "The destination keeps changing. Stop changes to its files and try startin
 msgstr "目标位置持续变化。请停止对其文件的更改，然后尝试再次启动种子。"
 
 #. text in crashui.rs
+#. crash report window: the automatic report couldn't be sent now (offline, server busy); it is tried again later
 msgid "The developers' server couldn't be reached: the report waits, and is sent at a later start."
 msgstr "无法连接到开发者服务器：报告已挂起，将在下次启动时发送。"
 
@@ -13342,7 +13341,7 @@ msgstr "此发布版本缺少 {what}"
 msgid "the release's checksum list is not signed by its publisher's key"
 msgstr "此发布版本的校验和列表未经发布者密钥签名"
 
-#. text in crashui.rs; text in phonesystem.rs
+#. text in crashui.rs; text in crashui_calm.rs; text in phonesystem.rs
 #. crash report window: label above the report's text
 #. the phone's crash report: the section of the report itself
 msgid "The report"
@@ -13603,19 +13602,19 @@ msgstr "网站的安全证书被拒绝，MDM 无法确定这是否是真实网�
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "网站的安全证书已被颁发者撤销，MDM 不会信任该证书"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: the record couldn't be read; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The statistics couldn't be read: {error}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The statistics couldn't be reset: {error}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: a note at its foot after Reset statistics...: the record was emptied
 msgid "The statistics were reset."
 msgstr ""
@@ -14143,6 +14142,7 @@ msgid "This report couldn't be sent automatically: Send on GitHub sends it from 
 msgstr "无法自动发送此报告：“在 GitHub 上发送”将在您的浏览器中发送它。"
 
 #. text in crashui.rs
+#. crash report window: when reports are sent automatically, before it is sent
 msgid "This report is sent automatically when you close this window."
 msgstr "关闭此窗口时将自动发送此报告。"
 
@@ -14314,7 +14314,7 @@ msgstr "已勾选：{files}，{size}"
 msgid "Time left"
 msgstr "剩余时间"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
 msgid "Time spent downloading:"
 msgstr ""
@@ -14440,7 +14440,7 @@ msgstr "重定向过多"
 msgid "Tools"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
 msgid "Top sites"
 msgstr ""
@@ -14498,7 +14498,7 @@ msgstr "种子设置"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "种子设置要求使用代理，但“代理/SOCKS”中没有 SOCKS5 代理"
 
-#. text in the Calm interface's main window; text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs; text in the Torrent settings window in the Calm layout
+#. text in the Calm interface's main window; text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs; text in the Torrent settings window in the Calm layout; text in trackerbox_calm.rs
 #. category name: torrent downloads (BitTorrent)
 #. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
@@ -14664,7 +14664,7 @@ msgstr "完成后关闭计算机"
 msgid "Turn off now"
 msgstr "立即关闭"
 
-#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in statswin_calm.rs; text in the tray icon's menu
 #. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
@@ -14834,7 +14834,7 @@ msgstr "乌干达"
 msgid "Ukraine"
 msgstr "乌克兰"
 
-#. text in netcheck.rs
+#. text in netcheck.rs; text in netcheck_calm.rs
 #. the network notice's button (#2545): turns off the Windows Firewall rule that blocks MDM (Windows asks for permission)
 msgid "Unblock"
 msgstr "解除阻止"
@@ -15609,7 +15609,7 @@ msgstr "西撒哈拉"
 msgid "What an archive holds goes:"
 msgstr "压缩包内容解压到："
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 #. crash report window: label above the exact data an automatic report sends (See what's sent)
 msgid "What is sent automatically, exactly"
 msgstr "自动发送的确切内容"
@@ -15624,7 +15624,7 @@ msgstr ""
 msgid "What the * becomes"
 msgstr "* 变为"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 #. crash report window: label of the box where the user describes what they did
 msgid "What were you doing when it happened? (optional)"
 msgstr "出现问题时您正在做什么？（可选）"
@@ -15711,7 +15711,7 @@ msgstr "当 {name} 完成后停止分享时："
 msgid "Where downloads are saved"
 msgstr "下载保存位置"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: the tab with data by category, by kind of download and by site
 msgid "Where from"
 msgstr ""
@@ -15993,7 +15993,7 @@ msgstr ""
 msgid "your Google account has no access to this file, or its owner turned off downloading"
 msgstr "您的 Google 账户无权访问此文件，或者文件所有者已禁止下载"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in crashui_calm.rs
 #. crash report window, under the note box when reports are sent automatically: the note isn't public
 msgid "Your note stays private: only MDM's developer reads it, it is never posted on GitHub."
 msgstr "您的备注保持私密：仅 MDM 开发者可见，绝不会发布到 GitHub。"
@@ -16681,7 +16681,7 @@ msgstr "{n} 个下载已暂停"
 msgid "{n} download removed"
 msgstr "已移除 {n} 个下载"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in statswin_calm.rs
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
 msgid "{n} lines of the record couldn't be read and are left out."

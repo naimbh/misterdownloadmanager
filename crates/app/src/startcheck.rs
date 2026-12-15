@@ -17,6 +17,10 @@
 //! its text and its fixes (a [`Fix::Help`] page of its own, or a new [`Fix`] for a button that
 //! opens a window of MDM's, such as Options → Connection).
 
+/// Its windows in the Calm design (View → Interface → Calm).
+#[path = "startcheck_calm.rs"]
+pub(crate) mod calm;
+
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -384,7 +388,7 @@ impl StartCheck {
                 Found::Unknown(_) => {}
             }
         }
-        let close = match s.choice.show(ctx) {
+        let close = match calm::show(&mut s.choice, ctx) {
             Outcome::Open => false,
             Outcome::Closed => true,
             Outcome::Done(k) => match s.fixes.get(k).copied().unwrap_or(Fix::Close) {

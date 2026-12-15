@@ -40,6 +40,10 @@ use std::time::{Duration, Instant};
 use egui::Pos2;
 
 use crate::dialogs::{Outcome, question};
+
+/// The notice in the Calm design (View → Interface → Calm).
+#[path = "netcheck_calm.rs"]
+mod calm;
 use crate::i18n::{fmt, ltr, t};
 use crate::winui::{self, ButtonKind, r};
 
@@ -1259,6 +1263,8 @@ pub fn unblock_main() -> std::process::ExitCode {
 /// The notice's window id.
 pub const ID: &str = "netcheck";
 const W: f32 = 480.0;
+/// The notice's title (English), as `question` has it.
+pub(crate) const TITLE: &str = "Why MDM can't connect";
 
 /// Unblock's progress (Windows).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -1370,6 +1376,20 @@ impl Notice {
             self.can_unblock() && !matches!(self.unblocking, Unblocking::Done),
             self.can_open_firewall(),
         );
+        if crate::dialogs::calm() {
+            let failed = matches!(self.unblocking, Unblocking::Failed(_));
+            let said = calm::Said {
+                headline: &self.headline,
+                steps: &self.steps,
+                status: status.as_deref().map(|s| (s, failed)),
+                busy,
+                unblock,
+                firewall,
+            };
+            let (out, pressed) = calm::notice(ctx, &said);
+            return self.act(ctx, out, pressed);
+        }
+        crate::dialogs::calm_msg::leave(TITLE, crate::dialogs::Nth::FIRST);
         let (headline, steps) = (&self.headline, &self.steps);
         let mut pressed: Option<u8> = None;
         let out: Outcome<()> = question(
@@ -1468,6 +1488,13 @@ impl Notice {
                 Outcome::Open
             },
         );
+        self.act(ctx, out, pressed)
+    }
+
+    /// What the window's answer does (`pressed`: 0 OK, 1 Unblock, 2 Firewall settings).
+    fn act(&mut self, ctx: &egui::Context, out: Outcome<()>, pressed: Option<u8>) -> Outcome<()> {
+        #[cfg(not(windows))]
+        let _ = ctx;
         if !matches!(out, Outcome::Open) {
             return Outcome::Closed;
         }

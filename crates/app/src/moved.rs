@@ -155,7 +155,7 @@ impl Notice {
 
     /// `Done`: closed, with what to do (if anything); Open folder leaves it open.
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<Option<Answer>> {
-        match self.choice.show(ctx) {
+        match crate::startcheck::calm::show(&mut self.choice, ctx) {
             Outcome::Open => Outcome::Open,
             Outcome::Closed => Outcome::Done(None),
             Outcome::Done(k) => match self.acts.get(k).copied().unwrap_or(Act::Ok) {

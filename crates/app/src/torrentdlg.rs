@@ -12,6 +12,9 @@ use std::time::{Duration, Instant};
 mod calm;
 #[path = "torrentsettings_calm.rs"]
 mod settings_calm;
+/// Banned peers… in the Calm design.
+#[path = "trackerbox_calm.rs"]
+mod trackerbox_calm;
 
 use egui::{Color32, Pos2, Rect, Stroke, Ui, pos2};
 use mdm_torrent::{Lookup, LookupStatus, Meta, Source};
@@ -1686,7 +1689,7 @@ impl TorrentSettings {
         let Some(box_) = &mut self.banned_box else {
             return false;
         };
-        match box_.show(
+        match box_.show_as_chosen(
             ctx,
             "banned-peers",
             // i18n: Banned peers window title
