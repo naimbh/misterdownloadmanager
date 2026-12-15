@@ -23,6 +23,9 @@ use crate::model::Item;
 use crate::traypanel::{self, FOOT, HEAD, NOTE, ROW, Spot};
 use crate::winui::{self, r};
 
+#[path = "minimode_calm.rs"]
+mod calm;
+
 /// The smallest it is made: a row, the line under it and its button.
 pub const MIN: Vec2 = vec2(300.0, HEAD + ROW + NOTE + FOOT);
 /// Its size the first time: the tray icon's panel's width, three rows.
@@ -191,55 +194,19 @@ impl Mini {
         let mut styled = false;
         let mut menu = None;
         let size = self.rect.size();
+        let calm = crate::dialogs::calm();
         ctx.show_viewport_immediate(vid, builder, |ui, _| {
             styled = crate::chrome::style_popup(name, crate::chrome::PopupLook::Floating);
             crate::dialogs::keyboard_to_click(ui.ctx());
             let o = ui.max_rect().min;
             let w = size.x;
-            let _surface = winui::Surface::enter(o.x, o.x + w);
-            let p = ui.painter().clone();
-            crate::chrome::floating_frame(&p, Rect::from_min_size(o, size), false);
-            // Its head: moved by a drag on it; a right-click anywhere opens its menu.
-            // Up to its two buttons, on the reading side (mirrored right to left, as they are).
-            let head = r(o, 0.0, 0.0, w - 8.0 - 2.0 * 26.0, HEAD);
-            let resp = ui.interact(head, ui.scope_id().with("mini-head"), winui::pointer_drag());
-            if resp.drag_started() {
-                ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
-            }
-            winui::text_font(
-                &p,
-                winui::tahoma_bold(),
-                o.x + 12.0,
-                o.y + 20.0,
-                name,
-                winui::TEXT(),
-            );
-            let dots = r(o, w - 8.0 - 24.0 - 26.0, 4.0, 24.0, 24.0);
-            // i18n: mini mode (#2689): the tip of the button with three dots that opens its menu
-            // Under its button, from its leading edge (a menu's top-right in right to left).
-            let under = if winui::rtl() {
-                dots.right_bottom()
+            // In the Calm design, its own face (minimode_calm.rs); its behaviour is the same.
+            let _surface = (!calm).then(|| winui::Surface::enter(o.x, o.x + w));
+            let under = if calm {
+                calm::face(ui, o, size, &rows, &mut events, &mut menu)
             } else {
-                dots.left_bottom()
-            } - o.to_vec2();
-            if winui::menu_dots_button(ui, dots, "mini-mode-menu-button", "Menu").clicked() {
-                menu = Some(under);
-            }
-            let close = r(o, w - 8.0 - 24.0, 4.0, 24.0, 24.0);
-            if winui::close_button(ui, close, "mini-mode-close", "Close").clicked() {
-                events.push(Event::Panel(traypanel::Event::Close));
-            }
-            winui::etched_h(&p, o.x + 8.0, o.y + HEAD - 2.0, w - 16.0);
-            let at = Spot {
-                o,
-                w,
-                salt: "mini-mode",
+                classic_face(ui, o, size, &rows, &mut events, &mut menu)
             };
-            let most = traypanel::rows_in(size.y - HEAD - FOOT, rows.len());
-            let mut asked = Vec::new();
-            traypanel::draw_rows(ui, &p, &at, HEAD, &rows, most, &mut asked);
-            traypanel::draw_open(ui, &p, &at, size.y - FOOT, &mut asked);
-            events.extend(asked.into_iter().map(Event::Panel));
             // Its corner, at the bottom right on the screen in either direction.
             let grip = Rect::from_min_size(o + size - vec2(GRIP, GRIP), vec2(GRIP, GRIP));
             let g = ui.interact(grip, ui.scope_id().with("mini-grip"), Sense::drag());
@@ -267,12 +234,17 @@ impl Mini {
             if g.hovered() || g.dragged() {
                 ui.ctx().set_cursor_icon(CursorIcon::ResizeSouthEast);
             }
+            let grip_ink = if calm {
+                crate::app::calm::pal().ink3
+            } else {
+                winui::MUTED()
+            };
             for k in 0..3 {
                 let d = 4.0 + 3.0 * k as f32;
                 let corner = o + size - vec2(3.0, 3.0);
-                p.line_segment(
+                ui.painter().line_segment(
                     [corner - vec2(d, 0.0), corner - vec2(0.0, d)],
-                    egui::Stroke::new(1.0, winui::MUTED()),
+                    egui::Stroke::new(1.0, grip_ink),
                 );
             }
             if ui.input(|i| i.pointer.secondary_clicked())
@@ -351,6 +323,63 @@ impl Mini {
             &|_| None,
         )
     }
+}
+
+/// Its classic face at `o`: the frame, its head with its menu's button and ×, the rows and the
+/// button to the main window. Where its menu opens from the keyboard (its window's points).
+fn classic_face(
+    ui: &mut egui::Ui,
+    o: Pos2,
+    size: Vec2,
+    rows: &[traypanel::Row],
+    events: &mut Vec<Event>,
+    menu: &mut Option<Pos2>,
+) -> Pos2 {
+    let w = size.x;
+    let p = ui.painter().clone();
+    crate::chrome::floating_frame(&p, Rect::from_min_size(o, size), false);
+    // Its head: moved by a drag on it; a right-click anywhere opens its menu.
+    // Up to its two buttons, on the reading side (mirrored right to left, as they are).
+    let head = r(o, 0.0, 0.0, w - 8.0 - 2.0 * 26.0, HEAD);
+    let resp = ui.interact(head, ui.scope_id().with("mini-head"), winui::pointer_drag());
+    if resp.drag_started() {
+        ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
+    }
+    winui::text_font(
+        &p,
+        winui::tahoma_bold(),
+        o.x + 12.0,
+        o.y + 20.0,
+        title(),
+        winui::TEXT(),
+    );
+    let dots = r(o, w - 8.0 - 24.0 - 26.0, 4.0, 24.0, 24.0);
+    // i18n: mini mode (#2689): the tip of the button with three dots that opens its menu
+    // Under its button, from its leading edge (a menu's top-right in right to left).
+    let under = if winui::rtl() {
+        dots.right_bottom()
+    } else {
+        dots.left_bottom()
+    } - o.to_vec2();
+    if winui::menu_dots_button(ui, dots, "mini-mode-menu-button", "Menu").clicked() {
+        *menu = Some(under);
+    }
+    let close = r(o, w - 8.0 - 24.0, 4.0, 24.0, 24.0);
+    if winui::close_button(ui, close, "mini-mode-close", "Close").clicked() {
+        events.push(Event::Panel(traypanel::Event::Close));
+    }
+    winui::etched_h(&p, o.x + 8.0, o.y + HEAD - 2.0, w - 16.0);
+    let at = Spot {
+        o,
+        w,
+        salt: "mini-mode",
+    };
+    let most = traypanel::rows_in(size.y - HEAD - FOOT, rows.len());
+    let mut asked = Vec::new();
+    traypanel::draw_rows(ui, &p, &at, HEAD, rows, most, &mut asked);
+    traypanel::draw_open(ui, &p, &at, size.y - FOOT, &mut asked);
+    events.extend(asked.into_iter().map(Event::Panel));
+    under
 }
 
 #[cfg(test)]

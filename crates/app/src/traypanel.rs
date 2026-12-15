@@ -296,7 +296,7 @@ fn row(item: &Item) -> Row {
 }
 
 /// "And 3 more": the downloads running past the five listed.
-fn more(n: usize) -> String {
+pub(crate) fn more(n: usize) -> String {
     // i18n: the notification-area icon's panel (#1365), under the downloads it lists: how many others are running; {n} a number
     crate::i18n::tn(n as u64, "And {n} more", "And {n} more")
 }
