@@ -6,7 +6,8 @@ use chrono::{Datelike, Duration as Days, NaiveDate};
 use egui::{Color32, Pos2, Rect, Sense, Ui, pos2, vec2};
 
 use crate::chrome::{IconKey, ShellIcons};
-use crate::dialogs::{Outcome, question, window};
+use crate::columns;
+use crate::dialogs::{Outcome, question, sizable_window};
 use crate::icons::Icon;
 use crate::model::{self, Item};
 use crate::queue::{Queue, TurnOff};
@@ -86,10 +87,25 @@ struct Form {
     files_at_once: String,
 }
 
+/// Today, as the Scheduler shows it: a queue without a date of its own shows today's in "Once
+/// at". Off-screen test runs only (MDM_OFFSCREEN): MDM_LAB_TODAY (`2026-06-01`) gives a fixed
+/// day instead, so the help pages' pictures (tools/lab/docs-shots.ps1) never show the day they
+/// were taken.
+fn today() -> NaiveDate {
+    if crate::offscreen()
+        && let Some(day) = std::env::var("MDM_LAB_TODAY")
+            .ok()
+            .and_then(|s| NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok())
+    {
+        return day;
+    }
+    crate::clock::now().date_naive()
+}
+
 impl Form {
     fn of(q: &Queue) -> Self {
         let s = &q.schedule;
-        let today = crate::clock::now().date_naive();
+        let today = today();
         Form {
             start_on_startup: s.start_on_startup,
             start_at_on: s.start_at.is_some(),
@@ -169,6 +185,11 @@ pub struct Scheduler {
     /// The files picked with Ctrl / Shift (their ids), and the row a Shift-click counts from.
     files_marked: std::collections::HashSet<u64>,
     files_anchor: Option<usize>,
+    /// The file where a drag started, so a row removed during a drag cannot move another file.
+    files_dragged: Option<u64>,
+    /// While a selection box is dragged in the files list: the files picked before it (Ctrl
+    /// held: it adds to them; else none).
+    files_box: Option<std::collections::HashSet<u64>>,
     /// Each queue's downloads as the app last had them ([`Scheduler::sync_items`]).
     base: std::collections::HashMap<String, Vec<u64>>,
     focus: Focus,
@@ -179,6 +200,32 @@ pub struct Scheduler {
     /// Drawn in the Calm design (the app sets it before each frame), and what only that keeps.
     pub calm: bool,
     calm_view: calm::View,
+    /// Its client as the user last sized it (#2488's resizable dialogs; kept in
+    /// `settings.scheduler_size`): None, IDM's.
+    pub size: Option<[f32; 2]>,
+    /// What the user grew it by, this pass: the queues' box, the tabs and the queue's files
+    /// take it; the window's buttons keep to its bottom and right edges.
+    grow: egui::Vec2,
+}
+
+/// The files list's columns as they first are: File Name, Size, Status, Time left.
+const FILE_WIDTHS: [f32; 4] = [191.0, 67.0, 52.0, 67.0];
+
+/// Where a drag takes a file in the Files list (English, in its `row`), as in Explorer's
+/// details view: its name's whole cell (column 0), another column's text (`text`, clipped to
+/// its `cell`); the empty part of those cells is where a selection box starts.
+fn file_grip(
+    col: usize,
+    cell: std::ops::RangeInclusive<f32>,
+    text: egui::Rangef,
+    row: Rect,
+) -> Option<Rect> {
+    let (x0, x1) = if col == 0 {
+        (*cell.start(), *cell.end())
+    } else {
+        (text.min.max(*cell.start()), text.max.min(*cell.end()))
+    };
+    (x1 > x0).then(|| Rect::from_x_y_ranges(x0..=x1, row.y_range()))
 }
 
 /// On a phone (phone.rs), how far the queue's page moves from its desktop place: left to the
@@ -254,9 +301,13 @@ impl Scheduler {
             files_rows: Default::default(),
             files_marked: Default::default(),
             files_anchor: None,
+            files_dragged: None,
+            files_box: None,
             focus: Focus::default(),
             naming: None,
             deleting: None,
+            size: settings.scheduler_size.map(|[w, h]| [w as f32, h as f32]),
+            grow: egui::Vec2::ZERO,
             base,
             calm: false,
             calm_view: Default::default(),
@@ -355,15 +406,27 @@ impl Scheduler {
         let outcome = if self.calm {
             self.calm_window(ctx, items, running, wake_error, actions, naming)
         } else {
-            window(
+            // As the user last sized it, never under IDM's.
+            let start = self.size.unwrap_or(client);
+            sizable_window(
                 ctx,
                 "scheduler",
                 // i18n: noun: the tool that starts and stops queues on time
                 "Scheduler",
                 client,
+                start,
                 false,
                 LIGHT_BG(),
-                |ui, o| self.body(ui, o, icons, items, running, wake_error, actions, naming),
+                |ui, o, size| {
+                    // A phone's page is laid out at its own width: nothing grows there.
+                    self.grow = if crate::app::phone::active(ui.ctx()) {
+                        egui::Vec2::ZERO
+                    } else {
+                        self.size = Some(size);
+                        vec2(size[0] - client[0], size[1] - client[1]).max(egui::Vec2::ZERO)
+                    };
+                    self.body(ui, o, icons, items, running, wake_error, actions, naming)
+                },
             )
         };
         if self.naming.is_some() {
@@ -412,6 +475,7 @@ impl Scheduler {
     ) -> Outcome<()> {
         let p = ui.painter().clone();
         let phone = crate::app::phone::active(ui.ctx());
+        let g = self.grow;
 
         // ---- left pane ----------------------------------------------------------------
         let clock = r(o, 11.0, 7.0, 32.0, 32.0);
@@ -428,7 +492,7 @@ impl Scheduler {
         let tree = if phone {
             r(o, 11.0, 44.0, 300.0, PHONE_SHIFT.y - 54.0)
         } else {
-            r(o, 11.0, 44.0, 173.0, 379.0 + DY)
+            r(o, 11.0, 44.0, 173.0, 379.0 + DY + g.y)
         };
         let delete_key = self.tree(ui, icons, tree);
         // The bottom row (the queue's buttons under the tree, the window's beside it), each as
@@ -455,8 +519,8 @@ impl Scheduler {
             )
         } else {
             (
-                r(o, row[0].0, 432.0 + DY, row[0].1, 21.0),
-                r(o, row[1].0, 432.0 + DY, row[1].1, 21.0),
+                r(o, row[0].0, 432.0 + DY + g.y, row[0].1, 21.0),
+                r(o, row[1].0, 432.0 + DY + g.y, row[1].1, 21.0),
             )
         };
         let new_queue =
@@ -479,9 +543,9 @@ impl Scheduler {
         // longer label takes a button across it.
         let across = row[1].0 + row[1].1 > 197.0 - 4.0 || row[2].0 < 197.0 + 4.0;
         let line_h = if across {
-            432.0 + DY - 6.0 - 11.0
+            432.0 + DY - 6.0 - 11.0 + g.y
         } else {
-            442.0 + DY
+            442.0 + DY + g.y
         };
         if !phone {
             winui::etched_v(&p, o.x + 197.0, o.y + 11.0, line_h);
@@ -501,11 +565,11 @@ impl Scheduler {
             let w = winui::text_width(&p, &name);
             let (rect, cut) = winui::text_fit(
                 &p,
-                (o.x + 412.0 - w / 2.0).max(o.x + 203.0).round(),
+                (o.x + 412.0 + g.x / 2.0 - w / 2.0).max(o.x + 203.0).round(),
                 o.y + 15.0,
                 &name,
                 LIGHT_TEXT(),
-                o.x + 640.0,
+                o.x + 640.0 + g.x,
             );
             if cut {
                 winui::full_on_hover(ui, rect, "sched-header", &name);
@@ -524,9 +588,14 @@ impl Scheduler {
                 },
             ];
             let current = if self.tab == Tab::Schedule { 0 } else { 1 };
-            if let Some(t) =
-                winui::tabs_light(ui, o, r(o, 213.0, 23.0, 428.0, 403.0 + DY), &tabs, current)
-                    .or(winui::tab_keys(ui, 2, current))
+            if let Some(t) = winui::tabs_light(
+                ui,
+                o,
+                r(o, 213.0, 23.0, 428.0 + g.x, 403.0 + DY + g.y),
+                &tabs,
+                current,
+            )
+            .or(winui::tab_keys(ui, 2, current))
             {
                 self.tab = if t == 0 { Tab::Schedule } else { Tab::Files };
             }
@@ -556,7 +625,15 @@ impl Scheduler {
         let btn = |ui: &mut Ui, k: usize, label: &str, kind: ButtonKind| {
             let at = match &big {
                 Some(b) => b[k - 2],
-                None => r(o, row[k].0, 432.0 + DY, row[k].1, 21.0),
+                // Help, Apply and Close keep to the right edge; Start now and Stop to the
+                // queue's page.
+                None => r(
+                    o,
+                    row[k].0 + if k >= 4 { g.x } else { 0.0 },
+                    432.0 + DY + g.y,
+                    row[k].1,
+                    21.0,
+                ),
             };
             winui::button_light(ui, at, label, kind, false).clicked()
         };
@@ -787,7 +864,7 @@ impl Scheduler {
         }
         // A start that can never come says so where it is set (the queue just never ran).
         if f.start_at_on {
-            let today = crate::clock::now().date_naive();
+            let today = today();
             let (bad, rc, why) = if f.once {
                 (
                     f.date < today,
@@ -815,11 +892,11 @@ impl Scheduler {
         }
         self.wake_row(ui, o, wake_error);
         let f = &mut self.forms[self.selected];
-        winui::etched_h(&p, o.x + 229.0, o.y + 227.0 + DY, 398.0);
-        let stop_x = after(229.0, "Stop download at", 384.0, 627.0 - 89.0);
+        winui::etched_h(&p, o.x + 228.0, o.y + 227.0 + DY, 399.0);
+        let stop_x = after(228.0, "Stop download at", 382.0, 627.0 - 89.0);
         winui::checkbox_light_until(
             ui,
-            at(229.0, 243.0 + DY),
+            at(228.0, 243.0 + DY),
             &mut f.stop_at_on,
             "Stop download at",
             true,
@@ -836,7 +913,7 @@ impl Scheduler {
         // The caption stops before the box after it on the row (long translations are cut).
         winui::checkbox_light_until(
             ui,
-            at(229.0, 267.0 + DY),
+            at(228.0, 267.0 + DY),
             &mut f.retries_on,
             "Number of retries for each file if downloading failed :",
             true,
@@ -851,7 +928,7 @@ impl Scheduler {
             f.retries_on,
             LIGHT_PAGE(),
         );
-        winui::etched_h(&p, o.x + 229.0, o.y + 290.0 + DY, 398.0);
+        winui::etched_h(&p, o.x + 228.0, o.y + 290.0 + DY, 399.0);
         winui::checkbox_light(
             ui,
             at(228.0, 300.0 + DY),
@@ -1035,6 +1112,8 @@ impl Scheduler {
     }
 
     fn files_page(&mut self, ui: &mut Ui, o: Pos2, icons: &mut ShellIcons, items: &[Item]) {
+        // The list takes what the window grew by; its buttons stay under it.
+        let g = self.grow;
         let p = ui.painter().clone();
         let boxes = winui::sentence(
             ui,
@@ -1073,122 +1152,75 @@ impl Scheduler {
         winui::name(&files, &names[0]);
 
         // The queue's files: File Name, Size, Status, Time left.
-        let list = r(o, 229.0, 82.0, 396.0, 294.0 + DY);
+        let list = r(o, 229.0, 82.0, 396.0 + g.x, 294.0 + DY + g.y);
         crate::options::list_frame(&p, list);
-        fill(
-            &p,
-            o.x + 230.0,
-            o.y + 83.0,
-            o.x + 624.0,
-            o.y + 106.0,
-            winui::LIST_HEADER(),
-        );
-        winui::header_shade(&p, o.x + 230.0, o.x + 624.0, o.y + 106.0, false);
-        // Column widths: dragging a header border resizes the column on its left (kept while
-        // the app runs).
-        let widths_id = egui::Id::unique("sched-files-widths");
-        let mut widths: [f32; 4] = ui
-            .data(|d| d.get_temp(widths_id))
-            .unwrap_or([191.0, 67.0, 52.0, 67.0]);
-        let header = r(o, 230.0, 83.0, 394.0, 23.0);
-        let hresp = ui.interact(header, widths_id.with("header"), Sense::drag());
-        let edges: Vec<f32> = widths
-            .iter()
-            .scan(230.0, |x, w| {
-                *x += w;
-                Some(*x)
-            })
-            .collect();
-        let near = |sx: f32| {
-            let x = winui::mcol(sx) - o.x;
-            edges.iter().position(|e| (x - e).abs() <= 4.0)
-        };
-        if hresp.hover_pos().is_some_and(|pp| near(pp.x).is_some()) || hresp.dragged() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
-        }
-        let drag_key = widths_id.with("drag");
-        if hresp.drag_started()
-            && let Some(pp) = ui.input(|i| i.pointer.press_origin())
-            && let Some(c) = near(pp.x)
-        {
-            ui.data_mut(|d| d.insert_temp(drag_key, (c, widths[c], winui::mcol(pp.x))));
-        }
-        if hresp.dragged()
-            && let Some((c, w0, x0)) = ui.data(|d| d.get_temp::<(usize, f32, f32)>(drag_key))
-            && let Some(pp) = hresp.interact_pointer_pos()
-        {
-            widths[c] = (w0 + winui::mcol(pp.x) - x0).round().clamp(30.0, 600.0);
-            ui.data_mut(|d| d.insert_temp(widths_id, widths));
-        }
-        if hresp.drag_stopped() {
-            ui.data_mut(|d| d.remove::<(usize, f32, f32)>(drag_key));
-        }
         let titles = [
-            crate::i18n::mark("File Name"),
+            crate::i18n::t("File Name"),
             // i18n: column title: the file's size
-            crate::i18n::mark("Size"),
+            crate::i18n::t("Size"),
             // i18n: column title: the download's state
-            crate::i18n::mark("Status"),
-            crate::i18n::mark("Time left"),
+            crate::i18n::t("Status"),
+            crate::i18n::t("Time left"),
         ];
-        let mut x = 230.0;
-        let cols: Vec<(&str, f32, f32)> = titles
-            .iter()
-            .zip(widths)
-            .map(|(t, w)| {
-                x += w;
-                (*t, x - w, x)
-            })
-            .collect();
-        let grid = winui::GRID();
-        // Columns past the list's right edge are cut there.
-        let hp = p.with_clip_rect(winui::rect(Rect::from_min_max(
-            o + vec2(230.0, 83.0),
-            o + vec2(623.0, 106.0),
-        )));
-        for &(title, x0, x1) in &cols {
-            // Cut to its own column, as the cells ("File NaSize" on narrow columns).
-            let col = hp.with_clip_rect(
-                winui::rect(Rect::from_min_max(
-                    pos2(o.x + x0, o.y + 83.0),
-                    pos2(o.x + x1 - 1.0, o.y + 106.0),
-                ))
-                .intersect(hp.clip_rect()),
-            );
-            let title = crate::i18n::t(title);
-            winui::fit(
-                ui,
-                &col,
-                o.x + x0 + 6.0,
-                o.y + 99.0,
-                title,
-                LIGHT_TEXT(),
-                o.x + x1 - 3.0,
-                ("sched-title", x0 as i32),
-            );
-            winui::header_divider(&hp, o.x + x1, o.y + 83.0, o.y + 106.0, winui::HEADER_LINE());
-        }
-        // The rows: the shared row list under the header (its frame on the list's).
-        let body = Rect::from_min_max(o + vec2(230.0, 108.0), o + vec2(624.0, 375.0 + DY));
         let ids = self.queues[self.selected].items.clone();
         // Looked up once a frame (a long queue in a long list was slow to draw).
         let by_id: std::collections::HashMap<u64, &Item> =
             items.iter().map(|i| (i.id, i)).collect();
         let rows: Vec<&Item> = ids.iter().filter_map(|id| by_id.get(id).copied()).collect();
+        let cells_of = |item: &Item| {
+            [
+                // Its own direction (an Arabic name right to left in any window).
+                crate::i18n::isolate(&item.file_name),
+                item.size.map(model::size_list).unwrap_or_default(),
+                item.status_text(),
+                item.time_left(),
+            ]
+        };
+        // The shared table's header (columns.rs, #3000): its borders resize, a double-click fits
+        // a column to its title and cells, and the widths are kept for the next start.
+        let cols = columns::Table {
+            key: "sched-files",
+            head: Rect::from_min_max(o + vec2(230.0, 83.0), o + vec2(625.0 + g.x, 107.0)),
+            titles: &titles,
+            defaults: &FILE_WIDTHS,
+        }
+        .show(ui, |c| {
+            // The name after its icon.
+            let lead = if c == 0 {
+                4.0 + crate::fileicons::INDENT
+            } else {
+                6.0
+            };
+            let cells: Vec<String> = rows.iter().map(|i| cells_of(i)[c].clone()).collect();
+            columns::fit_texts(&p, titles[c], lead, cells.iter().map(String::as_str))
+        });
+        let grid = winui::GRID();
+        // The rows: the shared row list under the header (its frame on the list's).
+        let body = Rect::from_min_max(
+            o + vec2(230.0, 108.0),
+            o + vec2(624.0 + g.x, 375.0 + DY + g.y),
+        );
         // A list picked elsewhere (another queue, none) starts with nothing marked.
         if self.files_rows.selected.is_none() {
             self.files_marked.clear();
         }
-        self.files_marked
-            .retain(|id| rows.iter().any(|i| i.id == *id));
+        self.files_marked = rows
+            .iter()
+            .map(|item| item.id)
+            .filter(|id| self.files_marked.contains(id))
+            .collect();
         if self.files_marked.is_empty()
             && let Some(s) = self.files_rows.selected.filter(|s| *s < rows.len())
         {
             self.files_marked.insert(rows[s].id);
         }
-        let marked = self.files_marked.clone();
+        let marked = &self.files_marked;
         // Named for screen readers (#102), as its tab reads.
         self.files_rows.name = crate::i18n::t("Files in the queue");
+        // As in Explorer's details view: a drag on a file's name moves it; one from the empty
+        // part of another column's cell, or from blank space, draws a selection box.
+        self.files_rows.reorderable = true;
+        self.files_rows.box_select = Some(cols.last().map_or(o.x + 230.0, |c| c.1 + 1.0));
         let ev = winui::row_list(
             ui,
             "sched-files",
@@ -1218,44 +1250,37 @@ impl Scheduler {
                 .filter(|t| !t.is_empty())
                 .collect::<Vec<_>>()
                 .join(", ");
-                let cells = [
-                    // Its own direction (an Arabic name right to left in any window).
-                    crate::i18n::isolate(&item.file_name),
-                    item.size.map(model::size_list).unwrap_or_default(),
-                    item.status_text(),
-                    item.time_left(),
-                ];
-                for (c, (&(_, x0, x1), cell)) in cols.iter().zip(&cells).enumerate() {
-                    fill(clip, o.x + x1, top, o.x + x1, top + 16.0, grid);
+                let cells = cells_of(item);
+                for (c, (&(x0, x1), cell)) in cols.iter().zip(&cells).enumerate() {
+                    fill(clip, x1, top, x1, top + 16.0, grid);
                     let cell_clip = clip.with_clip_rect(
-                        winui::rect(Rect::from_min_max(
-                            pos2(o.x + x0, top),
-                            pos2(o.x + x1 - 1.0, top + 16.0),
-                        ))
-                        .intersect(clip.clip_rect()),
+                        winui::rect(Rect::from_min_max(pos2(x0, top), pos2(x1, top + 16.0)))
+                            .intersect(clip.clip_rect()),
                     );
                     // The name column: the file's type icon, then its name.
-                    let mut tx = o.x + x0 + 6.0;
+                    let mut tx = x0 + 6.0;
                     if c == 0 {
                         crate::fileicons::paint_at(
                             ui,
                             &cell_clip,
                             crate::fileicons::Kind::File(&item.file_name),
-                            pos2(o.x + x0 + 4.0, top),
+                            pos2(x0 + 4.0, top),
                             16.0,
                         );
-                        tx = o.x + x0 + 4.0 + crate::fileicons::INDENT;
+                        tx = x0 + 4.0 + crate::fileicons::INDENT;
                     }
-                    winui::fit(
+                    let drawn = winui::fit(
                         ui,
                         &cell_clip,
                         tx,
                         top + 12.0,
                         cell,
                         look.ink,
-                        o.x + x1 - 3.0,
+                        x1 - 3.0,
                         ("sched-cell", k, c as i32),
                     );
+                    look.grips
+                        .extend(file_grip(c, x0..=x1, winui::rect(drawn).x_range(), row));
                 }
             },
         );
@@ -1276,6 +1301,15 @@ impl Scheduler {
         }
         // Ctrl-click adds or drops a file, Shift-click picks a run, Ctrl+A picks them all.
         let mods = crate::list::click_modifiers(ui);
+        if let Some(i) = ev.drag_started {
+            let id = rows[i].id;
+            self.files_dragged = Some(id);
+            if !self.files_marked.contains(&id) {
+                self.files_marked = [id].into();
+                self.files_anchor = Some(i);
+            }
+            self.files_rows.selected = Some(i);
+        }
         if let Some(i) = ev.clicked.or(ev.picked.filter(|_| ev.context.is_none())) {
             let id = rows[i].id;
             if mods.shift {
@@ -1294,6 +1328,28 @@ impl Scheduler {
         if ev.focused && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
             self.files_marked = rows.iter().map(|r| r.id).collect();
         }
+        // A selection box: the files it touches are picked (with Ctrl, added to those picked
+        // before it), the first of them the Shift anchor.
+        if let Some(b) = &ev.boxed {
+            let before = self.files_box.get_or_insert_default();
+            if b.started {
+                *before = if b.add {
+                    self.files_marked.clone()
+                } else {
+                    Default::default()
+                };
+            }
+            self.files_marked = before.clone();
+            self.files_marked
+                .extend(rows[b.rows.clone()].iter().map(|r| r.id));
+            if !b.rows.is_empty() {
+                self.files_anchor = Some(b.rows.start);
+            } else if before.is_empty() {
+                self.files_anchor = None;
+            }
+        } else {
+            self.files_box = None;
+        }
         // Delete on a file: Remove from the queue.
         let delete_key = ev.delete.is_some();
         if ev.focused {
@@ -1307,6 +1363,12 @@ impl Scheduler {
             .map(|r| self.files_marked.contains(&r.id))
             .collect();
         let n = rows.len();
+        let mut reorder = ev.dropped_before.and_then(|slot| {
+            let id = self.files_dragged.take()?;
+            self.files_marked
+                .contains(&id)
+                .then(|| drop_marked(&marks, slot))
+        });
         // A marked file can move while the one next to it (that way) isn't marked.
         let can_up = (1..n).any(|j| marks[j] && !marks[j - 1]);
         let can_down = (0..n.saturating_sub(1)).any(|j| marks[j] && !marks[j + 1]);
@@ -1329,7 +1391,7 @@ impl Scheduler {
             ),
         ];
         for (icon, x, enabled, tip) in buttons {
-            let rc = r(o, x, 387.0 + DY, 19.0, 21.0);
+            let rc = r(o, x, 387.0 + DY + g.y, 19.0, 21.0);
             let clicked = winui::icon_button_light(ui, rc, icon, enabled, tip).clicked()
                 || (icon == "cross" && delete_key);
             // English, as the icon and its wash take it.
@@ -1352,33 +1414,29 @@ impl Scheduler {
             if !(clicked && enabled) {
                 continue;
             }
-            let q = &mut self.queues[self.selected];
-            // Positions in `rows` map to the queue's ids in order (missing items are skipped).
-            let pos: Vec<usize> = rows
-                .iter()
-                .filter_map(|r| q.items.iter().position(|x| *x == r.id))
-                .collect();
-            if pos.len() != n {
-                continue;
+            if icon == "cross" {
+                self.queues[self.selected]
+                    .items
+                    .retain(|x| !self.files_marked.contains(x));
+                self.files_marked.clear();
+                self.files_rows.selected = None;
+                self.files_anchor = None;
+            } else {
+                reorder = Some(move_marked(&marks, icon == "arrow_up"));
             }
-            match icon {
-                "arrow_down" | "arrow_up" => {
-                    let moved = move_marked(&marks, icon == "arrow_up");
-                    for (p, j) in pos.iter().zip(&moved) {
-                        q.items[*p] = rows[*j].id;
-                    }
-                    // The focused row and the Shift anchor follow their files.
-                    let at = |r: Option<usize>| r.and_then(|r| moved.iter().position(|j| *j == r));
-                    self.files_rows.selected = at(self.files_rows.selected);
-                    self.files_anchor = at(self.files_anchor);
-                }
-                _ => {
-                    q.items.retain(|x| !self.files_marked.contains(x));
-                    self.files_marked.clear();
-                    self.files_rows.selected = None;
-                    self.files_anchor = None;
-                }
+        }
+        if let Some(order) = reorder {
+            // Rewrite only the visible files' places: a missing item keeps its queue position.
+            let places = self.queues[self.selected]
+                .items
+                .iter_mut()
+                .filter(|id| by_id.contains_key(*id));
+            for (place, &index) in places.zip(&order) {
+                *place = rows[index].id;
             }
+            let at = |r: Option<usize>| r.and_then(|r| order.iter().position(|j| *j == r));
+            self.files_rows.selected = at(self.files_rows.selected);
+            self.files_anchor = at(self.files_anchor);
         }
     }
 
@@ -2166,7 +2224,7 @@ fn calendar(ui: &mut Ui, key: egui::Id, under: Rect, date: NaiveDate) -> (Option
     let (cw, ch) = (28.0, 19.0);
     let size = vec2(cw * 7.0 + 12.0, 26.0 + 18.0 + ch * 6.0 + 8.0 + 18.0);
     let mut picked = None;
-    let today = crate::clock::now().date_naive();
+    let today = today();
     // The keys (the week runs from the right in RTL: Left and Right swap there).
     let back = if winui::rtl() { 1 } else { -1 };
     let moves = [
@@ -2342,8 +2400,6 @@ fn calendar(ui: &mut Ui, key: egui::Id, under: Rect, date: NaiveDate) -> (Option
     (picked, over)
 }
 
-/// A queue's downloads after a three-way merge: the draft's order, less what left the list
-/// since `base`, plus what was added to the queue since (at the end).
 /// The rows' new order after the marked ones each move one place up (or down): a marked row
 /// steps past the unmarked one next to it, and a block of marked rows moves as one.
 fn move_marked(marks: &[bool], up: bool) -> Vec<usize> {
@@ -2366,6 +2422,18 @@ fn move_marked(marks: &[bool], up: bool) -> Vec<usize> {
     order
 }
 
+/// Drop the marked rows together before the original row at `slot`, in their original order.
+fn drop_marked(marks: &[bool], slot: usize) -> Vec<usize> {
+    let slot = slot.min(marks.len());
+    (0..slot)
+        .filter(|&i| !marks[i])
+        .chain((0..marks.len()).filter(|&i| marks[i]))
+        .chain((slot..marks.len()).filter(|&i| !marks[i]))
+        .collect()
+}
+
+/// A queue's downloads after a three-way merge: the draft's order, less what left the list
+/// since `base`, plus what was added to the queue since (at the end).
 fn merge_items(base: &[u64], draft: &[u64], live: &[u64]) -> Vec<u64> {
     let mut out: Vec<u64> = draft
         .iter()
@@ -2389,6 +2457,157 @@ mod tests {
         let m = [true, false, true, true, false];
         assert_eq!(move_marked(&m, true), vec![0, 2, 3, 1, 4]);
         assert_eq!(move_marked(&m, false), vec![1, 0, 4, 2, 3]);
+    }
+
+    #[test]
+    fn dragging_preserves_the_order_of_selected_files_and_the_rest_of_the_queue() {
+        let marks = [false, true, false, true, false];
+        assert_eq!(drop_marked(&marks, 0), [1, 3, 0, 2, 4]);
+        assert_eq!(drop_marked(&marks, 3), [0, 2, 1, 3, 4]);
+        assert_eq!(drop_marked(&marks, 5), [0, 2, 4, 1, 3]);
+        assert_eq!(drop_marked(&[false, true, true, false], 2), [0, 1, 2, 3]);
+        assert_eq!(drop_marked(&[false; 3], 1), [0, 1, 2]);
+    }
+
+    #[test]
+    fn dragging_a_selection_in_the_files_tab_applies_the_group_in_order() {
+        use egui::{Event, Modifiers, PointerButton, RawInput};
+        let ctx = egui::Context::default();
+        let mut queue = Queue::new("test", false);
+        queue.items = vec![1, 2, 3, 4];
+        let items: Vec<_> = queue
+            .items
+            .iter()
+            .map(|&id| {
+                let name = format!("{id}.zip");
+                Item::new(
+                    id,
+                    url::Url::parse(&format!("http://127.0.0.1:9/{name}")).unwrap(),
+                    name.into(),
+                    crate::model::Category::General,
+                )
+            })
+            .collect();
+        let mut s = Scheduler::new(&[queue], &Settings::default());
+        s.show_queue(0, true);
+        s.files_marked = [2, 4].into();
+        s.files_rows.selected = Some(1);
+        s.files_anchor = Some(3);
+        let mut icons = ShellIcons;
+        let mut frame = |events| {
+            let mut output = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(700.0, 550.0))),
+                    events,
+                    ..Default::default()
+                },
+                |ui| s.files_page(ui, Pos2::ZERO, &mut icons, &items),
+            );
+            output.textures_delta.clear();
+        };
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        // Drag the second row, already selected together with the fourth, above the first.
+        let start = pos2(330.0, 134.0);
+        let end = pos2(330.0, 112.0);
+        frame(vec![]);
+        frame(vec![Event::PointerMoved(start), button(start, true)]);
+        frame(vec![Event::PointerMoved(end)]);
+        frame(vec![button(end, false)]);
+        assert_eq!(s.files_rows.selected, Some(0));
+        assert_eq!(s.files_anchor, Some(1));
+        let mut actions = Vec::new();
+        s.apply(&mut actions);
+        assert!(
+            matches!(actions.as_slice(), [Action::Apply { queues, .. }] if queues[0].items == [2, 4, 1, 3])
+        );
+    }
+
+    /// As in Explorer's details view (the owner's call): a drag on a file's name moves it (the
+    /// test above); one from the empty part of another column's cell, or from below the files,
+    /// draws a box that picks the files it touches (Ctrl adds them) without moving any, and
+    /// gives the list the keys.
+    #[test]
+    fn a_box_from_an_empty_cell_or_below_the_files_picks_them_and_takes_the_keys() {
+        use egui::{Event, Key, Modifiers, PointerButton, RawInput};
+        let ctx = egui::Context::default();
+        let mut queue = Queue::new("test", false);
+        queue.items = vec![1, 2, 3, 4];
+        let items: Vec<_> = queue
+            .items
+            .iter()
+            .map(|&id| {
+                let name = format!("{id}.zip");
+                Item::new(
+                    id,
+                    url::Url::parse(&format!("http://127.0.0.1:9/{name}")).unwrap(),
+                    name.into(),
+                    crate::model::Category::General,
+                )
+            })
+            .collect();
+        let mut s = Scheduler::new(&[queue], &Settings::default());
+        s.show_queue(0, true);
+        let mut icons = ShellIcons;
+        // The keys held through the frame come first, as the window sends them.
+        let mut frame = |s: &mut Scheduler, events: Vec<Event>, modifiers| {
+            let mut output = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(700.0, 550.0))),
+                    events: std::iter::once(Event::ModifiersChanged(modifiers))
+                        .chain(events)
+                        .collect(),
+                    ..Default::default()
+                },
+                |ui| s.files_page(ui, Pos2::ZERO, &mut icons, &items),
+            );
+            output.textures_delta.clear();
+        };
+        // A press, a drag to `to` in two steps and the release.
+        let drag = |from: Pos2, to: Pos2, modifiers| {
+            let button = |pos, pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers,
+            };
+            [
+                vec![Event::PointerMoved(from)],
+                vec![button(from, true)],
+                vec![Event::PointerMoved(from.lerp(to, 0.5))],
+                vec![Event::PointerMoved(to)],
+                vec![button(to, false)],
+            ]
+        };
+        // Rows are 17 high from y 109; Size is x 421 to 488 and empty (no size known yet).
+        frame(&mut s, vec![], Modifiers::NONE);
+        for events in drag(pos2(450.0, 113.0), pos2(450.0, 150.0), Modifiers::NONE) {
+            frame(&mut s, events, Modifiers::NONE);
+        }
+        assert_eq!(s.files_marked, [1, 2, 3].into());
+        assert_eq!(s.files_rows.selected, Some(0));
+        // Shift+Down goes on from it: the box gave the list the keys.
+        let down = Event::Key {
+            key: Key::ArrowDown,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::SHIFT,
+        };
+        frame(&mut s, vec![down], Modifiers::SHIFT);
+        assert_eq!(s.files_rows.selected, Some(1));
+        assert_eq!(s.files_marked, [1, 2].into());
+        // From below the files up into the last one, with Ctrl: added to them.
+        for events in drag(pos2(450.0, 200.0), pos2(300.0, 165.0), Modifiers::COMMAND) {
+            frame(&mut s, events, Modifiers::COMMAND);
+        }
+        assert_eq!(s.files_marked, [1, 2, 4].into());
+        // Nothing moved.
+        assert_eq!(s.queues[0].items, [1, 2, 3, 4]);
     }
 
     #[test]
@@ -2469,6 +2688,17 @@ mod tests {
             Form::of(&out).date,
             NaiveDate::from_ymd_opt(2026, 12, 1).unwrap()
         );
+    }
+
+    /// The Scheduler opens at the size the user last gave it; none kept, at IDM's.
+    #[test]
+    fn the_scheduler_opens_at_the_size_it_was_left_at() {
+        assert_eq!(Scheduler::new(&[], &Settings::default()).size, None);
+        let settings = Settings {
+            scheduler_size: Some([800, 620]),
+            ..Settings::default()
+        };
+        assert_eq!(Scheduler::new(&[], &settings).size, Some([800.0, 620.0]));
     }
 
     #[test]

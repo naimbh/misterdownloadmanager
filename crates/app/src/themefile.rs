@@ -180,6 +180,11 @@ pub type Followed = (PathBuf, Stamp);
 /// theme isn't made from it.
 static PYWAL_READ: std::sync::Mutex<Option<Followed>> = std::sync::Mutex::new(None);
 
+/// Held by the tests that set or clear [`PYWAL_READ`] (directly, or by picking a theme), so
+/// one never clears it while another is checking what it holds.
+#[cfg(test)]
+pub(crate) static PYWAL_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// A file's [`Stamp`] (a look at its details on the disk).
 pub fn stamp(path: &Path) -> Stamp {
     let meta = std::fs::metadata(path).ok();
@@ -495,7 +500,8 @@ pub fn parse(
     }
     for (key, value) in top {
         match key.as_str() {
-            "name" | "inherits" | "seeds" | "contrast" | "icon-mono" => {}
+            // `chrome` after the rest: over the title bar `[controls]` names.
+            "name" | "inherits" | "seeds" | "contrast" | "icon-mono" | "chrome" => {}
             // A built-in icon set by name (a theme folder's own icons are read by `load_in`).
             "icon-set" => match value.as_str() {
                 Some(name) => theme.icon_set = Some(name.to_owned().into()),
@@ -525,6 +531,25 @@ pub fn parse(
             "dark" => colors(key, value, &mut theme.dark, &mut warnings),
             _ => warnings.push(format!("{key}: not a theme key")),
         }
+    }
+    // The window chrome (#2787): a file that names its title bar's look starts from that look's
+    // preset, not the chrome of the theme it inherits; `[chrome]` then changes what it names.
+    let names_caption = top
+        .get("controls")
+        .and_then(Value::as_object)
+        .is_some_and(|c| c.contains_key("caption"));
+    if names_caption {
+        theme.chrome = None;
+    }
+    if let Some(v) = top.get("chrome") {
+        let inherited = match &theme.chrome {
+            Some(c) => c.clone(),
+            None => std::sync::Arc::new(
+                crate::chromespec::Chrome::preset(theme.controls.caption).clone(),
+            ),
+        };
+        let chrome = crate::chromespec::Chrome::from_table(v, &inherited, &mut warnings);
+        theme.chrome = Some(std::sync::Arc::new(chrome));
     }
     Ok(Loaded { theme, warnings })
 }
@@ -931,6 +956,7 @@ mod tests {
 
     #[test]
     fn a_rewritten_pywal_file_is_seen() {
+        let _one_at_a_time = PYWAL_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let dir = temp_dir("wal-follow");
         let file = dir.join("colors.json");
         std::fs::write(&file, WAL).unwrap();

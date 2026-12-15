@@ -1800,12 +1800,39 @@ impl OptionsDialog {
             &mut self.s.tray_panel,
             tray,
         );
+        #[cfg(target_os = "macos")]
+        {
+            let can_hide_dock = self.s.close_to_tray;
+            r.switch(
+                crate::i18n::t("Hide the Dock icon when closing the main window"),
+                "",
+                &mut self.s.hide_dock_on_close,
+                can_hide_dock,
+            );
+        }
         r.switch(
             crate::i18n::t("Confirm before deleting downloads"),
             "",
             &mut self.s.confirm_delete,
             true,
         );
+        // A finished file deleted with its download goes for good, or to the bin (#2661).
+        let (for_good, for_good_tip) = if cfg!(windows) {
+            (
+                crate::i18n::t("Delete files for good, without the Recycle Bin"),
+                crate::i18n::t(
+                    "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Recycle Bin where its drive has one. The question before deleting says which",
+                ),
+            )
+        } else {
+            (
+                crate::i18n::t("Delete files for good, without the Trash"),
+                crate::i18n::t(
+                    "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Trash where its drive has one. The question before deleting says which",
+                ),
+            )
+        };
+        r.switch(for_good, for_good_tip, &mut self.s.delete_for_good, true);
         r.switch(
             crate::i18n::t("Keep private-window downloads in the list"),
             crate::i18n::t(
@@ -1813,6 +1840,37 @@ impl OptionsDialog {
             ),
             &mut self.s.keep_private_downloads,
             true,
+        );
+        // The statistics record (#2434); turned off, the classic dialog's question whether to
+        // delete what is kept comes up over the window.
+        let was_on = self.s.stats_record;
+        r.switch(
+            crate::i18n::t("Keep download statistics"),
+            crate::i18n::t(
+                "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted",
+            ),
+            &mut self.s.stats_record,
+            true,
+        );
+        if was_on && !self.s.stats_record {
+            self.stats_ask = Some(crate::dialogs::Confirm::new(
+                crate::i18n::mark("Download statistics"),
+                crate::i18n::t(
+                    "New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them.",
+                )
+                .to_owned(),
+            ));
+        } else if self.s.stats_record {
+            self.delete_stats = false;
+        }
+        // Crash, freeze and internal error reports sent by themselves (#2707), once read.
+        r.switch(
+            crate::i18n::t("Send crash reports automatically"),
+            crate::i18n::t(
+                "Checked, a crash, freeze or internal error is reported to MDM's developers by itself: where in MDM's code it happened, and which MDM and system it ran on. Nothing personal. Unchecked, the crash report window offers to send each report from your browser",
+            ),
+            &mut self.crash_send,
+            self.crash_read,
         );
         r.switch(
             crate::i18n::t("Offer to download links copied to the clipboard"),
@@ -1894,6 +1952,18 @@ impl OptionsDialog {
                 self.s.video_panel_sites.clone(),
                 String::new(),
             ));
+        }
+        // The settings saved to a file or read from one (#1891): the classic window over this.
+        let transfer = crate::i18n::t("Export / Import...");
+        if r.buttons(
+            bare(transfer).trim_end_matches('.'),
+            "",
+            true,
+            &[(transfer, true)],
+        )
+        .is_some()
+        {
+            self.sub = Some(Sub::Transfer);
         }
     }
 
@@ -2258,6 +2328,7 @@ impl OptionsDialog {
             self.sub = Some(Sub::Progress {
                 show: self.s.show_progress,
                 minimized: self.s.show_progress_minimized,
+                stack: self.s.stack_download_windows,
             });
         }
         let s = &mut self.s;
@@ -2329,6 +2400,14 @@ impl OptionsDialog {
             crate::i18n::t("Ignore file modification time changes when resuming a download"),
             "",
             &mut s.ignore_mtime,
+            true,
+        );
+        r.switch(
+            crate::i18n::t("Exit MDM when all downloads finish"),
+            crate::i18n::t(
+                "When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing",
+            ),
+            &mut s.exit_when_all_done,
             true,
         );
         let dup: Vec<String> = DUPLICATE
@@ -2447,6 +2526,17 @@ impl OptionsDialog {
         let line = crate::i18n::fmt(
             crate::i18n::t("Allow more than {n} connections"),
             &[("n", &crate::i18n::integer(locked as u64))],
+        );
+        // How many times a download that failed for a reason that may pass starts again (#2694).
+        r.number(
+            bare(crate::i18n::t("Retries when a download fails:")),
+            crate::i18n::t(
+                "A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off",
+            ),
+            &mut self.retries,
+            0,
+            u64::from(RETRIES_MAX),
+            true,
         );
         let was = self.s.many_connections;
         r.switch(&line, "", &mut self.s.many_connections, true);
@@ -3302,6 +3392,13 @@ impl OptionsDialog {
                     p.ink2,
                 );
             },
+        );
+        // Speeds as internet lines are sold (#2674), everywhere a speed shows.
+        r.switch(
+            crate::i18n::t("Show download speeds in bits per second (Mbit/s)"),
+            "",
+            &mut self.s.speed_bits,
+            true,
         );
     }
 

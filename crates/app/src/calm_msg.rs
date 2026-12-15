@@ -12,7 +12,7 @@ use egui::{Color32, CornerRadius, Id, Rect, Sense, Stroke, Ui, pos2, vec2};
 
 use super::{
     Confirm, ConfirmDelete, CreateFolder, DeleteCategory, Duplicate, ExistingFiles, LimitNotice,
-    Nth, Outcome, TurnOffCountdown, dialog_window,
+    Nth, Outcome, WhenDoneCountdown, dialog_window,
 };
 use crate::app::calm::{Pal, alpha, bold, font, ic, paint_file_icon, paint_icon, pal, tip};
 use crate::calm_form::{self as sheet, Sheet, foot_button, medium_w};
@@ -335,77 +335,88 @@ pub(super) fn show<T>(
     let p = pal();
     let os_title = crate::i18n::os_text(&nth.title(title)).to_string();
     let heading = heading.map_or_else(|| nth.title(title), str::to_owned);
-    dialog_window(ctx, id, title, size, false, p.bg, kind, nth, |ui, o| {
-        let s = Sheet::of(ui, &os_title, o, size);
-        // The sheet draws its own × where the title bar is merged into it.
-        if s.merged {
-            #[cfg(target_os = "macos")]
-            crate::unix::macos_window_buttons_of(&os_title, false);
-            let mut merged = MERGED.lock().unwrap();
-            if !merged.contains(&os_title) {
-                merged.push(os_title.clone());
+    dialog_window(
+        ctx,
+        id,
+        title,
+        size,
+        None,
+        false,
+        p.bg,
+        kind,
+        nth,
+        |ui, o, _| {
+            let s = Sheet::of(ui, &os_title, o, size);
+            // The sheet draws its own × where the title bar is merged into it.
+            if s.merged {
+                #[cfg(target_os = "macos")]
+                crate::unix::macos_window_buttons_of(&os_title, false);
+                let mut merged = MERGED.lock().unwrap();
+                if !merged.contains(&os_title) {
+                    merged.push(os_title.clone());
+                }
             }
-        }
-        let full = s.full;
-        let painter = ui.painter().clone();
-        let close_rc = Rect::from_center_size(
-            pos2(full.right() - PAD - 9.0, full.top() + HEAD_CY),
-            vec2(26.0, 26.0),
-        );
-        if s.merged {
-            // Its empty part moves the window, as the title bar it stands in for.
-            let band = Rect::from_min_size(full.min, vec2(full.width(), BODY_TOP - 6.0));
-            let drag = ui.interact(band, key.with("drag"), Sense::drag());
-            if drag.drag_started() {
-                ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+            let full = s.full;
+            let painter = ui.painter().clone();
+            let close_rc = Rect::from_center_size(
+                pos2(full.right() - PAD - 9.0, full.top() + HEAD_CY),
+                vec2(26.0, 26.0),
+            );
+            if s.merged {
+                // Its empty part moves the window, as the title bar it stands in for.
+                let band = Rect::from_min_size(full.min, vec2(full.width(), BODY_TOP - 6.0));
+                let drag = ui.interact(band, key.with("drag"), Sense::drag());
+                if drag.drag_started() {
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                }
             }
-        }
-        // ---- the header: the icon in its tile, the title -------------------------------
-        let tile = Rect::from_center_size(
-            pos2(full.left() + PAD + TILE / 2.0, full.top() + HEAD_CY),
-            vec2(TILE, TILE),
-        );
-        let (danger, tint) = match icon {
-            Icon::Delete | Icon::Warn | Icon::Power => (true, p.bad),
-            _ => (false, p.accent_text),
-        };
-        let fill = if danger {
-            alpha(p.bad, if p.dark { 0.18 } else { 0.11 })
-        } else {
-            p.soft2
-        };
-        painter.rect_filled(tile, CornerRadius::same(9), fill);
-        let (name, svg) = icon.svg();
-        paint_icon(
-            ui,
-            &painter,
-            name,
-            svg,
-            tint,
-            Rect::from_center_size(tile.center(), vec2(17.0, 17.0)),
-            1.8,
-        );
-        let tx = full.left() + TEXT_X;
-        let tw = if s.merged {
-            close_rc.left() - 10.0 - tx
-        } else {
-            full.right() - PAD - tx
-        };
-        heading_text(&painter, tx, full.top() + HEAD_CY, &heading, p.ink, tw);
-        let close = s.merged && sheet::close_x(ui, &p, close_rc, key.with("close"));
-        // ---- the message and the buttons ----------------------------------------------
-        let mut b = Body {
-            ui,
-            p,
-            x: tx,
-            right: full.right() - PAD,
-            y: full.top() + BODY_TOP,
-            full,
-            key,
-        };
-        let out = body(&mut b);
-        if close { Outcome::Closed } else { out }
-    })
+            // ---- the header: the icon in its tile, the title -------------------------------
+            let tile = Rect::from_center_size(
+                pos2(full.left() + PAD + TILE / 2.0, full.top() + HEAD_CY),
+                vec2(TILE, TILE),
+            );
+            let (danger, tint) = match icon {
+                Icon::Delete | Icon::Warn | Icon::Power => (true, p.bad),
+                _ => (false, p.accent_text),
+            };
+            let fill = if danger {
+                alpha(p.bad, if p.dark { 0.18 } else { 0.11 })
+            } else {
+                p.soft2
+            };
+            painter.rect_filled(tile, CornerRadius::same(9), fill);
+            let (name, svg) = icon.svg();
+            paint_icon(
+                ui,
+                &painter,
+                name,
+                svg,
+                tint,
+                Rect::from_center_size(tile.center(), vec2(17.0, 17.0)),
+                1.8,
+            );
+            let tx = full.left() + TEXT_X;
+            let tw = if s.merged {
+                close_rc.left() - 10.0 - tx
+            } else {
+                full.right() - PAD - tx
+            };
+            heading_text(&painter, tx, full.top() + HEAD_CY, &heading, p.ink, tw);
+            let close = s.merged && sheet::close_x(ui, &p, close_rc, key.with("close"));
+            // ---- the message and the buttons ----------------------------------------------
+            let mut b = Body {
+                ui,
+                p,
+                x: tx,
+                right: full.right() - PAD,
+                y: full.top() + BODY_TOP,
+                full,
+                key,
+            };
+            let out = body(&mut b);
+            if close { Outcome::Closed } else { out }
+        },
+    )
 }
 
 /// The heading: semibold 15, letters a little closer, cut with "…".
@@ -473,30 +484,42 @@ impl LimitNotice {
     }
 }
 
-impl TurnOffCountdown {
-    pub(super) fn calm(&mut self, ctx: &egui::Context, line: &str, left_zero: bool) -> Outcome<()> {
+impl WhenDoneCountdown {
+    /// The "when done" window in the Calm design: `first` its heading (waiting, or none
+    /// running any more), `second` what follows; while it `waiting`, Cancel alone.
+    pub(super) fn calm(
+        &mut self,
+        ctx: &egui::Context,
+        first: &str,
+        second: &str,
+        waiting: bool,
+    ) -> Outcome<()> {
+        // Exit's countdown acts with "Exit now", Turn off's with "Turn off now".
+        let now_label = if self.w.turn_off.is_none() {
+            t("Exit now")
+        } else {
+            t("Turn off now")
+        };
         show(
             ctx,
             "turn-off",
             "Mister Download Manager",
-            Some(t("The download queue is done.")),
+            Some(first),
             Ask::Question(Nth::FIRST),
             Icon::Power,
             W,
             |b| {
-                b.text(line);
+                b.text(second);
                 // Enter: Cancel, the default button.
-                let pressed = b.buttons(&[
-                    (t("Turn off now"), Look::Ghost),
-                    (t("Cancel"), Look::Primary),
-                ]);
-                if pressed[1] || winui::escape_pressed(b.ui) || winui::enter_pressed(b.ui) {
-                    Outcome::Closed
-                } else if pressed[0] || left_zero {
-                    Outcome::Done(())
+                let (cancel, now) = if waiting {
+                    (b.buttons(&[(t("Cancel"), Look::Primary)])[0], false)
                 } else {
-                    Outcome::Open
-                }
+                    let pressed =
+                        b.buttons(&[(now_label, Look::Ghost), (t("Cancel"), Look::Primary)]);
+                    (pressed[1], pressed[0])
+                };
+                let cancel = cancel || winui::escape_pressed(b.ui) || winui::enter_pressed(b.ui);
+                Self::answer(cancel, now)
             },
         )
     }

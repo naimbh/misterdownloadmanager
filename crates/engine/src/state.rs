@@ -12,7 +12,8 @@ use url::Url;
 
 use crate::planner::SavedSegment;
 
-const VERSION: u32 = 1;
+/// The resume state's format (`ResumeState::version`); another is refused.
+pub const VERSION: u32 = 1;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResumeState {
@@ -36,6 +37,10 @@ pub struct ResumeState {
     /// HTML is a sign-in wall, not data).
     #[serde(default)]
     pub content_type: Option<String>,
+    /// The `Content-Encoding` it was first served with (#2643): its coded bytes are fetched, and
+    /// the coding undone once every byte is in (`coding::plan`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_encoding: Option<String>,
     /// The hash the finished file is checked against (the user's, a published one, or the
     /// server's, which only warns: `Hash::origin`), if known. One saved without its origin is
     /// the server's (`verify::state_hash`).
@@ -62,6 +67,11 @@ pub struct ResumeState {
     /// resume in another session asks over it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ipv4: Option<bool>,
+    /// The file is asked for in pieces of at most this many bytes (`Options::request_cap`):
+    /// its server refused anything else (#2996), so a resume, which may come in another
+    /// session, asks so too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_cap: Option<u64>,
 }
 
 impl ResumeState {
@@ -76,12 +86,14 @@ impl ResumeState {
             legacy_validator: None,
             segments: Vec::new(),
             content_type: None,
+            content_encoding: None,
             checksum: None,
             asked_as_mdm: false,
             asked_as_own: false,
             final_get: false,
             browser_like: false,
             ipv4: None,
+            request_cap: None,
         }
     }
 
@@ -141,6 +153,23 @@ impl ResumeState {
     }
 }
 
+/// A new part file for `dest`, `size` bytes long, for a download whose data so far comes from
+/// elsewhere (an unfinished download imported from another computer, #2698): made only where
+/// none is (never over another's), sparse first as the engine makes its own, so writing far into
+/// it doesn't make NTFS fill everything before with zeros.
+pub fn create_part(dest: &Path, size: u64) -> io::Result<File> {
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(crate::naming::part_path(dest))?;
+    if size >= crate::sparse::MIN_SIZE {
+        crate::sparse::set(&file, true);
+    }
+    file.set_len(size)?;
+    Ok(file)
+}
+
 /// What identifies a version of the file, for `If-Range` (RFC 9110 §13.1.5).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -160,6 +189,12 @@ pub struct Validators {
     /// another copy answers with the whole file, and each answer must carry the same digest.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub by_digest: bool,
+    /// The dates of the other copies behind the address whose bytes were compared with the
+    /// download's own copy's and found the same (#2730: a CDN whose origins each keep their own
+    /// copy of an upload, made seconds apart, and no ETag). Ranges are then asked without
+    /// `If-Range`, and an answer is taken only under one of these dates or `last_modified`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub same_dates: Vec<String>,
 }
 
 impl Validators {
@@ -206,12 +241,27 @@ impl Validators {
     }
 
     /// The `If-Range` value for a request to `host`: the ETag only to the host that issued it,
-    /// else the date.
+    /// else the date; none once copies under other dates are known to be the same file
+    /// (`same_dates`), which an `If-Range` by one date would have answered in full.
     pub fn if_range(&self, host: Option<&str>) -> Option<&str> {
+        if !self.same_dates.is_empty() {
+            return None;
+        }
         self.etag
             .as_deref()
             .filter(|_| self.etag_host.as_deref() == host)
             .or(self.last_modified.as_deref())
+    }
+
+    /// Whether `date` (a Last-Modified) is the download's own copy's or one of the copies found
+    /// the same (`same_dates`): compared as times, whatever way each is written.
+    pub fn knows_date(&self, date: &str) -> bool {
+        let at = |d: &str| httpdate::parse_http_date(d.trim()).ok();
+        let theirs = at(date);
+        self.last_modified
+            .iter()
+            .chain(&self.same_dates)
+            .any(|d| d.trim() == date.trim() || (theirs.is_some() && at(d) == theirs))
     }
 
     /// From the single value older versions stored.
@@ -634,6 +684,27 @@ mod tests {
         assert_eq!(same_second.if_range(Some("h")), None);
         let no_date = Validators::from_response(None, Some(LM), None, Some("h"));
         assert_eq!(no_date.if_range(Some("h")), None);
+    }
+
+    /// #2730: copies under other dates found the same are known by their time however it is
+    /// written; once there are any, ranges go without `If-Range`, and they are kept.
+    #[test]
+    fn dates_of_copies_found_the_same() {
+        let mut v = Validators::from_response(None, Some(LM), Some(LATER), Some("h"));
+        assert!(v.knows_date(LM) && v.knows_date(" Wed, 21 Oct 2015 07:28:00 GMT "));
+        assert!(!v.knows_date(LATER) && !v.knows_date("not a date"));
+        assert_eq!(v.if_range(Some("h")), Some(LM));
+        v.same_dates.push(LATER.to_owned());
+        assert!(v.knows_date(LATER));
+        assert!(
+            v.knows_date("Wednesday, 21-Oct-15 07:28:01 GMT"),
+            "RFC 850's form"
+        );
+        assert_eq!(v.if_range(Some("h")), None);
+        let json = serde_json::to_string(&v).unwrap();
+        assert_eq!(serde_json::from_str::<Validators>(&json).unwrap(), v);
+        let plain = serde_json::to_string(&Validators::default()).unwrap();
+        assert!(!plain.contains("same_dates"), "{plain}");
     }
 
     #[test]

@@ -2,9 +2,10 @@
 //! with IDM's header behaviour: drag a header to reorder columns, drag a border to resize, click
 //! to sort, right-click to choose columns.
 
-use egui::{Color32, CursorIcon, Pos2, Rect, Sense, Ui, pos2};
+use egui::{Color32, Pos2, Rect, Sense, Ui, pos2};
 
 use crate::chrome::{IconKey, ShellIcons};
+use crate::columns;
 use crate::scrollbar;
 use crate::selection::Pick;
 use crate::theme::themed;
@@ -39,6 +40,8 @@ themed! {
     /// white text and a dotted focus outline in its inverse, #ff9933.
     SELECTED => selection;
     TEXT => text;
+    /// Dimmed text for completed downloads whose file is missing from disk (#2574).
+    MUTED => muted;
     /// A filtered column's funnel.
     FILTER_ON => accent;
 }
@@ -47,10 +50,11 @@ themed! {
 /// "Added" (2026-10-30: when the download was added; sorts in order of addition), "Source"
 /// (D-014: a Web or Torrent chip, first by default), and a torrent's "Peers" and "Share ratio"
 /// (#357: how many peers it has connected and what it has given back). "Upload speed" (#357: what
-/// it sends), "Save To" (#1827: the folder it's saved in), and "Download duration" (#2116: active
-/// downloading time) are the last slots: a saved layout is indexed by slot, so a new column must
-/// not take a slot an older build already meant something else by.
-pub const COLS: usize = 15;
+/// it sends), "Save To" (#1827: the folder it's saved in), "Download duration" (#2116: active
+/// downloading time) and "Average speed" (#2433: what came in over that time) are the last slots:
+/// a saved layout is indexed by slot, so a new column must not take a slot an older build already
+/// meant something else by.
+pub const COLS: usize = 16;
 pub const TITLES: [&str; COLS] = [
     "File Name",
     // i18n: column title: one letter for Queue (the column is narrow)
@@ -78,6 +82,8 @@ pub const TITLES: [&str; COLS] = [
     "Save To",
     // i18n: column title: how long the download was active from start to finish
     "Download duration",
+    // i18n: column title: the download's average speed over the time it was active (what came in, divided by its Download duration)
+    "Average speed",
 ];
 /// The "Status" column's data slot.
 pub const STATUS: usize = 3;
@@ -107,10 +113,10 @@ pub fn status_width(code: &str, full: &str, measure: impl Fn(&str) -> f32) -> f3
 /// as English writes it) and with "..." before MDM knows how far; and "Damaged", an archive its
 /// test found damaged (#1661).
 pub fn finishing_texts(code: &str, full: &str) -> Vec<String> {
-    let i18n = crate::i18n::i18n();
-    let Some(lang) = i18n.from_code(code) else {
+    let Some(lang) = crate::i18n::i18n().from_code(code) else {
         return Vec::new();
     };
+    let i18n = crate::i18n::i18n_with(lang);
     let mut texts = vec![i18n.t(lang, "Damaged").to_owned()];
     for template in ["Checking {percent}", "Merging {percent}"] {
         for percent in [full, "100%", "..."] {
@@ -137,8 +143,11 @@ pub const UPLOAD: usize = 12;
 /// Description.
 pub const SAVE_TO: usize = 13;
 /// The "Download duration" column's data slot (#2116): active time spent downloading (`MM:SS` or
-/// `HH:MM:SS`). Last slot, hidden by default after Time left.
+/// `HH:MM:SS`). Hidden by default after Time left.
 pub const DURATION: usize = 14;
+/// The "Average speed" column's data slot (#2433): what came in over the download's active time
+/// (Download duration). Last slot, hidden by default after Download duration.
+pub const AVG_SPEED: usize = 15;
 
 /// IDM's default column widths (and ours for Added, room for a 12-hour clock's
 /// `Oct 28 9:05:01 AM 2026`, Source, Peers, Share ratio and Upload speed). Status is wider than
@@ -147,23 +156,26 @@ pub const DURATION: usize = 14;
 /// the least it has (132 before the icon): while nobody
 /// resized it, it grows to what the list's font needs in the interface language
 /// ([`status_width`]). Linux draws with fontconfig's interface font, often DejaVu Sans, wider
-/// than Windows' Segoe UI.
+/// than Windows' Segoe UI. Average speed has room for its title in DejaVu Sans (100 px cut it
+/// to "Average spe…" on Linux).
 pub const DEFAULT_WIDTHS: [f32; COLS] = [
-    150.0, 20.0, 75.0, 148.0, 75.0, 95.0, 65.0, 200.0, 145.0, 62.0, 64.0, 92.0, 100.0, 220.0, 150.0,
+    150.0, 20.0, 75.0, 148.0, 75.0, 95.0, 65.0, 200.0, 145.0, 62.0, 64.0, 92.0, 100.0, 220.0,
+    150.0, 125.0,
 ];
-/// Default display order: Source first, then IDM's (Download duration after Time left), a
+/// Default display order: Source first, then IDM's (Download duration and Average speed after
+/// Time left), a
 /// torrent's three columns after its rate, and Added after Last Try Date.
 const DEFAULT_ORDER: [usize; COLS] = [
-    SOURCE, 0, 1, 2, 3, 4, DURATION, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO,
+    SOURCE, 0, 1, 2, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO,
 ];
-/// Default visibility by data slot: every column shown except Download duration (#2116).
+/// Default visibility by data slot: every column shown except Download duration (#2116) and
+/// Average speed (#2433).
 const DEFAULT_VISIBLE: [bool; COLS] = [
     true, true, true, true, true, true, true, true, true, true, true, true, true, true, false,
+    false,
 ];
 
-const MIN_WIDTH: f32 = 16.0;
-/// How far from a separator a press grabs it for resizing.
-const GRIP: f32 = 4.0;
+use crate::columns::MIN_WIDTH;
 /// Pointer travel before a header press becomes a column drag, and a press on a row a drag of its
 /// files out of the list.
 const DRAG_START: f32 = 5.0;
@@ -188,35 +200,52 @@ pub fn filter_values(col: usize) -> Option<&'static [&'static str]> {
     }
 }
 
-/// The value a row has for a value-list column.
-fn row_value(row: &Row, col: usize) -> &str {
-    match col {
-        1 if row.queued => "In a queue",
-        1 => "Not in a queue",
-        3 => row.status_group,
-        c => &row.cells[c],
-    }
-}
-
 /// Does the row pass every column filter? A hidden column's filter is kept but doesn't filter
 /// (nothing on screen would say why rows are missing).
+#[cfg(test)]
 pub fn matches(st: &ListState, row: &Row) -> bool {
-    st.filters.iter().enumerate().all(|(c, f)| match f {
-        _ if !st.visible[c] => true,
-        None => true,
-        Some(Filter::Values(keep)) => keep.contains(&row_value(row, c)),
-        Some(Filter::Text(t)) => row.cells[c].to_lowercase().contains(&t.to_lowercase()),
+    matches_by(st, row.queued, row.status_group, |c| {
+        std::borrow::Cow::Borrowed(&row.cells[c])
     })
 }
 
+/// Does a row not made yet pass every column filter (#2726)? `queued` and `status_group` as its
+/// [`Row`] would have them, and `cell` its text in a data slot, asked only for the columns
+/// filtered. A hidden column's filter is kept but doesn't filter.
+pub fn matches_by<'a>(
+    st: &ListState,
+    queued: bool,
+    status_group: &str,
+    cell: impl Fn(usize) -> std::borrow::Cow<'a, str>,
+) -> bool {
+    st.filters.iter().enumerate().all(|(c, f)| match f {
+        _ if !st.visible[c] => true,
+        None => true,
+        // The value a row has for a value-list column.
+        Some(Filter::Values(keep)) => match c {
+            1 => keep.contains(&if queued {
+                "In a queue"
+            } else {
+                "Not in a queue"
+            }),
+            3 => keep.contains(&status_group),
+            c => keep.contains(&cell(c).as_ref()),
+        },
+        Some(Filter::Text(t)) => cell(c).to_lowercase().contains(&t.to_lowercase()),
+    })
+}
+
+/// Does any column filter apply (one on a column shown)?
+pub fn filtering(st: &ListState) -> bool {
+    st.filters
+        .iter()
+        .enumerate()
+        .any(|(c, f)| f.is_some() && st.visible[c])
+}
+
+/// A press on a header, and the move it becomes (a border's drag is [`columns::Resize`]).
 #[derive(Clone, Copy)]
 enum HeaderDrag {
-    /// Resizing column `col` (data slot) from `width` at pointer `x0`.
-    Resize {
-        col: usize,
-        width: f32,
-        x0: f32,
-    },
     /// A press on column `col` at `x0`; becomes a move once it travels.
     Press {
         col: usize,
@@ -240,6 +269,8 @@ pub struct ListState {
     /// Horizontal scroll in px.
     pub hscroll: f32,
     drag: Option<HeaderDrag>,
+    /// A column border being dragged (the shared header borders, columns.rs).
+    resize: Option<columns::Resize>,
     /// The list has the keys: the selection in its colour (grey while it hasn't).
     focused: bool,
     /// Bring this row into view on the next frame (Find).
@@ -276,6 +307,7 @@ impl Default for ListState {
             scroll: 0.0,
             hscroll: 0.0,
             drag: None,
+            resize: None,
             // The list has the keys from the start (as Explorer's does), not after a click.
             focused: true,
             scroll_to: None,
@@ -394,6 +426,16 @@ impl ListState {
                 .map_or(l.order.len(), |p| p + 1);
             l.order.insert(at, DURATION);
         }
+        // A layout from before "Average speed" (#2433) gets it after Download duration, hidden
+        // by default, at its default width.
+        if !l.order.contains(&AVG_SPEED) {
+            let at = l
+                .order
+                .iter()
+                .position(|c| *c == DURATION)
+                .map_or(l.order.len(), |p| p + 1);
+            l.order.insert(at, AVG_SPEED);
+        }
         let mut seen = l.order.clone();
         seen.sort_unstable();
         if seen != (0..COLS).collect::<Vec<_>>() {
@@ -440,6 +482,7 @@ impl ListState {
     }
 }
 
+#[derive(Clone)]
 pub struct Row {
     /// What the Status filter sees: Downloading, Stopped, Waiting, Complete or Error.
     pub status_group: &'static str,
@@ -464,6 +507,43 @@ pub struct Row {
     /// From a private (incognito) window (#1581): the Status cell starts with a mask, and its
     /// tip, and what a screen reader says of the row, with this (whether the list keeps it).
     pub private: Option<String>,
+    /// Completed download whose file is missing from disk while its save folder still exists (#2574).
+    pub missing: bool,
+}
+
+/// The rows the list shows, made as it draws them (#2726): a frame makes the rows on screen and
+/// those a screen reader reaches ([`winui::reachable_rows`]), never one for every download, so a
+/// list of thousands draws as fast as a short one.
+pub trait Rows {
+    /// How many rows the list has.
+    fn len(&self) -> usize;
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    /// Row `i`, made now.
+    fn row(&self, i: usize) -> Row;
+    /// Row `i`'s File Name (typing a name looks through every row's).
+    fn name(&self, i: usize) -> std::borrow::Cow<'_, str>;
+    /// Row `i`'s text in data slot `col` (fitting a column to its widest text measures every
+    /// row's).
+    fn cell(&self, i: usize, col: usize) -> String {
+        std::mem::take(&mut self.row(i).cells[col])
+    }
+}
+
+impl Rows for Vec<Row> {
+    fn len(&self) -> usize {
+        Vec::len(self)
+    }
+    fn row(&self, i: usize) -> Row {
+        self[i].clone()
+    }
+    fn name(&self, i: usize) -> std::borrow::Cow<'_, str> {
+        std::borrow::Cow::Borrowed(&self[i].cells[0])
+    }
+    fn cell(&self, i: usize, col: usize) -> String {
+        self[i].cells[col].clone()
+    }
 }
 
 #[derive(Default)]
@@ -471,13 +551,16 @@ pub struct ListResponse {
     /// The rows' area (under the header, inside the scroll bars), English: where an empty
     /// list's message goes.
     pub body: Option<Rect>,
+    /// Indices of rows visible in the current viewport (used for lazy missing-file checks, #2574).
+    pub visible_rows: std::ops::Range<usize>,
     /// How the selection changes (a click, a key, a selection box).
     pub pick: Option<Pick>,
     /// Double-click on this row.
     pub double_clicked: Option<usize>,
-    /// The selected rows were dragged, from this one (#1210): their files go out, as Explorer's
-    /// do (the app decides what they carry). A row not selected is selected first.
-    pub drag_out: Option<usize>,
+    /// The selected rows were dragged, from this one: onto a queue in the Categories pane while
+    /// the pointer stays in the window (#2692), their files out of it as Explorer's go once it
+    /// leaves (#1210). The app follows the drag from here. A row not selected is selected first.
+    pub drag_rows: Option<usize>,
     /// Enter on the focused row (Open, as its menu says, whatever a double-click does).
     pub enter: Option<usize>,
     /// Alt+Enter: the focused row's Properties.
@@ -502,7 +585,7 @@ pub struct ListResponse {
 fn keyboard(
     ui: &Ui,
     st: &mut ListState,
-    rows: &[Row],
+    rows: &dyn Rows,
     focus: Option<usize>,
     client_h: f32,
     out: &mut ListResponse,
@@ -605,7 +688,7 @@ fn keyboard(
         };
         if let Some(i) = (0..n)
             .map(|k| (from + k) % n)
-            .find(|i| rows[*i].cells[0].to_lowercase().starts_with(&prefix))
+            .find(|i| rows.name(*i).to_lowercase().starts_with(&prefix))
         {
             out.pick = Some(Pick::Only(i));
             st.scroll_to = Some(i);
@@ -627,7 +710,7 @@ pub fn show(
     ui: &mut Ui,
     outer: Rect,
     st: &mut ListState,
-    rows: &[Row],
+    rows: &dyn Rows,
     selected: &[bool],
     focus: Option<usize>,
     icons: &mut ShellIcons,
@@ -716,65 +799,50 @@ pub fn show(
     );
     let pointer = ui.ctx().pointer_interact_pos().map(english);
     let cols = spans(st);
-    let near_sep = |x: f32| {
-        cols.iter()
-            .find(|(_, _, x1)| (x - (x1 + 0.5)).abs() <= GRIP)
-            .map(|s| s.0)
-    };
-    if let Some(pp) = hresp.hover_pos().map(english)
-        && near_sep(pp.x).is_some()
-    {
-        ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+    // Its borders (the shared piece, columns.rs): a drag resizes, a double-click fits the column
+    // to the widest of its title and cells (as in Explorer).
+    let borders = columns::borders(
+        ui,
+        "downloads",
+        &hresp,
+        &cols,
+        &mut st.widths,
+        &mut st.resize,
+        |col| fit_width(&p, &font, col, rows),
+    );
+    if let Some(col) = borders.changed() {
+        st.status_fits &= col != STATUS;
     }
-    // Resize or move is decided where the button went down: a drag is only recognised after the
-    // pointer has travelled a few pixels, by then off a border's grip (user report 2026-10-29:
-    // dragging a border moved the column instead of resizing it).
+    if borders.fitted.is_some() {
+        st.drag = None;
+    }
+    // A press off a border may become a move. Resize or move is decided where the button went
+    // down: a drag is only recognised after the pointer has travelled a few pixels, by then off a
+    // border's grip (user report 2026-10-29: dragging a border moved the column instead of
+    // resizing it).
     if hresp.drag_started()
+        && !borders.started
         && let Some(pp) = ui
             .input(|i| i.pointer.press_origin())
             .map(english)
             .or(pointer)
     {
-        st.drag = match near_sep(pp.x) {
-            Some(col) => Some(HeaderDrag::Resize {
-                col,
-                width: st.widths[col],
+        st.drag = cols
+            .iter()
+            .find(|(_, x0, x1)| pp.x >= *x0 && pp.x <= *x1)
+            .map(|(col, _, _)| HeaderDrag::Press {
+                col: *col,
                 x0: pp.x,
-            }),
-            None => cols
-                .iter()
-                .find(|(_, x0, x1)| pp.x >= *x0 && pp.x <= *x1)
-                .map(|(col, _, _)| HeaderDrag::Press {
-                    col: *col,
-                    x0: pp.x,
-                }),
-        };
+            });
     }
-    if let (Some(drag), Some(pp)) = (st.drag, pointer) {
-        match drag {
-            HeaderDrag::Resize { col, width, x0 } => {
-                ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
-                st.widths[col] = (width + pp.x - x0).round().max(MIN_WIDTH);
-                st.status_fits &= col != STATUS;
-            }
-            HeaderDrag::Press { col, x0 } if (pp.x - x0).abs() >= DRAG_START => {
-                let start = cols.iter().find(|s| s.0 == col).map_or(x0, |s| s.1);
-                st.drag = Some(HeaderDrag::Move {
-                    col,
-                    grab: x0 - start,
-                });
-            }
-            _ => {}
-        }
-    }
-    // A double-click on a border fits the column to the widest of its title and cells (as in
-    // Explorer).
-    if hresp.double_clicked()
-        && let Some(col) = pointer.and_then(|pp| near_sep(pp.x))
+    if let (Some(HeaderDrag::Press { col, x0 }), Some(pp)) = (st.drag, pointer)
+        && (pp.x - x0).abs() >= DRAG_START
     {
-        st.widths[col] = fit_width(&p, &font, col, rows);
-        st.status_fits &= col != STATUS;
-        st.drag = None;
+        let start = cols.iter().find(|s| s.0 == col).map_or(x0, |s| s.1);
+        st.drag = Some(HeaderDrag::Move {
+            col,
+            grab: x0 - start,
+        });
     }
     if hresp.drag_stopped() {
         if let (Some(HeaderDrag::Move { col, .. }), Some(pp)) = (st.drag, pointer) {
@@ -806,7 +874,7 @@ pub fn show(
     if hresp.clicked()
         && funnel_click.is_none()
         && let Some(pp) = pointer
-        && near_sep(pp.x).is_none()
+        && columns::border_at(&cols, pp.x).is_none()
         && let Some((col, ..)) = cols.iter().find(|(_, x0, x1)| pp.x >= *x0 && pp.x <= *x1)
     {
         // Ascending → descending → unsorted (order of addition).
@@ -831,7 +899,7 @@ pub fn show(
         let hovered = hresp
             .hover_pos()
             .map(english)
-            .is_some_and(|h| h.x >= *x0 && h.x <= *x1 && st.drag.is_none());
+            .is_some_and(|h| h.x >= *x0 && h.x <= *x1 && st.drag.is_none() && st.resize.is_none());
         // The column under the pointer, and pressed while the mouse button is held on it (as
         // Windows' headers); the shared tint (winui::subtle_fill).
         let state = match (hovered, hresp.is_pointer_button_down_on()) {
@@ -900,7 +968,7 @@ pub fn show(
         let full = crate::i18n::tc("column", TITLES[*c]);
         let label = winui::ellipsize(&p, &font, full, x1 - x0 - 10.0 - arrow_room);
         // A cut title shows whole under the pointer; the one-letter Q says what it is.
-        if hovered && st.drag.is_none() {
+        if hovered {
             let tip = if TITLES[*c] == "Q" {
                 // i18n: tooltip of the narrow "Q" column's title
                 Some(crate::i18n::tc("column", "Queue"))
@@ -915,7 +983,14 @@ pub fn show(
             *x0..=*x1,
             ct..=ct + header_h(),
         )));
-        text_font(&clip, font.clone(), x0 + 6.0, ct + 15.0, &label, TEXT());
+        text_font(
+            &clip,
+            font.clone(),
+            x0 + 6.0,
+            ct + columns::TITLE_BASELINE,
+            &label,
+            TEXT(),
+        );
     }
 
     // ---- body ------------------------------------------------------------------------------
@@ -1000,6 +1075,7 @@ pub fn show(
     let first = (shown_scroll / row_h()).floor() as usize;
     let offset = 0.0;
     let visible = (body.height() / row_h()).ceil() as usize + 1;
+    out.visible_rows = first.min(rows.len())..(first + visible).min(rows.len());
     let last_right = cols.last().map_or(cl, |s| s.2);
     let mut cut_under_pointer = None;
     let keys_in_use = winui::keyboard_in_use(ui.ctx());
@@ -1033,6 +1109,11 @@ pub fn show(
                 _ => row.cells[*c].clone(),
             })
             .chain(row.private.clone())
+            .chain(
+                row.missing
+                    // i18n: spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+                    .then(|| crate::i18n::t("File is missing").to_owned()),
+            )
             .filter(|t| !t.is_empty())
             .collect::<Vec<_>>()
             .join(", ");
@@ -1063,9 +1144,18 @@ pub fn show(
     } else {
         0..0
     };
+    // The rows this frame needs, made once: those in view and those a screen reader reaches.
+    let needed = if reach.is_empty() {
+        first..first + visible
+    } else {
+        reach.start.min(first)..reach.end.max(first + visible)
+    };
+    let needed = needed.start.min(rows.len())..needed.end.min(rows.len());
+    let made: Vec<Row> = needed.clone().map(|i| rows.row(i)).collect();
+    let row_at = |idx: usize| idx.checked_sub(needed.start).and_then(|k| made.get(k));
     let expose_out_of_view = |range: std::ops::Range<usize>| {
         for idx in range {
-            if let Some(row) = rows.get(idx) {
+            if let Some(row) = row_at(idx) {
                 expose_row(idx, row, selected.get(idx).copied().unwrap_or(false));
             }
         }
@@ -1074,7 +1164,7 @@ pub fn show(
     for k in 0..visible {
         let idx = first + k;
         let top = body_top + k as f32 * row_h() - offset;
-        if let Some(row) = rows.get(idx) {
+        if let Some(row) = row_at(idx) {
             let picked = selected.get(idx).copied().unwrap_or(false);
             expose_row(idx, row, picked);
             // The download's progress as a progress bar of its own (#1190, #1406): the same node
@@ -1132,7 +1222,13 @@ pub fn show(
                     // A private window's download (#1581): a mask before its status, in the
                     // row's text colour, kept to the cell.
                     if row.private.is_some() {
-                        let ink = if sel { winui::SELECTION_TEXT() } else { TEXT() };
+                        let ink = if sel {
+                            winui::SELECTION_TEXT()
+                        } else if row.missing {
+                            MUTED()
+                        } else {
+                            TEXT()
+                        };
                         crate::chrome::paint_image(
                             ui,
                             &clip,
@@ -1188,16 +1284,27 @@ pub fn show(
                     .is_some_and(|h| cell.contains(h))
                 {
                     let tip = if *c == STATUS {
-                        // Private window's mark first (#1581), the whole status, the events.
+                        // Private window's mark first (#1581), missing notice (#2574), the whole status, the events.
+                        let missing_note = row
+                            .missing
+                            .then(|| crate::i18n::t("File is missing").to_owned());
                         let events = status_tip(idx);
                         row.private
                             .iter()
+                            .chain(missing_note.as_ref())
                             .chain(&row.status_whole)
                             .chain(Some(&events))
                             .filter(|t| !t.is_empty())
                             .cloned()
                             .collect::<Vec<_>>()
                             .join("\n")
+                    } else if *c == 0 && row.missing {
+                        let note = crate::i18n::t("File is missing");
+                        if s != value {
+                            format!("{}\n{}", row.cells[*c], note)
+                        } else {
+                            note.to_owned()
+                        }
                     } else if *c == RATE && !row.cells[*c].is_empty() {
                         row.rate_tip.clone().unwrap_or_default()
                     } else {
@@ -1214,6 +1321,8 @@ pub fn show(
                 let failed = row.status_group == "Error" && (*c == 3 || *c == 7);
                 let ink = if sel {
                     winui::SELECTION_TEXT()
+                } else if row.missing {
+                    MUTED()
                 } else if failed {
                     winui::ERROR()
                 } else {
@@ -1266,7 +1375,7 @@ pub fn show(
             &top,
             font.clone(),
             ghost.left() + 6.0,
-            ct + 15.0,
+            ct + columns::TITLE_BASELINE,
             crate::i18n::tc("column", TITLES[col]),
             TEXT(),
         );
@@ -1382,9 +1491,9 @@ pub fn show(
         out.context = Some((focus, pos2(winui::mx(at.x), at.y)));
     }
 
-    // A drag from a row carries the selected rows' files out of the window, as from Explorer's
-    // list (#1210): from a row not selected, that row is selected first (Ctrl adds it), as a list
-    // view selects on the press. It goes once the pointer has moved a few pixels with the button
+    // A drag from a row takes the selected rows onto a queue (#2692), or their files out of the
+    // window as from Explorer's list (#1210): from a row not selected, that row is selected first
+    // (Ctrl adds it), as a list view selects on the press. It goes once the pointer has moved a few pixels with the button
     // held, so a click still selects and a double-click opens.
     if resp.drag_started()
         && let Some(origin) = ui.input(|i| i.pointer.press_origin()).map(english)
@@ -1405,7 +1514,7 @@ pub fn show(
             st.row_press = None;
         } else if pointer.is_some_and(|pp| pp.distance(origin) >= DRAG_START) {
             st.row_press = None;
-            out.drag_out = Some(row);
+            out.drag_rows = Some(row);
         }
     }
 
@@ -1474,14 +1583,13 @@ pub fn show(
 /// an English window, a Latin one left to right in an Arabic window), a date left to right. The
 /// cut happens inside the isolate, so the "..." ends the name.
 /// The width that shows column `col`'s title and every cell whole (its icon, its padding).
-fn fit_width(p: &egui::Painter, font: &egui::FontId, col: usize, rows: &[Row]) -> f32 {
+fn fit_width(p: &egui::Painter, font: &egui::FontId, col: usize, rows: &dyn Rows) -> f32 {
     let measure = |s: &str| winui::text_width_font(p, font.clone(), s);
     // The title, with room for the sort arrow and the filter funnel.
     let title = measure(crate::i18n::tc("column", TITLES[col])) + 6.0 + 24.0;
     let lead = if col == 0 { 22.0 } else { 6.0 };
-    let cells = rows
-        .iter()
-        .map(|r| lead + measure(&cell_text(col, crate::i18n::t(&r.cells[col]))) + 8.0)
+    let cells = (0..rows.len())
+        .map(|i| lead + measure(&cell_text(col, crate::i18n::t(&rows.cell(i, col)))) + 8.0)
         .fold(0.0, f32::max);
     match col {
         // The queue icon and the source chip have their own sizes.
@@ -1530,7 +1638,7 @@ fn cell_text(col: usize, s: &str) -> String {
     match col {
         0 | 7 => crate::i18n::isolate(s),
         // Dates, rates, peer counts, ratios and compact durations (02:35) read left to right.
-        6 | ADDED | UPLOAD | PEERS | RATIO | DURATION => crate::i18n::ltr(s),
+        6 | ADDED | UPLOAD | PEERS | RATIO | DURATION | AVG_SPEED => crate::i18n::ltr(s),
         _ => s.to_owned(),
     }
 }
@@ -2020,6 +2128,7 @@ mod tests {
             cells,
             status_whole: None,
             private: None,
+            missing: false,
             rate_tip: None,
             progress: None,
         }
@@ -2103,6 +2212,32 @@ mod tests {
         assert!(st.visible[SAVE_TO]);
         assert_eq!(st.widths[SAVE_TO], DEFAULT_WIDTHS[SAVE_TO]);
         assert!(!st.visible[DURATION], "Download duration starts hidden");
+        assert!(!st.visible[AVG_SPEED], "Average speed starts hidden");
+    }
+
+    /// #2433: a layout saved before "Average speed" (15 slots) keeps everything it had and gets
+    /// the new column after Download duration, hidden, at its default width.
+    #[test]
+    fn a_layout_saved_before_average_speed_gets_it_hidden_after_duration() {
+        let mut st = ListState::default();
+        st.apply(Layout {
+            order: vec![
+                SOURCE, 0, 1, 2, 3, 4, DURATION, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO,
+            ],
+            widths: DEFAULT_WIDTHS[..AVG_SPEED].to_vec(),
+            visible: vec![true; AVG_SPEED],
+            sort: Some((DURATION, true)),
+            status_fits: None,
+        });
+        assert_eq!(st.order, DEFAULT_ORDER.to_vec());
+        assert!(
+            st.visible[DURATION],
+            "the saved layout showed Download duration"
+        );
+        assert!(!st.visible[AVG_SPEED]);
+        assert_eq!(st.widths[AVG_SPEED], DEFAULT_WIDTHS[AVG_SPEED]);
+        assert_eq!(st.sort, Some((DURATION, true)));
+        assert_eq!(TITLES[AVG_SPEED], "Average speed");
     }
 
     #[test]
@@ -2127,7 +2262,8 @@ mod tests {
         assert_eq!(
             st.order,
             [
-                0, SOURCE, 2, 1, 3, 5, 4, DURATION, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO
+                0, SOURCE, 2, 1, 3, 5, 4, DURATION, AVG_SPEED, UPLOAD, PEERS, RATIO, 6, ADDED, 7,
+                SAVE_TO
             ]
         );
         assert_eq!(st.widths[0], 240.0);
@@ -2167,7 +2303,8 @@ mod tests {
         assert_eq!(
             st.order,
             [
-                SOURCE, 0, 2, 1, 3, 4, DURATION, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO
+                SOURCE, 0, 2, 1, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7,
+                SAVE_TO
             ]
         );
         assert_eq!(st.widths[0], 200.0, "the saved widths stay");
@@ -2274,7 +2411,8 @@ mod tests {
         assert_eq!(
             st.order,
             [
-                SOURCE, 0, 1, 2, 3, 4, DURATION, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO
+                SOURCE, 0, 1, 2, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7,
+                SAVE_TO
             ]
         );
         assert!(st.widths[UPLOAD] > 0.0 && st.widths[PEERS] > 0.0 && st.widths[RATIO] > 0.0);
@@ -2313,7 +2451,8 @@ mod tests {
         assert_eq!(
             st.order,
             [
-                SOURCE, 0, 1, 2, 3, 4, DURATION, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO
+                SOURCE, 0, 1, 2, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7,
+                SAVE_TO
             ]
         );
         assert_eq!(
@@ -2362,6 +2501,7 @@ mod tests {
                 }),
                 status_whole: None,
                 private: None,
+                missing: false,
                 rate_tip: None,
                 progress: None,
             })
@@ -2481,5 +2621,101 @@ mod tests {
         let list = egui::Id::unique("download-list").accesskit_id();
         pass(&mut st, Some(0), vec![ask(list, Action::Focus)]);
         assert!(st.has_keys());
+    }
+
+    /// A list of 10,000 rows makes only the rows it draws in a frame (#2726), and those a screen
+    /// reader reaches when one is on: never every row. Scrolled to its end, it draws the last.
+    #[test]
+    fn a_long_list_makes_only_the_rows_it_draws() {
+        use crate::chrome::{IconKey, ShellIcons};
+        use std::cell::RefCell;
+        struct Counted {
+            made: RefCell<Vec<usize>>,
+        }
+        impl Rows for Counted {
+            fn len(&self) -> usize {
+                10_000
+            }
+            fn row(&self, i: usize) -> Row {
+                self.made.borrow_mut().push(i);
+                Row {
+                    status_group: "Complete",
+                    status_icon: crate::icons::StatusIcon::Complete,
+                    warned: false,
+                    icon: IconKey::Silk("page_white"),
+                    queued: false,
+                    cells: std::array::from_fn(|c| match c {
+                        0 => format!("file-{i:05}.zip"),
+                        STATUS => "Complete".to_owned(),
+                        _ => String::new(),
+                    }),
+                    status_whole: None,
+                    private: None,
+                    missing: false,
+                    rate_tip: None,
+                    progress: None,
+                }
+            }
+            fn name(&self, i: usize) -> std::borrow::Cow<'_, str> {
+                format!("file-{i:05}.zip").into()
+            }
+        }
+        for reader in [false, true] {
+            let ctx = egui::Context::default();
+            let mut defs = egui::FontDefinitions::default();
+            winui::install_fonts(&mut defs, None);
+            ctx.set_fonts(defs);
+            if reader {
+                ctx.enable_accesskit();
+            }
+            let rows = Counted {
+                made: RefCell::new(Vec::new()),
+            };
+            let selected = vec![false; rows.len()];
+            let mut st = ListState::default();
+            let mut icons = ShellIcons;
+            let mut visible = 0..0;
+            for scroll in [0.0, f32::MAX] {
+                st.scroll = scroll;
+                rows.made.borrow_mut().clear();
+                let input = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 400.0))),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| {
+                    let outer = Rect::from_min_size(pos2(10.0, 10.0), egui::vec2(860.0, 300.0));
+                    let r = show(
+                        ui,
+                        outer,
+                        &mut st,
+                        &rows,
+                        &selected,
+                        None,
+                        &mut icons,
+                        &|_| String::new(),
+                    );
+                    visible = r.visible_rows;
+                });
+                out.textures_delta.clear();
+                let made = rows.made.borrow();
+                let most = if reader {
+                    winui::A11Y_ROWS + visible.len()
+                } else {
+                    visible.len()
+                };
+                assert!(!visible.is_empty(), "reader {reader}: no rows drawn");
+                assert!(
+                    made.len() <= most,
+                    "reader {reader}: {} rows made for {} drawn",
+                    made.len(),
+                    visible.len()
+                );
+                assert!(visible.clone().all(|i| made.contains(&i)), "{visible:?}");
+            }
+            assert_eq!(
+                visible.end, 10_000,
+                "scrolled to the end, the last row shows"
+            );
+        }
     }
 }

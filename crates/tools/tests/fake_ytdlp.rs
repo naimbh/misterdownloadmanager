@@ -42,8 +42,10 @@ fn main() -> ExitCode {
         proxy_checks(&me);
         held_output_checks(&me);
         checks(&me);
+        subs_only_checks(&me);
         job_checks(&me);
         merge_checks(&me);
+        container_checks(&me);
         list_checks(&me);
         preloaded_checks(&me);
         engine_checks(&me);
@@ -201,6 +203,10 @@ fn fake_ytdlp() -> ExitCode {
     // #686: YouTube's bot check refusing a signed-in look-up, and a channel members' video,
     // refused with the cookies and without them; in yt-dlp's real words.
     let video = args.last().map(String::as_str).unwrap_or_default();
+    if has("-J") && has("--cookies-from-browser") && video.ends_with("/store-unreadable") {
+        eprintln!("ERROR: could not find chrome cookies database");
+        return ExitCode::FAILURE;
+    }
     if has("-J") && video.ends_with("v=botcheck000") && has("--cookies") {
         eprint!(
             "{}",
@@ -918,10 +924,12 @@ fn part_checks(me: &Path) {
                 automatic: false,
                 embed: false,
             },
+            Vec::new(),
             None,
             engine,
             None,
             Some(part),
+            mdm_tools::video::Container::Mp4,
         )
         .expect("started")
     };
@@ -1517,7 +1525,25 @@ fn private_cookie_checks(me: &Path) {
     let log = std::fs::read_to_string(tools.path().join("cookie-args.jsonl")).unwrap();
     assert_eq!(log.lines().count(), 1, "no cookie retry: {log}");
     assert!(!log.contains("\"--cookies-from-browser\""), "{log}");
+
+    // An unreadable configured store must not stop a public video's look-up (#2254).
+    let tools = tempfile::tempdir().unwrap();
+    let exe = fake_in(me, tools.path());
+    std::fs::write(tools.path().join("record-cookie-args"), "").unwrap();
+    set_browser_cookies(BrowserCookies::new("chrome", "unreadable"));
+    let found = mdm_tools::proc::look_up(
+        &exe,
+        &["-J".to_owned()],
+        "https://video.example/store-unreadable",
+        Duration::from_secs(30),
+    );
     set_browser_cookies(None);
+    assert!(found.unwrap().without_cookies);
+    let log = std::fs::read_to_string(tools.path().join("cookie-args.jsonl")).unwrap();
+    let runs: Vec<_> = log.lines().collect();
+    assert_eq!(runs.len(), 2, "{log}");
+    assert!(runs[0].contains("\"--cookies-from-browser\""), "{log}");
+    assert!(runs[1].contains("\"--no-cookies-from-browser\""), "{log}");
 }
 
 /// #1448: Options' automatic configuration script reaches every run of yt-dlp for a video, the
@@ -1706,10 +1732,12 @@ fn saved_checks(me: &Path) {
         None,
         &Default::default(),
         &Subs::default(),
+        Vec::new(),
         None,
         None,
         Some(hook),
         None,
+        mdm_tools::video::Container::Mp4,
     )
     .expect("started");
     let end = Instant::now() + Duration::from_secs(120);
@@ -1819,8 +1847,152 @@ fn merge_checks(me: &Path) {
     );
 }
 
+/// #2667: a video asked for as an MKV is merged into one (`--merge-output-format mkv`) and a
+/// single file moved into one (`--remux-video mkv`), on the choice's run and the download's alike;
+/// a sound alone keeps its own file (an MP4 merge as before, no remux), and so does an MP4 video.
+fn container_checks(me: &Path) {
+    use mdm_tools::video::Container;
+    let runs_of = |selector: &str, container: Container| -> Vec<Vec<String>> {
+        let tools = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let exe = fake_in(me, tools.path());
+        let ffmpeg = tools
+            .path()
+            .join(format!("fake-ffmpeg{}", std::env::consts::EXE_SUFFIX));
+        std::fs::copy(me, &ffmpeg).unwrap();
+        std::fs::write(tools.path().join("record-cookie-args"), "").unwrap();
+        let job = VideoJob::start_with(
+            &exe,
+            "https://video.example/talk",
+            selector,
+            out.path(),
+            "Talk",
+            None,
+            Some(&ffmpeg),
+            None,
+            &Default::default(),
+            &Subs::default(),
+            Vec::new(),
+            None,
+            None,
+            None,
+            None,
+            container,
+        )
+        .expect("started");
+        let until = Instant::now() + Duration::from_secs(60);
+        let p = loop {
+            let p = job.progress();
+            if p.state != State::Running {
+                break p;
+            }
+            assert!(Instant::now() < until, "still running: {p:?}");
+            // sleep-ok: the pause between polls of the job, under the deadline above
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(matches!(p.state, State::Done(_)), "{selector}: {p:?}");
+        std::fs::read_to_string(tools.path().join("cookie-args.jsonl"))
+            .unwrap()
+            .lines()
+            .map(|s| serde_json::from_str(s).unwrap())
+            .collect()
+    };
+    let after = |args: &[String], flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    let downloads = |runs: &[Vec<String>]| -> Vec<Vec<String>> {
+        runs.iter()
+            .filter(|a| !a.iter().any(|x| x == "-J"))
+            .cloned()
+            .collect()
+    };
+    for selector in ["bv*+ba/b", "b"] {
+        let runs = downloads(&runs_of(selector, Container::Mkv));
+        assert!(!runs.is_empty(), "{selector}: a download ran");
+        for args in &runs {
+            assert_eq!(
+                after(args, "--merge-output-format").as_deref(),
+                Some("mkv"),
+                "{selector}: {args:?}"
+            );
+            assert_eq!(
+                after(args, "--remux-video").as_deref(),
+                Some("mkv"),
+                "{selector}: {args:?}"
+            );
+        }
+        for args in downloads(&runs_of(selector, Container::Mp4)) {
+            assert_eq!(
+                after(&args, "--merge-output-format").as_deref(),
+                Some("mp4"),
+                "{args:?}"
+            );
+            assert!(!args.iter().any(|a| a == "--remux-video"), "{args:?}");
+        }
+    }
+    // The sound alone, as the site has it: never moved into an MKV.
+    for args in downloads(&runs_of("ba", Container::Mkv)) {
+        assert_eq!(
+            after(&args, "--merge-output-format").as_deref(),
+            Some("mp4"),
+            "{args:?}"
+        );
+        assert!(!args.iter().any(|a| a == "--remux-video"), "{args:?}");
+    }
+}
+
 /// #79 and #94: the job never gives up while yt-dlp works, never leaves it running when it does
 /// give up, and mends what a new look-up or a nearby quality can mend.
+/// #2542: Subtitles only saves the subtitles chosen and nothing else: yt-dlp is asked for no
+/// format and skips the download, the first subtitle file is the download's, the others beside
+/// it; refused ones are asked again as beside a video; none saved fails it, said so.
+fn subs_only_checks(me: &Path) {
+    use mdm_tools::resolve::SUBS_ONLY;
+    let subs = |langs: &[&str]| Subs {
+        langs: langs.iter().map(|l| l.to_string()).collect(),
+        automatic: true,
+        // Asked into the video: there is none, so beside it.
+        embed: true,
+    };
+    let (p, files, out) = download_as(me, "", &subs(&["en", "ru"]), SUBS_ONLY, "Talk");
+    match &p.state {
+        State::Done(f) => assert_eq!(f.file_name().unwrap().to_string_lossy(), "Talk.en.srt"),
+        other => panic!("subtitles only: {other:?}"),
+    }
+    assert_eq!(
+        files,
+        ["Talk.en.srt", "Talk.ru.srt"],
+        "no video, only subtitles"
+    );
+    assert_eq!(
+        std::fs::read_to_string(out.path().join("format.txt")).unwrap(),
+        "",
+        "no format asked for"
+    );
+    let side: Vec<String> = p
+        .side_files
+        .iter()
+        .map(|f| f.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(side, ["Talk.ru.srt"]);
+
+    // Refused once: asked again after the pause, as beside a video.
+    let (p, files, _o) = download_as(me, "refuse-once", &subs(&["en"]), SUBS_ONLY, "Talk");
+    assert!(matches!(p.state, State::Done(_)), "{:?}", p.state);
+    assert_eq!(files, ["Talk.en.srt"]);
+
+    // Refused every time, and nothing else chosen: nothing saved, said so.
+    let (p, files, _o) = download_as(me, "refuse-always", &subs(&["en"]), SUBS_ONLY, "Talk");
+    match &p.state {
+        State::Failed(e) => assert!(e.starts_with("No subtitles were saved"), "{e}"),
+        other => panic!("nothing saved: {other:?}"),
+    }
+    assert!(files.is_empty(), "{files:?}");
+}
+
 fn job_checks(me: &Path) {
     let none = Subs::default();
 
@@ -1935,10 +2107,12 @@ fn preloaded_checks(me: &Path) {
             None,
             &Default::default(),
             &Subs::default(),
+            Vec::new(),
             preloaded,
             None,
             None,
             None,
+            mdm_tools::video::Container::Mp4,
         )
         .expect("started");
         let end = Instant::now() + Duration::from_secs(120);

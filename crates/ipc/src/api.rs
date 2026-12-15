@@ -494,6 +494,26 @@ pub struct VideoLookupAnswer {
     /// None from an app older than the field.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice: Option<VideoNotice>,
+    /// `ready`: subtitle tracks offered for this video (uploader, browser-captured external,
+    /// and automatic captions).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subtitles: Vec<VideoSubtitle>,
+    /// `ready`: preselected subtitle code matching the user's previous choice, if present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_sub: Option<String>,
+}
+
+/// One subtitle track offered by the browser's quality menu.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct VideoSubtitle {
+    /// Language or synthetic external subtitle code (`en`, `tr`, `ext:0`).
+    pub code: String,
+    /// Human-readable label (`English`, `Türkçe (VTT)`).
+    pub label: String,
+    /// Site-generated automatic captions rather than uploader/external subtitles.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub automatic: bool,
 }
 
 /// A word in the browser's quality menu on what the look-up lacked (#852), in MDM's language.
@@ -556,6 +576,11 @@ pub struct VideoChoice {
     /// app older than the field.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// The picture alone, without its sound (#1735: "Video only, no sound"), in its own file
+    /// (`ext`). Sent only to a menu that asked for them ([`crate::VideoLookup::silent`]), after
+    /// every other choice.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub silent: bool,
 }
 
 /// [`VideoLookupAnswer::state`]'s values, and [`VideoLookupAnswer::reason`]'s.

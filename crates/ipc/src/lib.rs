@@ -10,6 +10,7 @@ pub mod browsers;
 pub mod capture;
 pub mod extension;
 pub mod siterules;
+pub mod writable;
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -61,6 +62,12 @@ pub struct Command {
     /// another. An older extension sends `cookies` only.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cookie_jar: Vec<BrowserCookie>,
+    /// From the browser (a YouTube page): which of the browser's signed-in Google accounts the
+    /// page used. The cookie jar signs every account in at once; YouTube picks one by its index
+    /// (`X-Goog-AuthUser`) and a brand channel by its page id (`X-Goog-PageId`). None for the
+    /// first account, which yt-dlp picks anyway, and from an older extension.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub google_account: Option<GoogleAccount>,
     pub user_agent: Option<String>,
     /// From the browser: where its redirects from `url` ended (`url` stays the address asked
     /// for, so an expired signed link can be renewed from it).
@@ -169,6 +176,11 @@ pub struct Command {
     /// context (`private` must be the look-up's); answered `started` or `queued`, or
     /// `use-window` when it can't be (the Download video window then does it).
     pub video_pick: Option<VideoPick>,
+    /// External subtitle tracks captured by the browser extension (`<track>` elements or
+    /// subtitle network responses) for `video_page` or `video_lookup`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(skip)]
+    pub external_subs: Vec<ExternalSub>,
     /// From that button's menu: never show it on this site (a host name) again.
     pub panel_hide_site: Option<String>,
     /// From that button's "Turn on" (after "Never on <site>"): show it on this site again.
@@ -315,6 +327,29 @@ pub struct BrowserCookie {
     pub expires: Option<f64>,
 }
 
+/// The Google account a YouTube page was signed in as ([`Command::google_account`]): the
+/// account's place among the browser's signed-in ones (`authuser`, 0 for the first) and, for a
+/// brand channel, its page id (the extension's `authUser` and `pageId`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default)]
+pub struct GoogleAccount {
+    #[serde(alias = "authUser")]
+    pub auth_user: u32,
+    #[serde(alias = "pageId", skip_serializing_if = "Option::is_none")]
+    pub page_id: Option<String>,
+}
+
+impl GoogleAccount {
+    /// Not the first account's own channel: one yt-dlp wouldn't pick by itself.
+    pub fn chosen(&self) -> bool {
+        self.auth_user > 0
+            || self
+                .page_id
+                .as_deref()
+                .is_some_and(|p| !p.trim().is_empty())
+    }
+}
+
 /// The video the browser's quality menu asks about ([`Command::video_lookup`]).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default)]
@@ -328,6 +363,29 @@ pub struct VideoLookup {
     /// The browser's cookie store the page is in (Firefox's containers): a choice is only taken
     /// from the same one.
     pub store_id: Option<String>,
+    /// The asking menu lists the picture without its sound (#1735, "Video only, no sound"): its
+    /// lines follow the others in the answer's `choices` ([`api::VideoChoice::silent`]). An older
+    /// extension doesn't ask, and gets the list it always had.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub silent: bool,
+}
+
+/// An external subtitle track captured from the browser (network request or DOM `<track>`),
+/// carried with a video page lookup or download.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default)]
+pub struct ExternalSub {
+    pub url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ext: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub referer: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 /// A choice made in the browser's quality menu ([`Command::video_pick`]).
@@ -340,6 +398,12 @@ pub struct VideoPick {
     pub choice: usize,
     /// The cookie store the choice was made in: the look-up's, or it isn't taken.
     pub store_id: Option<String>,
+    /// Selected subtitle code from [`api::VideoLookupAnswer::subtitles`] (`""` or None for default/none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_lang: Option<String>,
+    /// Whether the selected subtitle is an automatic caption track.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_auto: Option<bool>,
 }
 
 impl Command {
@@ -590,14 +654,30 @@ pub fn portable_dir() -> Option<PathBuf> {
 }
 
 fn portable_dir_now() -> Option<PathBuf> {
+    let dir = portable_folder()?;
+    match writable::probe(&dir) {
+        Ok(()) => Some(dir),
+        Err(why) => {
+            tracing::warn!("portable copy: {why}: its data goes to the profile's folder");
+            None
+        }
+    }
+}
+
+/// The `data` folder next to the program, when it is there (written or not).
+fn portable_folder() -> Option<PathBuf> {
     let dir = std::env::current_exe().ok()?.parent()?.join("data");
-    if !dir.is_dir() {
+    dir.is_dir().then_some(dir)
+}
+
+/// A portable copy whose `data` folder can't be written (a write-protected USB stick, a folder
+/// such as Program Files): that folder, while the profile's is used instead ([`data_dir`]), so the
+/// app can say so. `None` for an installed copy, a working portable one, or `MDM_DATA_DIR`.
+pub fn portable_read_only() -> Option<PathBuf> {
+    if std::env::var_os("MDM_DATA_DIR").is_some() || portable_dir().is_some() {
         return None;
     }
-    let probe = dir.join(".write-test");
-    let writable = std::fs::write(&probe, b"").is_ok();
-    let _ = std::fs::remove_file(&probe);
-    writable.then_some(dir)
+    portable_folder()
 }
 
 /// Become the one running instance: an OS lock on `instance.lock` in the data folder, held for
@@ -719,6 +799,24 @@ fn exchange_at(
 
 /// Start listening; commands arrive on `tx` and `wake` is called for each (repaint the UI).
 pub fn serve(tx: Sender<Incoming>, wake: impl Fn() + Send + Sync + 'static) -> std::io::Result<()> {
+    serve_answering(tx, wake, |_| None)
+}
+
+/// The questions an app answers where they arrive, on the channel's own thread for each
+/// connection ([`serve_answering`]): the answer line, or None for the app's frame to answer.
+pub type AnswerHere = dyn Fn(&Command) -> Option<String> + Send + Sync;
+
+/// [`serve`], with the questions `here` answers answered on the connection's own thread, at
+/// once, never waiting for the app to take them from `tx`: the app takes its commands on its
+/// window's frames, and before its first frame (seconds, as a slow computer starts it) a
+/// question waited past the channel's own wait and was answered `timeout`. The browser's quality
+/// menu's look-ups need no window (the app's videolookup.rs). Every other question, and every
+/// command, goes to `tx` as with [`serve`].
+pub fn serve_answering(
+    tx: Sender<Incoming>,
+    wake: impl Fn() + Send + Sync + 'static,
+    here: impl Fn(&Command) -> Option<String> + Send + Sync + 'static,
+) -> std::io::Result<()> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
     let port = listener.local_addr()?.port();
     let token = random_token();
@@ -736,7 +834,7 @@ pub fn serve(tx: Sender<Incoming>, wake: impl Fn() + Send + Sync + 'static) -> s
     }
     std::thread::Builder::new()
         .name("mdm-ipc".into())
-        .spawn(move || accept_loop(listener, token, tx, wake))?;
+        .spawn(move || accept_loop(listener, token, tx, wake, std::sync::Arc::new(here)))?;
     Ok(())
 }
 
@@ -784,6 +882,7 @@ fn accept_loop(
     token: String,
     tx: Sender<Incoming>,
     wake: impl Fn() + Send + Sync + 'static,
+    here: std::sync::Arc<AnswerHere>,
 ) {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
@@ -803,11 +902,11 @@ fn accept_loop(
             continue;
         }
         let (token, wake, tx, slot) = (token.clone(), wake.clone(), tx.clone(), in_flight.clone());
-        let delivered = delivered.clone();
+        let (delivered, here) = (delivered.clone(), here.clone());
         let spawned = std::thread::Builder::new()
             .name("mdm-ipc-conn".into())
             .spawn(move || {
-                handle(&conn, &token, &tx, &delivered, &*wake);
+                handle(&conn, &token, &tx, &delivered, &*wake, &*here);
                 slot.fetch_sub(1, Ordering::SeqCst);
             });
         if spawned.is_err() {
@@ -822,6 +921,7 @@ fn handle(
     tx: &Sender<Incoming>,
     delivered: &std::sync::Mutex<Delivered>,
     wake: &dyn Fn(),
+    here: &AnswerHere,
 ) {
     let line = match read_request(conn) {
         Ok(line) => line,
@@ -840,6 +940,12 @@ fn handle(
     let reply = match serde_json::from_str::<Envelope>(&line) {
         Ok(env) if same_secret(&env.token, token) => {
             if env.cmd.wants_reply() {
+                // One the app answers where it arrives (`serve_answering`): at once, whatever
+                // its window does (it may not have drawn its first frame yet).
+                if let Some(answer) = here(&env.cmd) {
+                    let _ = (&*conn).write_all(format!("{answer}\n").as_bytes());
+                    return;
+                }
                 // The app answers on its next frame (woken now); a stuck app means no answer.
                 // `timeout` therefore always means the app has the command and will act on it
                 // (the browser's host counts on that: a quality menu's choice is then `sent`);
@@ -1034,6 +1140,21 @@ pub const STARTUP: &str = "/startup";
 /// in the notification area with its main window hidden, without marking an OS session login.
 pub const FROM_HOST: &str = "/fromhost";
 
+/// `/show`'s window name, lowercased (names are case-insensitive), except a file's path after
+/// `import:` or `export:` (Export / Import settings, #1891), kept as typed: a Linux or macOS
+/// file system tells `Settings.json` from `settings.json`.
+fn show_name(w: &str) -> String {
+    let lower = w.to_ascii_lowercase();
+    // A path, or a new name (`torrent-files:rename:<name>`), keeps its case.
+    for mark in [":import:", ":export:", ":rename:"] {
+        if let Some(at) = lower.find(mark).map(|i| i + mark.len()) {
+            // ASCII lowercasing keeps every byte where it was: `at` is in both.
+            return format!("{}{}", &lower[..at], &w[at..]);
+        }
+    }
+    lower
+}
+
 /// Parse IDM's command line: `/d URL [/p dir] [/f name] [/a] [/n] [/q] [/s]` (case-insensitive;
 /// `-d` also accepted). Returns None when there is nothing to do.
 pub fn parse_args(args: &[String]) -> Option<Command> {
@@ -1053,7 +1174,7 @@ pub fn parse_args(args: &[String]) -> Option<Command> {
             "exit" => cmd.exit = true,
             "startup" => cmd.startup = true,
             "fromhost" => cmd.hidden = true,
-            "show" => cmd.show = it.next().map(|w| w.to_ascii_lowercase()),
+            "show" => cmd.show = it.next().map(|w| show_name(w)),
             // A bare magnet link or .torrent file (what Windows passes for an association).
             _ if a
                 .get(..7)
@@ -1099,6 +1220,32 @@ mod tests {
         assert!(parse_args(&["stray".into()]).is_none());
         let c = parse_args(&["/show".into(), "Options:Connection".into()]).unwrap();
         assert_eq!(c.show.as_deref(), Some("options:connection"));
+        // #1891: a settings file's path keeps its case; the window's name doesn't.
+        let c = parse_args(&[
+            "/show".into(),
+            "Options:Import:/home/Ann/MDM Settings.json".into(),
+        ])
+        .unwrap();
+        assert_eq!(
+            c.show.as_deref(),
+            Some("options:import:/home/Ann/MDM Settings.json")
+        );
+        let c = parse_args(&[
+            "/show".into(),
+            r"phone-settings:Transfer:IMPORT:C:\A\B.json".into(),
+        ])
+        .unwrap();
+        assert_eq!(
+            c.show.as_deref(),
+            Some(r"phone-settings:transfer:import:C:\A\B.json")
+        );
+        // #2738: a new name given to Rename keeps its case.
+        let c =
+            parse_args(&["/show".into(), "Torrent-Files:Rename:Bonus Material".into()]).unwrap();
+        assert_eq!(
+            c.show.as_deref(),
+            Some("torrent-files:rename:Bonus Material")
+        );
     }
 
     #[test]
@@ -1159,7 +1306,8 @@ mod tests {
         let port = l.local_addr().unwrap().port();
         let (tx, rx) = std::sync::mpsc::channel();
         let token = token.to_owned();
-        std::thread::spawn(move || accept_loop(l, token, tx, || {}));
+        let none = std::sync::Arc::new(|_: &Command| -> Option<String> { None });
+        std::thread::spawn(move || accept_loop(l, token, tx, || {}, none));
         (port, rx)
     }
 
@@ -1241,6 +1389,7 @@ mod tests {
                 address: "https://cdn.test/v/master.m3u8".into(),
                 title: Some("A talk".into()),
                 store_id: Some("firefox-container-1".into()),
+                silent: true,
             }),
             referer: Some("https://videos.test/watch".into()),
             private: true,
@@ -1257,6 +1406,7 @@ mod tests {
                 token: "abc".into(),
                 choice: 2,
                 store_id: None,
+                ..Default::default()
             }),
             startup: true,
             ..Default::default()
@@ -1300,6 +1450,7 @@ mod tests {
                 token: "abc".into(),
                 choice: 3,
                 store_id: Some("firefox-private".into()),
+                ..Default::default()
             })
         );
         let raw: Command =
@@ -1426,8 +1577,60 @@ mod tests {
         let port = l.local_addr().unwrap().port();
         let (tx, rx) = std::sync::mpsc::channel();
         let token = token.to_owned();
-        std::thread::spawn(move || accept_loop(l, token, tx, wake));
+        let none = std::sync::Arc::new(|_: &Command| -> Option<String> { None });
+        std::thread::spawn(move || accept_loop(l, token, tx, wake, none));
         (port, rx)
+    }
+
+    /// A question the app answers where it arrives (the browser's quality menu's look-up,
+    /// [`serve_answering`]) is answered at once while nothing takes commands from the app's queue
+    /// (an app starting, before its window's first frame): it waited for that frame before, and
+    /// was answered `timeout` (the browser's host then said `busy`). Any other question still
+    /// goes to the app's queue.
+    #[test]
+    fn a_question_answered_here_needs_no_frame() {
+        let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = l.local_addr().unwrap().port();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let here = std::sync::Arc::new(|cmd: &Command| {
+            cmd.video_lookup
+                .as_ref()
+                .map(|l| format!(r#"{{"state":"pending","token":"for {}"}}"#, l.address))
+        });
+        std::thread::spawn(move || accept_loop(l, "t".into(), tx, || {}, here));
+        let look = Command {
+            video_lookup: Some(VideoLookup {
+                address: "http://127.0.0.1:9/a.mp4".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        // Nothing reads `rx` meanwhile. (A deadline for a failure only.)
+        let answer = exchange_at(port, "t".into(), &look, None, Duration::from_secs(60));
+        assert_eq!(
+            answer.ok().as_deref(),
+            Some(r#"{"state":"pending","token":"for http://127.0.0.1:9/a.mp4"}"#)
+        );
+        assert!(rx.try_recv().is_err(), "not handed to the app");
+        // A wrong token is refused before anything is answered.
+        let denied = exchange_at(port, "x".into(), &look, None, Duration::from_secs(60));
+        assert_eq!(denied.ok().as_deref(), Some("denied"));
+        // Another question goes to the app's queue as before.
+        let ask = Command {
+            query: Some("list".into()),
+            ..Default::default()
+        };
+        let asking = std::thread::spawn(move || {
+            exchange_at(port, "t".into(), &ask, None, Duration::from_secs(60))
+        });
+        let inc = rx
+            .recv_timeout(Duration::from_secs(60))
+            .expect("handed over");
+        assert_eq!(inc.cmd.query.as_deref(), Some("list"));
+        let _ = inc.reply.expect("a question").send("answered".into());
+        // Its answer, or `timeout` on a machine too busy to hand it back within the channel's
+        // wait: either way the app had it.
+        let _ = asking.join().unwrap();
     }
 
     /// Every command the app was given so far (waiting a moment for the last ones).

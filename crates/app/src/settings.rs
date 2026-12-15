@@ -240,12 +240,14 @@ pub struct Settings {
     pub double_click_open: bool,
     /// Ask before deleting downloads ("Don't show this dialog again" clears it). Off, Delete only
     /// takes downloads off the list: deleting files from the disk always asks (#1563).
-    ///
-    /// Its "Also delete the files from disk" is never remembered: it starts unticked, or ticked
-    /// for one Shift+Delete. Lists before #1563 saved the last answer as `delete_files_too`,
-    /// which made every later delete (and, with this off, one never asked) take the finished
-    /// files too; that key is no longer read, and goes with the next save.
     pub confirm_delete: bool,
+    /// The last confirmed ordinary Delete of only unfinished desktop downloads (#2045).
+    /// The old `delete_files_too` key applied to finished files too and is never read (#1563).
+    pub delete_unfinished_files: bool,
+    /// Options → General (#2661): a finished file deleted with its download is deleted for good,
+    /// never sent to the Recycle Bin (the Trash). Off: it goes to the bin where its drive has
+    /// one. The delete question says which, either way.
+    pub delete_for_good: bool,
     /// The phone's delete sheet's last answer: the finished files go too (asked again each
     /// time; it only picks the choice shown first).
     pub phone_delete_files: bool,
@@ -280,6 +282,11 @@ pub struct Settings {
     /// View → Draw with (#89): OpenGL or Direct3D (Windows only), used from the next start.
     /// None: MDM's default (`renderer::DEFAULT`), which may change.
     pub renderer: Option<crate::renderer::Api>,
+    /// View → Draw with → Software (#2729): a software renderer draws from the next start (Mesa's
+    /// llvmpipe or Direct3D 12 on WARP on Windows, Vulkan on lavapipe on Linux), for a graphics
+    /// driver that draws MDM wrongly. Off by default; `renderer` is kept for when it's turned off.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub software_drawing: bool,
     /// View → Window system (Linux, in a Wayland session that also runs XWayland, #624): X11
     /// (XWayland) or Wayland, used from the next start, however MDM is started (its menu entry,
     /// the browser's helper, the session's autostart). None: MDM decides at each start
@@ -320,12 +327,30 @@ pub struct Settings {
     pub language_asked: bool,
     /// The video helpers (yt-dlp, ffmpeg) have been offered once, at a start (helpers.rs).
     pub helpers_asked: bool,
+    /// The installed desktop app has prepared its category folders (or tried once: a folder
+    /// that can't be made is reported once, not at every start). Adding a category schedules
+    /// another round. A settings file saved before this existed reads true: an update creates
+    /// no folders; only a first start, with no settings yet, does.
+    #[serde(default = "already_prepared")]
+    pub category_folders_initialized: bool,
     /// The browser extension is offered at each start until a browser has it, unless "Don't ask
     /// again" was pressed (extension.rs).
     pub extension_never_ask: bool,
     /// Mesa's software renderer was offered once, at a start drawn with Windows' WARP (#476,
     /// softgl.rs); View → Draw with offers it from then on.
     pub software_renderer_asked: bool,
+    /// Windows 7's copy on Windows 10 or later offered once to become the regular copy
+    /// (update.rs `offers_switch`, docs/windows-7.md); Help → Check for updates keeps updating it
+    /// to Windows 7's files after "Not now".
+    pub win7_switch_asked: bool,
+    /// The start's checks (#2544, startcheck.rs) whose window the user turned off with "Don't
+    /// show this again": their ids (selfcheck.rs `NEEDS`). Still checked and logged; not shown.
+    /// One found there again leaves the list: a new problem shows.
+    pub start_checks_off: Vec<String>,
+    /// What of MDM's is kept elsewhere because its own folder can't be written (#2544,
+    /// mdm_ipc::writable): the helpers' folder. Used again at the next start, forgotten once the
+    /// folder can be written again.
+    pub moved_places: Vec<mdm_ipc::writable::Moved>,
     /// General: offer to download (Download File Info) links of the listed file types copied
     /// to the clipboard. On by default: without the browser extension, copying a link is the
     /// quickest way in.
@@ -338,6 +363,10 @@ pub struct Settings {
     /// closing quits). On by default, for existing lists too, in every copy. Only where a tray
     /// shows MDM's icon.
     pub close_to_tray: bool,
+    /// General (macOS): "Hide the Dock icon when closing the main window": hidden to the menu
+    /// bar, MDM leaves the Dock too, while the menu bar shows its icon. Off by default (#1125:
+    /// the Dock icon is the way back when the menu bar's icon is hidden or off).
+    pub hide_dock_on_close: bool,
     /// General: "Show downloads when the notification area icon is clicked" (#1365): a click on
     /// the icon shows the downloads panel (traypanel.rs), a double click the window; unticked,
     /// the click shows the window again or hides it there, as before. Ticked for a new list; a
@@ -358,6 +387,12 @@ pub struct Settings {
     /// The first private-window download has come (#1581): the notice that says they are kept,
     /// and where to turn that off, was shown, once (`App::private_added`).
     pub private_notice_shown: bool,
+    /// General (#2434): "Keep statistics of downloads": each download that finishes, fails or is
+    /// removed before finishing adds a line to the statistics record (stats.rs), which the
+    /// Statistics window reads. On by default, and for a list saved before the option (the
+    /// record was always kept then); off, nothing is written, and what is kept stays until it is
+    /// deleted (the question that comes when it's turned off, or Reset statistics...).
+    pub stats_record: bool,
     /// General (#558): global keyboard shortcut to show or hide the main window (e.g. `Cmd+U`,
     /// `Shift+Cmd+M`, `Ctrl+Alt+D`); empty when none is set.
     #[serde(default)]
@@ -392,6 +427,10 @@ pub struct Settings {
     pub capture_min_kb: u64,
     /// Options → Regional: how dates and times are written.
     pub regional: crate::regional::Regional,
+    /// Options → Regional → "Show download speeds in bits per second" (#2674): every speed in
+    /// Kbit/s, Mbit/s or Gbit/s (as internet lines are sold) instead of KB/sec and MB/sec. Off
+    /// by default; sizes stay in bytes, and the Speed Limiter's limits are kept in KBytes/sec.
+    pub speed_bits: bool,
     /// Save to: a folder per category (category label → folder); missing = the default.
     pub category_dirs: Vec<(String, String)>,
     pub change_folder_on_last: bool,
@@ -416,11 +455,28 @@ pub struct Settings {
     /// taskbar, and doesn't take the focus. Only when `show_progress` is on; a list from before
     /// has neither it nor the choice: it opens normally.
     pub show_progress_minimized: bool,
+    /// The same dialog's "Stack download windows in a corner of the screen" (#3020): progress
+    /// and Download complete windows open in a stack in the bottom corner of the main window's
+    /// screen. Off, they open over the main window as before. On.
+    pub stack_download_windows: bool,
+    /// The progress window's details (connections, segments; a torrent's tabs) as Show / Hide
+    /// details last left them (#2759 in #2739): the next window opens so, after a restart too.
+    /// Shown.
+    pub progress_details: bool,
     pub only_add_to_queue: bool,
     pub start_immediately: bool,
     pub queue_panel_later: bool,
     pub queue_panel_batch: bool,
     pub ignore_mtime: bool,
+    /// Options → Downloads: "Exit MDM when all downloads finish" (#2487): once a download finishes
+    /// and nothing is left to download, MDM exits (torrents only sharing don't keep it open).
+    /// Off.
+    pub exit_when_all_done: bool,
+    /// Options → Connection: "Retries when a download fails" (#2694): a download that failed
+    /// for a reason that may pass (`mdm_engine::Error::transient`: the network, a busy or
+    /// unreachable server, a timeout) starts again this many times, a short wait apart, before
+    /// it is listed as failed; it keeps its place in its queue meanwhile. 0 (the default): off.
+    pub retry_failed: u32,
     /// "If a duplicate download link is added": 0 ask, 1 numbered name, 2 overwrite,
     /// 3 complete → show the complete dialog, else resume.
     pub duplicate_action: u8,
@@ -534,9 +590,28 @@ pub struct Settings {
     pub aria2_network: bool,
     /// Web pages of other sites may call it (AriaNg in a browser tab), with the secret.
     pub aria2_pages: bool,
-    /// Torrents keep sharing after they finish (D-018: off; a finished torrent stops, like any
-    /// download).
+    /// Torrents keep sharing after they finish (D-018, as changed in #2577: on, with guard
+    /// rails: a share ratio of 1.00, at most half the measured upload, never on a metered
+    /// connection). It applies once the person was asked ([`Self::shares_finished`]).
     pub torrent_keep_sharing: bool,
+    /// The question "Keep sharing?" was answered, or sharing was switched in Torrent settings
+    /// (#2577): until then a finished torrent waits, not shared, and the question comes up. False
+    /// in lists saved before it too, so everyone is asked once.
+    pub torrent_share_asked: bool,
+    /// Whether MDM asked about Windows Firewall (#1663, firewall.rs): answered Allow or Not now
+    /// (closed unanswered, it asks again at the next torrent). Torrent settings has the same
+    /// choice any time.
+    pub torrent_firewall_asked: bool,
+    /// Torrent settings → "Use at most half of my upload speed" (#2577): the upload of all
+    /// torrents together stays under half the connection's measured upload speed
+    /// (`crate::sharecap`). On by default; the person's own upload limit, when lower, wins.
+    pub torrent_upload_auto: bool,
+    /// The upload speeds measured, one per network (`crate::sharecap::Measured`), so a known
+    /// network isn't measured again for a day.
+    pub torrent_upload_measured: Vec<crate::sharecap::Measured>,
+    /// Torrent settings → "Pause sharing on metered connections" (#2577): mobile data, a phone's
+    /// hotspot, a Wi-Fi marked as metered (on a phone: anything but Wi-Fi). On by default.
+    pub torrent_metered_pause: bool,
     /// Torrent settings' "Open magnet links and .torrent files with Mister Download Manager":
     /// the system opens them with MDM (D-018: opt-in, current user), and the browser hands a
     /// .torrent download over (#1058: off, it stays with the browser for the user's own torrent
@@ -550,6 +625,17 @@ pub struct Settings {
     /// says nothing (`settle_torrent_handler`).
     #[serde(rename = "torrent_associations", skip_serializing)]
     pub torrent_associations_before: bool,
+    /// Torrent settings → "Save .torrent links as a normal download" (#1958): off by default.
+    /// On, `http` and `https` links to `.torrent` files from the browser or Add URL download as
+    /// normal files instead of opening Add torrent; magnet links and local `.torrent` files stay
+    /// in Add torrent.
+    pub torrent_save_file: bool,
+    /// Torrent settings → "Leave magnet links to another program" (#2669): off by default. On,
+    /// the browser add-on leaves magnet links to the browser (`CaptureRules::takes_magnets`,
+    /// which reads it under the same name) and MDM stops being what the system opens them with
+    /// (`win32::set_torrent_handlers` / `unix::set_torrent_handlers`); .torrent files stay as
+    /// the switch above has them, as when TORRENT is taken out of File types.
+    pub torrent_no_magnets: bool,
     /// Torrent settings → Network (#40, `torrent_config`): accept incoming connections, map
     /// the port with the router's UPnP, a fixed port (0: any, picked at each start), the DHT,
     /// finding peers on the local network.
@@ -575,19 +661,42 @@ pub struct Settings {
     /// Torrent settings → user's own trackers (#1959): empty by default, added to every new
     /// public torrent (never to private torrents).
     pub torrent_extra_trackers: Vec<String>,
+    /// Torrent settings → "Watch this folder for .torrent files" (#2738): empty (the default):
+    /// none. Each .torrent new there is added (`torrentwatch.rs`).
+    pub torrent_watch_dir: String,
+    /// … "Add them without asking": straight to the Torrents folder, started, instead of Add
+    /// torrent for each (off by default).
+    pub torrent_watch_quiet: bool,
+    /// Torrent settings → Banned peers (#2738): addresses torrents never connect to (a peer
+    /// banned from a torrent's Peers tab lands here); empty by default.
+    pub torrent_banned: Vec<String>,
+    /// Add torrent → Excluded names (#2696, #2738): file names a torrent's files are matched
+    /// against (`*.lnk`, `*.exe`), one a line; those start unticked, and RSS rules leave them
+    /// out. Empty by default.
+    pub torrent_excluded: Vec<String>,
+    /// Add torrent's "Create a folder for this torrent" (#2700, #2738), as it was last left for
+    /// a torrent of several files: on by default; off, the next ones go straight into Save to.
+    pub torrent_create_folder: bool,
     /// Stop the torrent engine when no torrent runs (it stops listening; new settings apply).
     pub torrent_stop_idle: bool,
     /// Torrent settings → "Limit uploading to [n] KBytes/sec" for all torrents together (#39;
     /// off by default: a torrent's own limit, in its progress window, still applies).
     pub torrent_upload_on: bool,
     pub torrent_upload_kb: u64,
-    /// Torrent settings → seeding limits (#39), both off by default (D-018: sharing is the
-    /// user's choice): stop sharing a finished torrent at a share ratio (in hundredths: 200 is
-    /// 2.00), or after so many minutes of sharing.
+    /// Torrent settings → seeding limits (#39): stop sharing a finished torrent at a share ratio
+    /// (in hundredths: 100 is 1.00; on at 1.00 by default since #2577), or after so many minutes
+    /// of sharing (off by default). Lists saved before keep their own.
     pub torrent_stop_ratio_on: bool,
     pub torrent_stop_ratio: u32,
     pub torrent_stop_minutes_on: bool,
     pub torrent_stop_minutes: u32,
+    /// Torrent settings → stop sharing once so many other peers have the whole torrent (#2746:
+    /// the swarm can live without this computer then; off by default, 2 when turned on).
+    pub torrent_stop_seeds_on: bool,
+    pub torrent_stop_seeds: u32,
+    /// Torrent settings → Encryption (#2654): peer connections encrypted when the peer can
+    /// (Prefer, the default), always (Require: plain peers refused) or never (Off).
+    pub torrent_encryption: mdm_torrent::Encryption,
     /// Help: look for a newer release once a week (D-020; its switch is in Check for updates:
     /// Options → General has no free row in IDM's layout).
     pub update_check: bool,
@@ -601,6 +710,12 @@ pub struct Settings {
     /// Tasks → Show drop target: shown, and where (screen, logical points).
     pub drop_target: bool,
     pub drop_target_pos: Option<(i32, i32)>,
+    /// Mini mode (#2689, View → Mini mode, the tray icon's menu): shown (again at the next start),
+    /// where and how big (x, y, width, height: screen, logical points), and on top of other
+    /// windows (its menu's Stay on top; on at first).
+    pub mini_mode: bool,
+    pub mini_mode_rect: Option<[i32; 4]>,
+    pub mini_mode_on_top: bool,
     /// Download video from a page: the subtitles last chosen (#68), offered again for the
     /// next video when it has that language (none at first).
     pub video_subs: mdm_tools::video::Subs,
@@ -613,6 +728,14 @@ pub struct Settings {
     /// Download video from a page → the video's thumbnail as an audio file's cover (#1962, with
     /// ffmpeg). On; a settings file from before has none: on.
     pub video_cover: bool,
+    /// Download video from a page → the file a video is saved in (#2667): the last one chosen,
+    /// MP4 or MKV, offered again for the next video and a playlist, and used by the browser's
+    /// quality menu. MP4; a settings file from before has none: MP4.
+    pub video_container: mdm_tools::video::Container,
+    /// Download video from a page → a playlist's File names (#2653): the template its videos
+    /// were last named with. `{title}`, the title alone as before templates; a settings file
+    /// from before has none: that.
+    pub playlist_name_template: String,
     /// Options → Regional → the sound language videos come in when they have several (#1961:
     /// dubbed ones), for every video and playlist: a language's code (`de`, `pt-BR`); empty, the
     /// default, for each video's original.
@@ -620,9 +743,13 @@ pub struct Settings {
     /// Options → Sites Logins → Cookies for video sites (#229): the browser whose cookies
     /// yt-dlp reads on this computer when the extension passed none (yt-dlp's name: `firefox`,
     /// `chrome`...; empty: off, the default), and its profile (a name or a folder; empty: the
-    /// browser's last used). A settings file from before has neither: off.
+    /// browser's last used). A settings file from before has neither: off. `file` (#2691): the
+    /// cookie file `video_cookies_file` names instead (an older MDM reads it as off).
     pub video_cookies: String,
     pub video_cookies_profile: String,
+    /// Options → Sites Logins → Cookies for video sites → From a file (#2691): the person's own
+    /// cookie file (Netscape `cookies.txt` or a JSON export), only ever read. Empty: none.
+    pub video_cookies_file: String,
     /// Options → Sites Logins → Use my yt-dlp config file: yt-dlp also reads its own config
     /// file, and MDM's arguments still win over it. Off; a settings file from before has none:
     /// off.
@@ -630,6 +757,8 @@ pub struct Settings {
     /// Options → Archives (#37): extract an archive when its download completes (a Link grabber
     /// package says so itself). Off, as a browser leaves archives alone.
     pub extract_auto: bool,
+    /// Skip the missing 7-Zip reminder after automatic extraction. Manual Extract still explains the failure.
+    pub hide_auto_7zip_notice: bool,
     /// Then move the archive (every volume of it) to the Recycle Bin (the Trash). Off.
     pub extract_delete: bool,
     /// Extract in place with HatchZip when it is installed: the archive is removed while its
@@ -654,6 +783,34 @@ pub struct Settings {
     pub grabber_check: bool,
     /// Link grabber: web pages hidden (IDM's "Hide HTML files"). On.
     pub grabber_hide_pages: bool,
+    /// Add URL's "Add the page's files instead of the page" (`crate::pagefiles`), as it was
+    /// last left: a web page's address is read and its files listed in Link grabber to pick
+    /// from. Off.
+    pub add_url_page_files: bool,
+    /// Link grabber's window as the user last sized it (#714): its client, width and height in
+    /// the layout's points (the same at any interface size). None: its least size.
+    pub grabber_size: Option<[u32; 2]>,
+    /// Link grabber's Queue row (#2678): the queue (by name) its downloads went to last time;
+    /// None, or a queue no longer there: the main download queue.
+    pub grabber_queue: Option<String>,
+    /// The Scheduler's window as the user last sized it: its client, width and height in the
+    /// layout's points. None: IDM's.
+    pub scheduler_size: Option<[u32; 2]>,
+    /// The tables' column widths as the user left them (#3000; columns.rs): each table's name
+    /// and its widths in the layout's points. A table not listed has its defaults.
+    pub column_widths: Vec<(String, Vec<u32>)>,
+    /// Download File Info's width as the user last left it (#2488): its client's, in the layout's
+    /// points. None: its least (IDM's). Read only while `file_info_sizes` has no size (the
+    /// settings of a version before it).
+    pub file_info_width: Option<u32>,
+    /// Download File Info's size as the user last left it (#2488), for each display scale it
+    /// was left at (its percentage: 150 for 150 %): its client's width and height in the
+    /// layout's points. A scale with none takes the nearest one's.
+    pub file_info_sizes: Vec<(u32, [u32; 2])>,
+    /// Download video's window as the user last left it (#2848): its client's width and how much
+    /// taller than its least it was, in the layout's points (its least height changes with the
+    /// rows a video shows). None: its least.
+    pub video_size: Option<[u32; 2]>,
     /// Link grabber (#1774): how many levels of subfolders an FTP folder or a web server's
     /// listing ("Index of") given to it is read into, 0 for the folder's own files only (at most
     /// `mdm_engine::folder::MAX_DEPTH`). 3.
@@ -666,6 +823,25 @@ pub struct Settings {
     pub cnl_on: bool,
     /// Click'n'Load: the sites asked about, each allowed (true) or blocked, by host.
     pub cnl_sites: Vec<(String, bool)>,
+    /// Settings this version doesn't know, as they were read (#1891): a newer MDM's, from its
+    /// list or from imported settings (settingsio.rs). Written back as they came, so they are
+    /// there once MDM is updated, and an older copy opening a newer list doesn't drop them.
+    /// Names no MDM reads any more ([`RETIRED`]) are dropped as they're read.
+    #[serde(flatten, deserialize_with = "without_retired")]
+    pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+/// Setting names no MDM reads any more (each says so where it was replaced): read into nothing,
+/// so the next save drops them and an import never carries them.
+pub const RETIRED: &[&str] = &["delete_files_too", "keep_private_downloads", "ftp_pasv"];
+
+fn without_retired<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<serde_json::Map<String, serde_json::Value>, D::Error> {
+    let mut extra =
+        <serde_json::Map<String, serde_json::Value> as serde::Deserialize>::deserialize(d)?;
+    extra.retain(|k, _| !RETIRED.contains(&k.as_str()));
+    Ok(extra)
 }
 
 /// Options → File types defaults (IDM 6.42), shared with the browser host (mdm_ipc::capture).
@@ -699,6 +875,11 @@ impl Settings {
     }
 }
 
+/// `category_folders_initialized` of a settings file that doesn't have it: an earlier version's.
+pub(crate) fn already_prepared() -> bool {
+    true
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -715,6 +896,8 @@ impl Default for Settings {
             hold_popups: true,
             double_click_open: false,
             confirm_delete: true,
+            delete_unfinished_files: false,
+            delete_for_good: false,
             phone_delete_files: false,
             categories_width: 143,
             window: None,
@@ -731,6 +914,7 @@ impl Default for Settings {
             interface: "calm".into(),
             calm_mini: false,
             renderer: None,
+            software_drawing: false,
             window_system: None,
             interface_size: 100,
             interface_font: None,
@@ -744,14 +928,20 @@ impl Default for Settings {
             language: None,
             language_asked: false,
             helpers_asked: false,
+            category_folders_initialized: false,
             extension_never_ask: false,
             software_renderer_asked: false,
+            win7_switch_asked: false,
+            start_checks_off: Vec::new(),
+            moved_places: Vec::new(),
             clipboard_autostart: true,
             minimize_to_tray: true,
             tray_panel: true,
             close_to_tray: true,
+            hide_dock_on_close: false,
             keep_private_downloads: true,
             private_notice_shown: false,
+            stats_record: true,
             show_hide_hotkey: String::new(),
             mv2_extensions: true,
             advanced_integration: true,
@@ -767,6 +957,7 @@ impl Default for Settings {
             capture_opened: true,
             capture_min_kb: 0,
             regional: crate::regional::Regional::default(),
+            speed_bits: false,
             category_dirs: Vec::new(),
             change_folder_on_last: true,
             one_folder: false,
@@ -777,11 +968,15 @@ impl Default for Settings {
             show_start_dialog: true,
             show_progress: true,
             show_progress_minimized: false,
+            stack_download_windows: true,
+            progress_details: true,
             only_add_to_queue: false,
             start_immediately: true,
             queue_panel_later: true,
             queue_panel_batch: true,
             ignore_mtime: false,
+            exit_when_all_done: false,
+            retry_failed: 0,
             duplicate_action: 0,
             user_agent: String::new(),
             conn_exceptions: Vec::new(),
@@ -824,9 +1019,16 @@ impl Default for Settings {
             aria2_token: String::new(),
             aria2_network: false,
             aria2_pages: false,
-            torrent_keep_sharing: false,
+            torrent_keep_sharing: true,
+            torrent_share_asked: false,
+            torrent_firewall_asked: false,
+            torrent_upload_auto: true,
+            torrent_upload_measured: Vec::new(),
+            torrent_metered_pause: true,
             torrent_associations: None,
             torrent_associations_before: false,
+            torrent_save_file: false,
+            torrent_no_magnets: false,
             torrent_incoming: true,
             torrent_upnp: true,
             torrent_port: 0,
@@ -838,28 +1040,43 @@ impl Default for Settings {
             torrent_public_trackers: false,
             torrent_public_trackers_url: String::new(),
             torrent_extra_trackers: Vec::new(),
+            torrent_watch_dir: String::new(),
+            torrent_watch_quiet: false,
+            torrent_banned: Vec::new(),
+            torrent_excluded: Vec::new(),
+            torrent_create_folder: true,
             torrent_stop_idle: true,
             torrent_upload_on: false,
             torrent_upload_kb: 100,
-            torrent_stop_ratio_on: false,
-            torrent_stop_ratio: 200,
+            torrent_stop_ratio_on: true,
+            torrent_stop_ratio: 100,
             torrent_stop_minutes_on: false,
             torrent_stop_minutes: 1440,
+            torrent_stop_seeds_on: false,
+            torrent_stop_seeds: 2,
+            torrent_encryption: mdm_torrent::Encryption::Prefer,
             update_check: true,
             update_checked: 0,
             custom_categories: Vec::new(),
             builtin_categories: Vec::new(),
             drop_target: false,
             drop_target_pos: None,
+            mini_mode: false,
+            mini_mode_rect: None,
+            mini_mode_on_top: true,
             video_subs: Default::default(),
             video_chapters: true,
             video_split_chapters: false,
             video_cover: true,
+            video_container: Default::default(),
+            playlist_name_template: mdm_tools::playlist::TEMPLATE.into(),
             video_sound_language: String::new(),
             video_cookies: String::new(),
             video_cookies_profile: String::new(),
+            video_cookies_file: String::new(),
             ytdlp_config: false,
             extract_auto: false,
+            hide_auto_7zip_notice: false,
             extract_delete: false,
             extract_in_place: false,
             seven_zip_path: String::new(),
@@ -868,10 +1085,51 @@ impl Default for Settings {
             test_archives_gb: 4,
             grabber_check: true,
             grabber_hide_pages: true,
+            add_url_page_files: false,
+            grabber_size: None,
+            grabber_queue: None,
+            scheduler_size: None,
+            column_widths: Vec::new(),
+            file_info_width: None,
+            file_info_sizes: Vec::new(),
+            video_size: None,
             grabber_depth: 3,
             grabber_types: String::new(),
             cnl_on: false,
             cnl_sites: Vec::new(),
+            extra: serde_json::Map::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// Download File Info's size for a display scale of `scale` % (#2488): the one left at that
+    /// scale, else at the nearest scale, else the width an earlier version kept (its least
+    /// height). None: its least size. The window still opens no larger than the screen.
+    pub fn file_info_size(&self, scale: u32) -> Option<[u32; 2]> {
+        self.file_info_sizes
+            .iter()
+            .min_by_key(|(s, _)| s.abs_diff(scale))
+            .map(|(_, size)| *size)
+            .or_else(|| self.file_info_width.map(|w| [w, 0]))
+    }
+
+    /// Keeps `size` as Download File Info's at `scale` %; true when it changed (to save).
+    pub fn keep_file_info_size(&mut self, scale: u32, size: [u32; 2]) -> bool {
+        match self.file_info_sizes.iter_mut().find(|(s, _)| *s == scale) {
+            Some((_, kept)) if *kept == size => false,
+            Some((_, kept)) => {
+                *kept = size;
+                true
+            }
+            None => {
+                self.file_info_sizes.push((scale, size));
+                // A few scales at most (one per screen and interface size used): the oldest go.
+                if self.file_info_sizes.len() > 8 {
+                    self.file_info_sizes.remove(0);
+                }
+                true
+            }
         }
     }
 }
@@ -1054,6 +1312,9 @@ pub(crate) fn fnv(s: &str) -> u64 {
 /// The most entries a drop list keeps.
 pub const HISTORY: usize = 20;
 
+/// [`Settings::video_cookies`]' value for Cookies for video sites → From a file (#2691).
+pub const VIDEO_COOKIES_FILE: &str = "file";
+
 /// Put `value` first in a drop list's history: once, newest first, at most `HISTORY`.
 pub fn remember(list: &mut Vec<String>, value: &str) {
     let value = value.trim();
@@ -1109,6 +1370,46 @@ impl Settings {
         downloads: &std::path::Path,
     ) -> std::path::PathBuf {
         crate::model::category_folder(cat, downloads, &self.category_dirs)
+    }
+
+    /// Every active category's own folder, including custom categories and saved overrides.
+    /// The one-folder download preference doesn't change a category's configured folder.
+    pub fn category_folders(&self, downloads: &std::path::Path) -> Vec<std::path::PathBuf> {
+        std::iter::once(crate::model::Category::General)
+            .chain(crate::model::Category::BUILT_IN)
+            .filter(|cat| {
+                !self
+                    .builtin_categories
+                    .iter()
+                    .any(|e| e.category == *cat && e.deleted)
+            })
+            .map(|cat| self.category_dir(cat, downloads))
+            .chain(self.custom_categories.iter().map(|c| {
+                c.folder
+                    .as_ref()
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| {
+                        crate::model::default_downloads(downloads, &self.category_dirs)
+                            .join(mdm_engine::naming::sanitize(&c.name))
+                    })
+            }))
+            .collect()
+    }
+
+    /// Only committed settings count: Options may publish a draft to preview its categories.
+    pub fn categories_added_since(&self, before: &Self) -> bool {
+        self.custom_categories.iter().any(|c| {
+            !before
+                .custom_categories
+                .iter()
+                .any(|old| old.id == c.id && old.name == c.name)
+        }) || before.builtin_categories.iter().any(|old| {
+            old.deleted
+                && !self
+                    .builtin_categories
+                    .iter()
+                    .any(|e| e.category == old.category && e.deleted)
+        })
     }
 
     /// The folder a new download of this category goes to: its category's, or General's for
@@ -1182,6 +1483,15 @@ impl Settings {
         Some(url.as_str().trim_end_matches('/').to_owned())
     }
 
+    /// The peers banned by hand (Torrent settings → Banned peers), as addresses; a line that
+    /// isn't one is left out.
+    pub fn banned_peers(&self) -> Vec<std::net::IpAddr> {
+        self.torrent_banned
+            .iter()
+            .filter_map(|a| a.trim().parse().ok())
+            .collect()
+    }
+
     /// The public tracker list's address (#1776): the one given, else the default list.
     pub fn public_trackers_list(&self) -> &str {
         match self.torrent_public_trackers_url.trim() {
@@ -1210,8 +1520,24 @@ impl Settings {
             lsd: self.torrent_lsd,
             proxy,
             blocklist,
+            banned: self.banned_peers(),
             // The chosen network adapter (#35, #143); the session takes it again when it starts.
             bind: crate::torrents::route_bind(&own_route()).ok().flatten(),
+            // An off-screen test copy listens on loopback only (its test peers are there): a
+            // listener on every address makes Windows Firewall ask about each test build.
+            listen_ip: crate::offscreen()
+                .then_some(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)),
+            // This crate's own tests run on a computer someone is using (`crate::hands_off`): a
+            // session one of them starts (a finished torrent seeding again, Add torrent's look at
+            // a magnet) stays on loopback, without the DHT, local discovery or trackers. On every
+            // address, it made Windows Firewall ask about each test build.
+            offline: cfg!(test),
+            // An off-screen test copy's local swarm (`MDM_LAB_PEERS`), for magnet links' look-ups
+            // too (#2676's checks); empty in every other copy.
+            lab_peers: crate::torrents::lab_peers(),
+            encryption: self.torrent_encryption,
+            // An off-screen test copy fetches from web seeds on loopback too (its test server).
+            local_web_seeds: crate::offscreen(),
             ..mdm_torrent::Config::new(state_dir)
         })
     }
@@ -1449,7 +1775,18 @@ impl Settings {
             secs: self
                 .torrent_stop_minutes_on
                 .then(|| u64::from(self.torrent_stop_minutes.max(1)) * 60),
+            idle_secs: None,
+            seeds: self
+                .torrent_stop_seeds_on
+                .then(|| self.torrent_stop_seeds.max(1)),
         }
+    }
+
+    /// Finished torrents go on sharing by themselves: "Keep sharing" is on and the person was
+    /// asked (#2577), or chose it in Torrent settings. Until then a finished torrent waits for the
+    /// answer, not shared.
+    pub fn shares_finished(&self) -> bool {
+        self.torrent_keep_sharing && self.torrent_share_asked
     }
 
     /// Torrent settings' upload limit for all torrents together, bytes/s (None: off).
@@ -1612,6 +1949,14 @@ impl Settings {
     pub fn video_cookies(&self) -> Option<mdm_tools::proc::BrowserCookies> {
         mdm_tools::proc::BrowserCookies::new(&self.video_cookies, &self.video_cookies_profile)
     }
+
+    /// Options → Sites Logins → Cookies for video sites → From a file (#2691): the file, when
+    /// that is the choice and one is named.
+    pub fn video_cookies_file(&self) -> Option<std::path::PathBuf> {
+        let file = self.video_cookies_file.trim();
+        (self.video_cookies == VIDEO_COOKIES_FILE && !file.is_empty())
+            .then(|| std::path::PathBuf::from(file))
+    }
 }
 
 /// Keep every yt-dlp run on Options' cookies for video sites (cheap when they didn't change)
@@ -1619,7 +1964,10 @@ impl Settings {
 /// sound on its cover (#1962), and the sound language chosen in Options (#1961).
 pub fn share_video_settings(s: &Settings) {
     mdm_tools::proc::set_browser_cookies(s.video_cookies());
+    mdm_tools::cookiefile::set_chosen(s.video_cookies_file());
     mdm_tools::proc::set_user_config(s.ytdlp_config);
+    // The browsers' User-Agent list and the sites' own, kept in the tools folder (#2559).
+    mdm_tools::agents::use_tools_folder();
     mdm_tools::video::set_chapters(s.video_chapters);
     mdm_tools::video::set_split_chapters(s.video_split_chapters);
     mdm_tools::video::set_cover(s.video_cover);
@@ -1683,6 +2031,7 @@ impl Settings {
                 upnp: self.torrent_upnp,
                 listen: self.torrent_incoming,
                 utp: self.torrent_utp,
+                encryption: self.torrent_encryption,
             },
             // The same switch, address and cache as the app's (#1776).
             public_trackers: self
@@ -1749,6 +2098,74 @@ pub fn own_net() -> mdm_engine::Options {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// #2488: Download File Info's size kept for each display scale; a scale with none takes
+    /// the nearest one's; an earlier version's width alone is read until a size is kept.
+    #[test]
+    fn file_info_size_is_kept_per_scale() {
+        use super::Settings;
+        let old: Settings = serde_json::from_str(r#"{"file_info_width":700}"#).unwrap();
+        assert_eq!(old.file_info_size(100), Some([700, 0]));
+        let mut s = Settings::default();
+        assert_eq!(s.file_info_size(100), None);
+        assert!(s.keep_file_info_size(100, [800, 300]));
+        assert!(
+            !s.keep_file_info_size(100, [800, 300]),
+            "the same size: nothing to save"
+        );
+        assert!(s.keep_file_info_size(150, [640, 280]));
+        assert_eq!(s.file_info_size(100), Some([800, 300]));
+        assert_eq!(s.file_info_size(150), Some([640, 280]));
+        assert_eq!(
+            s.file_info_size(125),
+            Some([800, 300]),
+            "the nearest scale's"
+        );
+        assert_eq!(s.file_info_size(175), Some([640, 280]));
+        assert!(s.keep_file_info_size(150, [700, 280]));
+        assert_eq!(s.file_info_size(150), Some([700, 280]));
+        assert_eq!(s.file_info_sizes.len(), 2);
+        // A few scales at most.
+        for scale in 200..220 {
+            s.keep_file_info_size(scale, [1, 1]);
+        }
+        assert_eq!(s.file_info_sizes.len(), 8);
+    }
+
+    /// View → Draw with → Software (#2729): off in older settings and by default, written only
+    /// when on (so a settings file without it reads the same in older versions), kept when on.
+    #[test]
+    fn software_drawing_is_off_unless_chosen() {
+        use super::Settings;
+        let old: Settings = serde_json::from_str(r#"{"renderer":"opengl"}"#).unwrap();
+        assert!(!old.software_drawing);
+        assert!(!Settings::default().software_drawing);
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!json.contains("software_drawing"), "{json}");
+        let on = Settings {
+            software_drawing: true,
+            ..Settings::default()
+        };
+        let json = serde_json::to_string(&on).unwrap();
+        assert!(json.contains(r#""software_drawing":true"#), "{json}");
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert!(back.software_drawing);
+        assert_eq!(back.renderer, on.renderer);
+    }
+
+    #[test]
+    fn older_preferences_keep_the_dock_visible() {
+        use super::Settings;
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!old.hide_dock_on_close);
+        let custom: Settings = serde_json::from_value(serde_json::json!({
+            "hide_dock_on_close": true
+        }))
+        .unwrap();
+        assert!(custom.hide_dock_on_close);
+        let saved = serde_json::to_value(&custom).unwrap();
+        assert_eq!(custom, serde_json::from_value(saved).unwrap());
+    }
 
     /// #1776: the public tracker list is off by default, its address the default list's; the
     /// default list is saved as none given, another address as typed (trimmed).
@@ -1829,6 +2246,23 @@ mod tests {
         };
         let again: Settings = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
         assert!(again.show_progress && again.show_progress_minimized);
+    }
+
+    /// #3020: download windows stack in a corner unless turned off; a settings file from before
+    /// has no word on it (on), and off is saved as off.
+    #[test]
+    fn download_windows_stack_until_turned_off() {
+        use super::Settings;
+        assert!(Settings::default().stack_download_windows);
+        let old: Settings =
+            serde_json::from_value(serde_json::json!({ "show_progress": true })).unwrap();
+        assert!(old.stack_download_windows);
+        let s = Settings {
+            stack_download_windows: false,
+            ..Settings::default()
+        };
+        let again: Settings = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+        assert!(!again.stack_download_windows);
     }
 
     /// #668: the User-Agent for links added by hand is the default browser's unless one is set.
@@ -2017,6 +2451,25 @@ mod tests {
         }
     }
 
+    /// #2434: the statistics record is on in a new list and in one saved before the option;
+    /// turned off, it stays off after a restart (a save and a read).
+    #[test]
+    fn the_statistics_record_option_survives_a_restart() {
+        use super::Settings;
+        assert!(Settings::default().stats_record, "a new list: on");
+        let old: Settings = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert!(old.stats_record, "a list saved before it: on, as it was");
+        for on in [true, false] {
+            let s = Settings {
+                stats_record: on,
+                ..Settings::default()
+            };
+            let again: Settings =
+                serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+            assert_eq!(again.stats_record, on);
+        }
+    }
+
     /// #1773: pop-ups wait during a full-screen app, in a new list and in one saved before the
     /// switch; turned off, it stays off across a save.
     #[test]
@@ -2159,6 +2612,11 @@ mod tests {
             (c.port, c.listen, c.dht, c.lsd),
             (Some(51413), true, true, true)
         );
+        // Torrent settings as they are, but a test's session never leaves this computer.
+        assert!(
+            c.offline,
+            "a test's torrent session listens on loopback only"
+        );
     }
 
     /// #1058: the browser integration (the native host, mdm_ipc::capture::CaptureRules) reads
@@ -2187,6 +2645,17 @@ mod tests {
             assert_eq!(r.takes_torrents(), on);
             assert_eq!(r.capture_min_kb, 7);
         }
+        let save_file = Settings {
+            torrent_associations: Some(false),
+            torrent_save_file: true,
+            ..Settings::default()
+        };
+        let r = read(&save_file);
+        assert_eq!(r.torrent_handler, Some(false));
+        assert!(r.torrent_save_file);
+        assert!(r.takes_torrents());
+        // Magnet links stay with the user's own torrent program (#1958).
+        assert!(!r.takes_magnets());
     }
 
     /// #1616: "No proxy/socks" chosen on purpose is told apart from the untouched default: only
@@ -3070,5 +3539,45 @@ pub(crate) mod sealed {
             let merged = Settings::merge_changes(&live, &from, &to);
             assert!(merged.allowed_certs.is_empty());
         }
+    }
+
+    /// #2577: sharing after a torrent finishes is on, with its guard rails, for a new list; a
+    /// list saved before keeps its own switches; and everyone is asked once, sharing nothing by
+    /// itself until then.
+    #[test]
+    fn sharing_defaults_and_everyone_asked_once() {
+        let new = crate::settings::Settings::default();
+        assert!(new.torrent_keep_sharing);
+        assert!(new.torrent_stop_ratio_on);
+        assert_eq!(new.torrent_stop_ratio, 100);
+        assert_eq!(new.sharing_limits().ratio, Some(1.0));
+        assert!(new.torrent_upload_auto && new.torrent_metered_pause);
+        assert!(!new.torrent_share_asked);
+        assert!(!new.shares_finished(), "not shared before the answer");
+
+        // A list from before #2577, sharing off (its default then): kept so, asked too.
+        let old: crate::settings::Settings = serde_json::from_str(
+            r#"{"torrent_keep_sharing": false, "torrent_stop_ratio_on": false, "torrent_stop_ratio": 200}"#,
+        )
+        .unwrap();
+        assert!(!old.torrent_keep_sharing && !old.torrent_stop_ratio_on);
+        assert_eq!(old.torrent_stop_ratio, 200);
+        assert!(!old.torrent_share_asked, "asked once too");
+        assert!(
+            old.torrent_upload_auto && old.torrent_metered_pause,
+            "the guard rails apply"
+        );
+        // One that had it on: kept on, but not shared until the answer.
+        let on: crate::settings::Settings =
+            serde_json::from_str(r#"{"torrent_keep_sharing": true}"#).unwrap();
+        assert!(on.torrent_keep_sharing && !on.shares_finished());
+
+        // Answered: saved and read back, never asked again.
+        let mut yes = old.clone();
+        yes.torrent_keep_sharing = true;
+        yes.torrent_share_asked = true;
+        let again: crate::settings::Settings =
+            serde_json::from_str(&serde_json::to_string(&yes).unwrap()).unwrap();
+        assert!(again.torrent_share_asked && again.shares_finished());
     }
 }

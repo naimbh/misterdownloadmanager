@@ -196,18 +196,27 @@ const KNOWN: &[&str] = &[
 ];
 
 /// The units the page writes sizes and speeds with (context "unit"; key `unit:<template>`).
-const UNITS: &[&str] = &["{n} KB", "{n} MB", "{n} GB", "{n} KB/sec", "{n} MB/sec"];
+const UNITS: &[&str] = &[
+    "{n} KB",
+    "{n} MB",
+    "{n} GB",
+    "{n} KB/sec",
+    "{n} MB/sec",
+    "{n} Kbit/s",
+    "{n} Mbit/s",
+    "{n} Gbit/s",
+];
 
 /// The page's texts in the first of `langs` (the browser's languages, most wanted first) that
 /// MDM speaks; else in MDM's own language.
 pub fn page_texts(langs: &str) -> mdm_remote::PageTexts {
-    let i = crate::i18n::i18n();
     let lang = langs
         .split(',')
         .map(|t| t.split(';').next().unwrap_or("").trim())
         .filter(|t| !t.is_empty())
-        .find_map(|t| i.match_tag(t))
+        .find_map(|t| crate::i18n::i18n().match_tag(t))
         .unwrap_or_else(crate::i18n::lang);
+    let i = crate::i18n::i18n_with(lang);
     let mut texts = std::collections::BTreeMap::new();
     for s in PAGE.iter().chain(KNOWN) {
         texts.insert((*s).to_owned(), i.t(lang, s).to_owned());
@@ -215,6 +224,11 @@ pub fn page_texts(langs: &str) -> mdm_remote::PageTexts {
     for u in UNITS {
         texts.insert(format!("unit:{u}"), i.tc(lang, "unit", u).to_owned());
     }
+    // Not a text: whether the page writes speeds in bits (Options → Regional, #2674).
+    texts.insert(
+        "speed_bits".to_owned(),
+        if crate::model::speed_bits() { "1" } else { "0" }.to_owned(),
+    );
     mdm_remote::PageTexts {
         lang: i.code(lang).to_owned(),
         rtl: i.rtl(lang),
@@ -290,6 +304,9 @@ pub struct Lookup {
     pub category: Option<Category>,
     /// The queue it waits in (by index), or None to start now.
     pub queue: Option<usize>,
+    /// Started as soon as its files are known even with a queue (Link grabber's Start, #2678):
+    /// it starts and is that queue's member.
+    pub start: bool,
     pub from_magnet: bool,
     /// The folder its own folder goes in (Link grabber's package's), else its category's.
     pub dir: Option<std::path::PathBuf>,

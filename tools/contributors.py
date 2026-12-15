@@ -43,6 +43,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "release"))
+import version as mdm_version  # noqa: E402  (tools/release/version.py: versions' order)
 REPO = "anefzaoui/misterdownloadmanager"
 MAINTAINER = "anefzaoui"
 API = "https://api.github.com"
@@ -161,8 +163,10 @@ def releases(repo: str = REPO) -> list[dict] | None:
     return sorted(out, key=lambda r: r["at"])
 
 
-def vparts(v: str) -> tuple[int, ...]:
-    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+def vparts(v: str) -> tuple:
+    """A version's order: SemVer's, as tools/release/version.py has it (a pre-release before its
+    release)."""
+    return mdm_version.sort_key(v)
 
 
 def window(rels: list[dict], tag: str) -> tuple[str, str]:
@@ -249,15 +253,28 @@ def for_release(tag: str, rels: list[dict] | None = None) -> list[dict] | None:
 
 # ---- Release notes --------------------------------------------------------------------------------
 
-def thanks_markdown(people: list[dict]) -> str:
+# At most this many avatars in a release's notes: each is about 160 characters, and GitHub refuses
+# notes over 125,000 (tools/release/notes.py); 0.6.0 thanked 972 people (165,019 characters).
+MAX_FACES = 100
+SITE = "https://misterdownloadmanager.com"
+
+
+def thanks_markdown(people: list[dict], tag: str = "") -> str:
     """The release notes' closing section: each person's avatar linked to their profile, then
-    their @-mentions (which notify them: wanted, it's a thank-you)."""
+    their @-mentions (which notify them: wanted, it's a thank-you). Past MAX_FACES people, the
+    @-mentions only (GitHub draws the mentioned people's avatars under the notes itself), and a
+    link to the website's news page, which shows every face."""
     if not people:
         return ""
+    names = ", ".join(f"@{p['login']}" for p in people)
+    lead = "The people who made this release possible with a pull request, an issue or a comment"
+    if len(people) > MAX_FACES:
+        news = f"{SITE}/news.html" + (f"#v{tag.lstrip('vV')}" if tag else "")
+        return (f"## Thanks to\n\n{lead}, all {len(people):,} of them (their faces are on "
+                f"[the website's news page]({news})):\n\n{names}\n")
     faces = " ".join(f'<a href="{p["profile"]}"><img src="{avatar(p["avatar"], 64)}" width="32" height="32" '
                      f'alt="@{p["login"]}"></a>' for p in people)
-    names = ", ".join(f"@{p['login']}" for p in people)
-    return f"## Thanks to\n\nThe people who made this release possible with a pull request, an issue or a comment:\n\n{faces}\n\n{names}\n"
+    return f"## Thanks to\n\n{lead}:\n\n{faces}\n\n{names}\n"
 
 
 # ---- README ---------------------------------------------------------------------------------------
@@ -340,7 +357,7 @@ def main() -> int:
     if a.cmd == "thanks":
         # Never fails the release: no people (or no GitHub) is simply no section.
         people = for_release(a.tag)
-        sys.stdout.write(thanks_markdown(people or []))
+        sys.stdout.write(thanks_markdown(people or [], a.tag))
         return 0
     ev = activity()
     if ev is None:

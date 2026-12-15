@@ -10,7 +10,7 @@ use egui::{Color32, Id, Pos2, Rect, Ui, pos2, vec2};
 
 use super::{
     JS_RUNTIME_HELP, Tool, VideoDialog, choice_label, choice_size, js_runtime_note,
-    part_problem_text, sub_items, tools,
+    part_problem_text, sub_items,
 };
 use crate::app::calm::{Pal, ic, paint_file_icon, pal, text_width};
 use crate::calm_sheet::{self as sheet, Btn};
@@ -104,7 +104,7 @@ impl VideoDialog {
         rt: &tokio::runtime::Handle,
     ) -> Outcome<()> {
         let was_open = calm_win::list_open(ui.ctx());
-        let (dir, ytdlp, ffmpeg) = self.tools.get_or_insert_with(tools).clone();
+        let (dir, ytdlp, ffmpeg, _) = self.tools.clone().unwrap_or_default();
         if let Some(list) = &mut self.list {
             list.calm_take(ui.ctx());
         }
@@ -236,6 +236,8 @@ impl VideoDialog {
             spin: false,
             link: false,
         };
+        // Windows 7's update (winupdate.rs): how it stands, in the note's words.
+        let update_status = crate::winupdate::status();
         if let Some(t) = installing {
             let msg = match t {
                 Tool::YtDlp => crate::i18n::t("Downloading and verifying yt-dlp..."),
@@ -243,6 +245,7 @@ impl VideoDialog {
                 Tool::JsRuntime => {
                     crate::i18n::t("Downloading and verifying Node.js (40 to 60 MB)...")
                 }
+                Tool::WindowsUpdate => update_status.as_str(),
             };
             notes.push(Note {
                 spin: true,
@@ -267,10 +270,22 @@ impl VideoDialog {
             });
         } else if let Some(msg) = merge_note {
             notes.push(note(msg, p.ink3));
+        } else if self.video.is_none() && self.tools.is_none() {
+            // The helpers are being looked for, beside the window (helperstatus.rs).
+            notes.push(note(crate::i18n::t("Checking helpers..."), p.ink3));
         } else if self.video.is_none()
-            && let Some((_, _, msg)) = offer
+            && let Some((tool, _, msg)) = offer
         {
-            notes.push(note(msg, p.ink3));
+            if tool == Tool::WindowsUpdate {
+                let ink = if crate::winupdate::failed() {
+                    p.bad
+                } else {
+                    p.ink3
+                };
+                notes.push(note(&update_status, ink));
+            } else {
+                notes.push(note(msg, p.ink3));
+            }
         }
         let install_at = offer
             .as_ref()
@@ -321,13 +336,17 @@ impl VideoDialog {
                     rc,
                     label,
                     Btn::Normal,
-                    true,
+                    tool != Tool::WindowsUpdate || crate::winupdate::offerable(),
                     Id::unique("video-calm-install"),
                 )
                 .clicked()
                     && let Some(dir) = dir.clone()
                 {
-                    self.install(tool, dir, rt, ui.ctx());
+                    if tool == Tool::WindowsUpdate {
+                        crate::winupdate::start(rt, ui.ctx());
+                    } else {
+                        self.install(tool, dir, rt, ui.ctx());
+                    }
                 }
             }
             let mut x = x0;
@@ -482,7 +501,7 @@ impl VideoDialog {
                 p,
                 Rect::from_min_size(pos2(fx, y), vec2(220.0, 30.0)),
                 Id::unique("video-calm-subs"),
-                &sub_items(&[], false),
+                &sub_items(&[], false, false),
                 0,
                 false,
                 subs_l,
@@ -651,9 +670,16 @@ impl VideoDialog {
             .as_ref()
             .and_then(|(_, c)| c.get(self.chosen))
             .cloned();
-        let audio = choice.as_ref().is_some_and(mdm_tools::resolve::is_audio);
-        let on = !self.subs.is_empty() && !audio && !self.part_on;
-        let items = sub_items(&self.subs, self.video.is_some());
+        // A playlist's quality is the same for every video (#2670): the sound alone has none.
+        let audio = match &self.list {
+            Some(l) => l.sound_only(),
+            None => choice.as_ref().is_some_and(mdm_tools::resolve::is_audio),
+        };
+        // A part's would be the whole video's (#1662); Subtitles only (#2542) and a playlist
+        // have no part.
+        let alone = self.subtitles_only();
+        let on = !self.subs.is_empty() && !audio && (!self.part_on || alone || self.list.is_some());
+        let items = sub_items(&self.subs, self.video.is_some(), self.offers_all());
         let pick = if on { self.sub_pick } else { 0 };
         let sel = Rect::from_min_size(pos2(fx, y), vec2(220.0, 30.0));
         if let Some(i) = calm_win::select(
@@ -669,10 +695,14 @@ impl VideoDialog {
             self.sub_pick = i;
         }
         let chosen = on && self.sub_pick > 0;
-        let holds = choice
-            .as_ref()
-            .is_some_and(mdm_tools::resolve::holds_subtitles);
-        let can = chosen && ffmpeg && holds;
+        // A playlist's videos are MP4s or MKVs (#2667): both hold them; an MKV holds them
+        // whatever the choice's own file is.
+        let holds = self.list.is_some()
+            || choice.as_ref().is_some_and(|c| {
+                mdm_tools::resolve::holds_subtitles(c)
+                    || self.container_of(c) == mdm_tools::video::Container::Mkv
+            });
+        let can = chosen && ffmpeg && holds && !alone;
         let mut embed = self.embed && can;
         let resp = sheet::check_row(
             ui,

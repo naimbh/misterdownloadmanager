@@ -1,10 +1,10 @@
 ---
 name: Archives extracted
-title: Extract ZIP, 7z and RAR archives automatically
+title: Extract ZIP, 7z and RAR archives automatically, test them, open passworded ones
 headline: Downloaded, then unpacked. No extra step.
 line: ZIP, TAR and more extracted as they arrive, 7z and RAR with 7-Zip, split archives once complete.
 lede: MDM can unpack an archive as soon as its download completes, or when you ask. A split archive waits for its last part, and nothing already on your disk is overwritten.
-description: Mister Download Manager extracts ZIP, TAR, GZ and XZ archives itself, and 7z and RAR with 7-Zip, as soon as they finish downloading.
+description: Mister Download Manager tests every ZIP, 7z and RAR when its download completes, extracts it, remembers your archive passwords and can extract in place on a nearly full disk.
 group: organising
 order: 140
 since: 0.5
@@ -34,6 +34,8 @@ HatchZip** on (below), HatchZip extracts them instead.
 
 ## In place, for a nearly full disk
 
+<!--@coming 0.6.0-->
+
 A 180 GB download that unpacks to 200 GB normally needs 380 GB: the archive and its files at
 once. With [HatchZip](https://hatchzip.dev), a free extractor, installed, tick **Extract in place
 with HatchZip** in **Options → Archives**: the archive shrinks as its files come out, so a little
@@ -51,7 +53,8 @@ A name that would lead outside the folder is left out, and so is a link to somew
 disk. An archive that would write far more than its size, or more than the disk has room for,
 stops before it fills it. Extracted files are marked as coming from the internet, as the archive
 is, so Windows still warns before running a program from them. The archive itself goes to the
-Recycle Bin (the Trash on macOS and Linux) only if you ask.
+Recycle Bin (the Trash on macOS and Linux) only if you ask, and one the bin can't take stays where
+it is, never deleted for good. A finished download you delete with its file goes there too.
 
 ## Packages that know their archives
 
@@ -69,3 +72,30 @@ password the archive needed joins them), and only then opens the **Archive passw
 which can remember what you type. 7-Zip gets each password on its input, never on its command
 line. Hover over the
 download in the list to read what happened: how many files were extracted and where, or why not.
+
+<!--@coming 0.6.0-->
+
+## Broken archives caught early
+
+Every ZIP, 7z and RAR is tested before its download counts as done, so a damaged file shows up
+now, not when you open it. A split archive is tested once every part is in. A damaged one says
+**Damaged**, and **Redownload** fetches it again; a damaged ZIP in one file can often be repaired
+by fetching only the bad bytes. A password-protected archive can't be tested, and the log says so.
+
+<!-- slot archives/F59: shot archive-passwords.webp, light and dark (Options → Archives). Alt: "Options on its Archives page: Test archives when their download completes, up to 4 GB, and Archive passwords..." -->
+
+## Passwords it remembers
+
+**Options → Archives → Archive passwords...** keeps the passwords you use again and again. MDM
+tries them on an encrypted archive before it asks, and the one that fits moves to the top.
+
+## Other extractors
+
+Besides 7-Zip, MDM finds the 7-Zip that PeaZip and NanaZip bring with them, and you can point it
+at any other 7-Zip program. In place extraction needs the separate HatchZip program and is off
+by default.
+
+## Only some files from a ZIP
+
+For a ZIP on a web server, tick just the files you need and MDM fetches only those. See [Folders,
+Drive, GitHub and ZIPs](/features/pick-files.html).

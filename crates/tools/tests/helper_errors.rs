@@ -36,6 +36,8 @@ fn through_a_missing_proxy() -> (Held, mdm_engine::Options) {
     (held, net)
 }
 
+/// Windows 7's build takes its yt-dlp from MDM's signed list instead: below.
+#[cfg(not(target_vendor = "win7"))]
 #[tokio::test]
 async fn ytdlp_names_the_server_and_the_failure() {
     let dir = tempfile::tempdir().unwrap();
@@ -62,10 +64,10 @@ async fn gallery_dl_names_the_server_and_the_failure() {
     assert_eq!(e.network().map(|n| n.1), Some(Fault::Refused), "{e}");
 }
 
-/// ffmpeg is installed by MDM on 64-bit Windows only (elsewhere the system's is used, or one
-/// chosen in Helpers: BtbN builds none for 32-bit Windows). Its first request is for MDM's list
-/// of checked builds, on github.com.
-#[cfg(all(windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
+/// ffmpeg is installed by MDM on Windows, on every processor (MDM's own build, #2316; elsewhere
+/// the system's is used, or one chosen in Helpers). Its first request is for MDM's list of
+/// checked builds, on github.com.
+#[cfg(windows)]
 #[tokio::test]
 async fn ffmpeg_names_the_server_and_the_failure() {
     let dir = tempfile::tempdir().unwrap();
@@ -81,15 +83,22 @@ async fn ffmpeg_names_the_server_and_the_failure() {
     );
 }
 
-/// 32-bit Windows: no ffmpeg of MDM's (BtbN builds none), said at once, without asking a server.
-#[cfg(all(windows, target_arch = "x86"))]
+/// Windows 7's build: its yt-dlp (none of yt-dlp's own Windows builds starts there since
+/// 2024.11.04) comes from the maintainer's Windows 7 builds as MDM's signed list names them, so
+/// its first request is for that list, on github.com, as ffmpeg's is.
+#[cfg(target_vendor = "win7")]
 #[tokio::test]
-async fn ffmpeg_on_32_bit_windows_says_it_has_none() {
+async fn ytdlp_on_windows_7_names_the_server_and_the_failure() {
     let dir = tempfile::tempdir().unwrap();
     let (_held, net) = through_a_missing_proxy();
-    let e = mdm_tools::ffmpeg::install_latest(dir.path(), &net, None)
+    let e = mdm_tools::install_latest(dir.path(), &net, None)
         .await
-        .expect_err("no build");
-    assert!(matches!(e, mdm_tools::Error::Missing(_)), "{e}");
-    assert!(!mdm_tools::ffmpeg::available());
+        .expect_err("no proxy there");
+    assert!(matches!(e, mdm_tools::Error::YtDlpList(_)), "{e}");
+    assert_eq!(
+        e.network(),
+        Some(("github.com".to_owned(), Fault::Refused)),
+        "{e}"
+    );
+    assert!(mdm_tools::ytdlp_asset().is_some());
 }

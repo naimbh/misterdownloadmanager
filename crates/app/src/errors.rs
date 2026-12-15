@@ -88,6 +88,11 @@ pub fn describe(e: &Error) -> String {
             t("the file's {algorithm} checksum doesn't match (the data is kept; redownload it)"),
             &[("algorithm", &ltr(algorithm))],
         ),
+        Error::Undecodable { coding, .. } => fmt(
+            // i18n: why a download failed (#2643): the server sent the file compressed for the way ({coding} is the compression's name, such as gzip, left as is) and what arrived doesn't uncompress: it was damaged or cut short on the way
+            t("the server sent the file compressed ({coding}) and it doesn't uncompress: it arrived damaged (download it again)"),
+            &[("coding", &ltr(coding))],
+        ),
         Error::FtpReply { code, text } => fmt(
             // i18n: {code} is the FTP server's reply number (such as 550), {reply} the words it sent with it (left as sent)
             t("the FTP server answered {code} {reply}"),
@@ -341,6 +346,11 @@ fn refusal(r: &Refusal) -> String {
             ),
             &[("site", &ltr(site))],
         ),
+        Refusal::Expired { site } => fmt(
+            // i18n: a download's error: a file-sending site's link leads to nothing any more (the transfer expired or its sender deleted it); {site} = the site's name (WeTransfer)
+            t("this {site} link has expired or was deleted: ask whoever sent it for a new one"),
+            &[("site", &ltr(site))],
+        ),
         Refusal::NotTaken { site } => fmt(
             // i18n: a download's error: a video site kept answering MDM's request for the file with its download page again; {site} = the site's name (LuluStream)
             t("{site} didn't give the file this time: try again in a moment"),
@@ -407,7 +417,7 @@ pub fn adapter(e: &mdm_engine::NetError) -> String {
 pub fn tools(e: &mdm_tools::Error) -> String {
     use mdm_tools::Error as E;
     // ffmpeg's list says it is the list that couldn't be fetched, then the server and why.
-    if !matches!(e, E::FfmpegList(_) | E::MesaList(_))
+    if !matches!(e, E::FfmpegList(_) | E::MesaList(_) | E::YtDlpList(_))
         && let Some((host, fault)) = e.network()
     {
         return reach(&host, fault, cause_of(e).as_deref());
@@ -450,6 +460,7 @@ pub fn tools(e: &mdm_tools::Error) -> String {
         ),
         E::FfmpegList(why) => ffmpeg_list(why),
         E::MesaList(why) => mesa_list(why),
+        E::YtDlpList(why) => ytdlp_list(why),
         // i18n: error: the Google Play version of MDM downloads no helper program (yt-dlp, ffmpeg...); they come with the app and are updated with it
         E::Frozen => {
             t("this version's helpers come with the app and are updated with it").to_owned()
@@ -490,6 +501,44 @@ fn mesa_list(why: &mdm_tools::ffmpeg::ListError) -> String {
         L::NotListed => t(
             // i18n: error installing Mesa's software renderer: a file downloaded isn't the one named in the list of builds MDM accepts (its checksum differs), so it was thrown away
             "the downloaded software renderer isn't the build MDM's list of checked builds names, so it wasn't installed",
+        )
+        .to_owned(),
+    }
+}
+
+/// Why MDM's list of the yt-dlp builds for Windows 7 it checked (Windows 7's build of MDM,
+/// mdm_tools' `win7`) let none in, in the interface language.
+fn ytdlp_list(why: &mdm_tools::ffmpeg::ListError) -> String {
+    use mdm_tools::ffmpeg::ListError as L;
+    match why {
+        L::Unavailable(e) => fmt(
+            // i18n: error installing yt-dlp on Windows 7: MDM installs only the Windows 7 builds named in a list it publishes, signed with its key, and that list couldn't be downloaded; {error} = why
+            t("MDM's list of checked yt-dlp builds could not be downloaded: {error}"),
+            &[("error", &tools(e))],
+        ),
+        L::Unsigned => t(
+            // i18n: error installing yt-dlp on Windows 7: the list of builds MDM accepts doesn't carry MDM's own signature
+            "MDM's list of checked yt-dlp builds isn't signed by MDM's key, so yt-dlp wasn't installed",
+        )
+        .to_owned(),
+        L::Older { .. } => t(
+            // i18n: error installing yt-dlp on Windows 7: the list of builds MDM accepts is older than one this copy of MDM already used (it never goes back to an older list)
+            "MDM's list of checked yt-dlp builds is older than one already used, so yt-dlp wasn't installed",
+        )
+        .to_owned(),
+        L::Unreadable(detail) => fmt(
+            // i18n: error installing yt-dlp on Windows 7: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
+            t("MDM's list of checked yt-dlp builds can't be read ({detail})"),
+            &[("detail", detail)],
+        ),
+        L::NoBuild(_) => t(
+            // i18n: error installing yt-dlp on Windows 7: the list of builds MDM accepts has none for this computer's processor
+            "MDM's list of checked yt-dlp builds has none for this computer",
+        )
+        .to_owned(),
+        L::NotListed => t(
+            // i18n: error installing yt-dlp on Windows 7: a file downloaded isn't the one named in the list of builds MDM accepts (its checksum differs), so it was thrown away
+            "the downloaded yt-dlp isn't the build MDM's list of checked builds names, so it wasn't installed",
         )
         .to_owned(),
     }
@@ -639,8 +688,11 @@ pub fn tools_advice(e: &mdm_tools::Error, name: &str) -> Option<String> {
         mdm_tools::Error::BadChecksum => F::CutShort,
         // ffmpeg's list: what the failure to fetch it calls for, else another try later.
         mdm_tools::Error::FfmpegList(ListError::Unavailable(e))
-        | mdm_tools::Error::MesaList(ListError::Unavailable(e)) => return tools_advice(e, name),
-        mdm_tools::Error::FfmpegList(_) | mdm_tools::Error::MesaList(_) => F::CutShort,
+        | mdm_tools::Error::MesaList(ListError::Unavailable(e))
+        | mdm_tools::Error::YtDlpList(ListError::Unavailable(e)) => return tools_advice(e, name),
+        mdm_tools::Error::FfmpegList(_)
+        | mdm_tools::Error::MesaList(_)
+        | mdm_tools::Error::YtDlpList(_) => F::CutShort,
         _ => e.network()?.1,
     };
     let text = match fault {
@@ -687,32 +739,55 @@ pub fn tools_and_advice(e: &mdm_tools::Error, name: &str) -> String {
     }
 }
 
-/// A network error in words a user can act on, with Windows' own description of the cause
-/// (Windows words it in its display language) but not the address, which the window shows.
+/// A network error in words a user can act on: the server it was asking (#2730: after a
+/// redirect, not the address the window shows; its name only, never a path or query), what
+/// happened, and the system's own description of the cause (Windows words it in its display
+/// language). The engine reads the error once for both its words and these
+/// (`mdm_engine::fault::http_failure`).
 fn http(e: &reqwest::Error) -> String {
-    let what = if e.is_timeout() {
-        t("the server did not answer in time")
-    } else if e.is_connect() {
-        t("cannot connect to the server")
-    } else if e.is_body() || e.is_decode() {
-        t("the connection was lost while receiving data")
-    } else if e.is_redirect() {
-        t("too many redirects")
-    } else {
-        t("network error")
+    use mdm_engine::fault::HttpWhat as W;
+    let f = mdm_engine::fault::http_failure(e);
+    let what = match f.host.as_deref() {
+        Some(host) => {
+            let text = match f.what {
+                // i18n: a download failed: its server ({host}, such as cdn.example.com or 192.168.1.5:8080) didn't answer in time
+                W::TimedOut => t("{host} did not answer in time"),
+                // i18n: a download failed: its server's name ({host}, such as cdn.example.com) has no address (not found by the DNS)
+                W::NoSuchHost => t("{host} could not be found"),
+                // i18n: a download failed: its server ({host}) or something on the way refused the connection
+                W::Refused => t("{host} refused the connection"),
+                // i18n: a download failed: the connection to its server ({host}) was reset (cut by the server or something on the way) before the answer came
+                W::Reset => t("the connection to {host} was reset"),
+                // i18n: a download failed: there is no way to its server ({host}); the network may be down
+                W::Unreachable => t("{host} could not be reached"),
+                // i18n: a download failed: the connection to its server ({host}) broke while the file was arriving
+                W::Lost => t("the connection to {host} was lost while receiving data"),
+                // i18n: a download failed: the secure (HTTPS) connection to its server ({host}) failed
+                W::Secure => t("the secure connection to {host} failed"),
+                // i18n: a download failed: MDM couldn't open a connection to its server ({host})
+                W::CannotConnect => t("cannot connect to {host}"),
+                W::Redirects => t("too many redirects"),
+                // i18n: a download failed: the connection to its server ({host}) failed, for the reason in brackets after it
+                W::Other => t("the connection to {host} failed"),
+            };
+            fmt(text, &[("host", &ltr(host))])
+        }
+        // No address in the error (none of the engine's requests): its words without one.
+        None => match f.what {
+            W::TimedOut => t("the server did not answer in time"),
+            W::Lost => t("the connection was lost while receiving data"),
+            W::Redirects => t("too many redirects"),
+            W::Other => t("network error"),
+            _ => t("cannot connect to the server"),
+        }
+        .to_owned(),
     };
-    let mut cause = None;
-    let mut source = std::error::Error::source(e);
-    while let Some(s) = source {
-        cause = Some(s.to_string());
-        source = s.source();
-    }
-    match cause.map(|c| os_text(&c)) {
-        Some(c) if !c.is_empty() && !c.contains("://") => fmt(
+    match f.cause.map(|c| os_text(&c)) {
+        Some(c) if !c.is_empty() => fmt(
             t("{problem} ({cause})"),
-            &[("problem", what), ("cause", &c)],
+            &[("problem", &what), ("cause", &c)],
         ),
-        _ => what.to_owned(),
+        _ => what,
     }
 }
 
@@ -729,6 +804,28 @@ fn os_text(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2730: a download's network failure names its server and what happened, in the words
+    /// the list, the download's window and Properties show; never the path or query.
+    #[test]
+    fn a_network_failure_names_its_server() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        // Nothing listens on port 1.
+        let e = rt
+            .block_on(reqwest::get("http://127.0.0.1:1/file.bin?token=secret"))
+            .unwrap_err();
+        let text = describe(&Error::from(e));
+        assert!(
+            text.starts_with("127.0.0.1:1 refused the connection"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("token")
+                && !text.contains("file.bin")
+                && !text.contains("network error"),
+            "{text}"
+        );
+    }
 
     #[test]
     fn messages_carry_their_data() {
@@ -847,6 +944,47 @@ mod tests {
         assert!(tools(&cut).contains("cut short"));
         let disk = mdm_tools::Error::Io(std::io::Error::other("full"));
         assert!(tools_advice(&disk, "yt-dlp").is_none());
+    }
+
+    /// Windows 7's yt-dlp, refused by MDM's list: each refusal says the list (or the build) is
+    /// why, and what to do; one that couldn't be fetched names the server and why.
+    #[test]
+    fn windows_7_ytdlp_refused_by_its_list_says_why() {
+        use mdm_tools::ffmpeg::ListError as L;
+        let list = |why| mdm_tools::Error::YtDlpList(why);
+        let gone = list(L::Unavailable(Box::new(mdm_tools::Error::Download {
+            host: "github.com".into(),
+            error: Error::Status(reqwest::StatusCode::NOT_FOUND),
+        })));
+        let text = tools(&gone);
+        assert!(
+            text.starts_with("MDM's list of checked yt-dlp builds could not be downloaded")
+                && text.contains("github.com")
+                && text.contains("404"),
+            "the list's download failure isn't worded as expected"
+        );
+        for (why, says) in [
+            (L::Unsigned, "isn't signed by MDM's key"),
+            (
+                L::Older { got: 4, seen: 5 },
+                "is older than one already used",
+            ),
+            (L::Unreadable("x".into()), "can't be read (x)"),
+            (
+                L::NoBuild("windows7 x86".into()),
+                "has none for this computer",
+            ),
+            (L::NotListed, "the downloaded yt-dlp isn't the build"),
+        ] {
+            let e = list(why);
+            // Fixed words in the failure message: the error's own text never goes to a log.
+            assert!(tools(&e).contains(says), "{says:?} isn't said");
+            let advice = tools_advice(&e, "yt-dlp").unwrap();
+            assert!(
+                advice.contains("Use another program"),
+                "the advice for {says:?} doesn't offer another program"
+            );
+        }
     }
 
     /// ffmpeg's list of checked builds: each refusal says the list (or the build) is why, and

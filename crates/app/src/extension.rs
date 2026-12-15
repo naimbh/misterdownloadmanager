@@ -103,13 +103,13 @@ impl Status {
 }
 
 /// Whether `row` (a browser as the window lists it) is among the browsers seen (as Options
-/// names them). Vivaldi, Chromium, Helium, Thorium and Arc say they are Chrome (no brand of
-/// their own, or Chrome's on purpose): they share Chrome's status. Firefox's forks give their
+/// names them). Vivaldi, Chromium, Helium, Thorium, Arc, Dia and Cra say they are Chrome (no
+/// brand of their own, or Chrome's on purpose): they share Chrome's status. Firefox's forks give their
 /// own name (`capture::browser_named`).
 fn is_seen(seen: &[String], row: &str) -> bool {
     let named = match row {
         "Brave" => "Brave Browser",
-        "Vivaldi" | "Chromium" | "Helium" | "Thorium" | "Arc" => "Google Chrome",
+        "Vivaldi" | "Chromium" | "Helium" | "Thorium" | "Arc" | "Dia" | "Cra" => "Google Chrome",
         other => other,
     };
     seen.iter().any(|b| b == named)
@@ -614,19 +614,40 @@ fn by_hand(ui: &Ui, p: &egui::Painter, x: f32, baseline: f32) {
     }
 }
 
-/// Is Safari on this computer (macOS)? Its extension is in the app.
+/// Is Safari on this computer (macOS), on a macOS its extension loads on? The extension is in
+/// the app, built for macOS 14 (tools/installer/build-macos.sh); on an older macOS Safari never
+/// lists it, so the window doesn't offer it there (the other browsers' rows stay).
 fn safari_here() -> bool {
-    cfg!(target_os = "macos")
-        && [
+    #[cfg(target_os = "macos")]
+    {
+        [
             "/Applications/Safari.app",
             "/System/Cryptexes/App/System/Applications/Safari.app",
         ]
         .iter()
         .any(|p| std::path::Path::new(p).exists())
+            && safari_extension_loads(crate::unix::macos_version().as_deref())
+    }
+    // Safari is macOS's only.
+    #[cfg(not(target_os = "macos"))]
+    false
+}
+
+/// The oldest macOS Safari's extension loads on: the version it is built for.
+#[cfg(any(target_os = "macos", test))]
+const SAFARI_MIN_MACOS: u32 = 14;
+
+/// Does Safari's extension load on macOS `version` ("12.7.6", `sw_vers -productVersion`)? A
+/// version that can't be read counts as new enough: the row then shows, as before.
+#[cfg(any(target_os = "macos", test))]
+fn safari_extension_loads(version: Option<&str>) -> bool {
+    version
+        .and_then(|v| v.trim().split('.').next()?.parse::<u32>().ok())
+        .is_none_or(|major| major >= SAFARI_MIN_MACOS)
 }
 
 /// The steps that turn Safari's extension on. It is in the app, but an app Apple has not
-/// notarized (a build of our own, the experimental downloads) has Safari list its extension only
+/// notarized (a build of our own, the release downloads) has Safari list its extension only
 /// while it allows unsigned ones, which it forgets each time it quits.
 pub struct SafariSteps;
 
@@ -1306,11 +1327,57 @@ fn refused_check(refused: &Refused) -> Check {
 mod tests {
     use super::*;
 
+    /// macOS before 14 doesn't offer Safari: its extension, built for macOS 14, never loads there
+    /// (#2735, seen on macOS 12.7.6).
+    #[test]
+    fn safari_is_offered_only_from_macos_14() {
+        for (version, loads) in [
+            (Some("12.7.6"), false),
+            (Some("13.6"), false),
+            (Some("10.16"), false),
+            (Some("14.0"), true),
+            (Some("15.1"), true),
+            (Some("26.0"), true),
+            (Some(" 14\n"), true),
+            (Some(""), true),
+            (None, true),
+        ] {
+            assert_eq!(safari_extension_loads(version), loads, "macOS {version:?}");
+        }
+    }
+
+    /// [`worth_asking`] offers the add-on on Windows 7 and 8.1 too, so the add-on must take their
+    /// last browsers, Chrome 109 and Firefox ESR 115 (#2733). Raising either minimum needs the
+    /// Windows 7 build's gate back (#2792), or that first start offers what leads nowhere.
+    #[test]
+    fn the_add_on_takes_windows_7s_last_browsers() {
+        let read_min = |manifest: &str, at: &[&str]| -> u32 {
+            let manifest: serde_json::Value = serde_json::from_str(manifest).unwrap();
+            let value = at.iter().fold(&manifest, |v, key| &v[*key]);
+            let text = value.as_str().unwrap();
+            text.split('.').next().unwrap().parse().unwrap()
+        };
+        let chrome = read_min(
+            include_str!("../../../extension/manifest.json"),
+            &["minimum_chrome_version"],
+        );
+        let firefox = read_min(
+            include_str!("../../../extension/manifest.firefox.json"),
+            &["browser_specific_settings", "gecko", "strict_min_version"],
+        );
+        assert!(chrome <= 109, "Chrome {chrome}: Windows 7's last is 109");
+        assert!(
+            firefox <= 115,
+            "Firefox {firefox}: Windows 7's last is ESR 115"
+        );
+    }
+
     /// #41: Helium says it is Chrome; Zen gives its own name; each row reads its own status.
     #[test]
     fn rows_match_the_names_browsers_report() {
         let seen = vec!["Google Chrome".to_owned(), "Zen Browser".to_owned()];
         assert!(is_seen(&seen, "Helium") && is_seen(&seen, "Google Chrome"));
+        assert!(is_seen(&seen, "Cra"));
         assert!(is_seen(&seen, "Zen Browser"));
         assert!(!is_seen(&seen, "Mozilla Firefox") && !is_seen(&seen, "Brave"));
         assert!(is_seen(&["Brave Browser".to_owned()], "Brave"));

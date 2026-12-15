@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "In pausa: i download restano al browser"
   },
+  "status_site_paused": {
+    "message": "In pausa su questo sito: i suoi download restano al browser"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager non è installato oppure la sua integrazione con i browser non è configurata"
   },
@@ -101,6 +104,18 @@
       }
     }
   },
+  "popup_site_pause": {
+    "message": "Metti in pausa su $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "I suoi download vanno al browser finché non disattivi questa opzione o chiudi il browser"
+  },
   "popup_open": {
     "message": "Apri Mister Download Manager"
   },
@@ -124,6 +139,12 @@
   },
   "popup_store_chrome": {
     "message": "Aggiungila dal Chrome Web Store"
+  },
+  "popup_access": {
+    "message": "Questo browser non consente ancora a Mister Download Manager di leggere i siti web, quindi i loro download restano nel browser."
+  },
+  "popup_access_allow": {
+    "message": "Consenti su tutti i siti"
   },
   "popup_store_firefox": {
     "message": "Aggiungila da addons.mozilla.org"
@@ -405,8 +426,14 @@
   "video_compatible": {
     "message": "Più compatibile"
   },
+  "video_choice_expired": {
+    "message": "Questa scelta è scaduta. Scegli di nuovo una qualità."
+  },
   "popup_video_hide_fullscreen": {
     "message": "Nascondi il pulsante di download a schermo intero"
+  },
+  "popup_video_miniplayer": {
+    "message": "Mostra il pulsante di download sopra il miniplayer di YouTube"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "Quando la pagina è a schermo intero, i suoi video non mostrano il pulsante Scarica video"
@@ -555,7 +582,7 @@
     "message": "Completati"
   },
   "popup_dl_just_now": {
-    "message": "ora"
+    "message": "poco fa"
   },
   "popup_dl_failed": {
     "message": "Non riusciti"
@@ -627,7 +654,7 @@
     }
   },
   "popup_list_remote_unreachable_text": {
-    "message": "Verifica che sia in esecuzione e che questo browser accetti il suo certificato (Impostazioni → Invia download a → Apri).",
+    "message": "Verifica che sia in esecuzione e che questo browser accetti il suo certificato (Impostazioni → Invia download a → Aprilo).",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -774,7 +801,7 @@
     }
   },
   "popup_said_again": {
-    "message": "Download di $file$ di nuovo in corso",
+    "message": "Nuovo download di $file$ in corso",
     "placeholders": {
       "file": {
         "content": "$1",
@@ -829,6 +856,9 @@
   },
   "video_filter_audio": {
     "message": "Solo audio"
+  },
+  "video_filter_silent": {
+    "message": "Solo video, senza audio"
   },
   "video_filter_kind": {
     "message": "Mostra"
@@ -923,5 +953,14 @@
   },
   "status_unreachable": {
     "message": "Server non raggiungibile"
+  },
+  "video_subs": {
+    "message": "Sottotitoli"
+  },
+  "video_sub_none": {
+    "message": "Nessuno"
+  },
+  "popup_video_qualities": {
+    "message": "Video in questa pagina"
   }
 }

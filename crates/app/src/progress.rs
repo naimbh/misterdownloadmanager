@@ -1,7 +1,7 @@
 //! The per-download progress dialog, painted to IDM 6.42's pixels
 //! (notes/ui-spec/progress-dialog.md). Coordinates are client pixels from the spec.
 
-use egui::{Color32, Pos2, Ui, ViewportId, vec2};
+use egui::{Color32, Pos2, Rect, Ui, ViewportId, pos2, vec2};
 use mdm_engine::Snapshot;
 use mdm_engine::download::ConnStatus;
 
@@ -33,6 +33,12 @@ const RENAME_DROP: f32 = 28.0;
 /// The frame applied to a progress window (Windows): its client size, pixels per point × 1000
 /// and its system menu's "Hide to the notification area" (translated, when there is one).
 type Framed = ([f32; 2], u32, Option<String>);
+
+/// Where download `id`'s progress window keeps its place (`dialogs::place`): its Download complete
+/// takes that place in the stack of download windows (#3020).
+pub fn place_key(id: u64) -> egui::Id {
+    egui::Id::unique(("progress-pos", id))
+}
 
 /// The window's title: IDM truncates the percentage in it (44.51 % → "44%"); without a size to
 /// take a share of, only the name. The name keeps its own direction (an Arabic one doesn't pull
@@ -144,11 +150,9 @@ enum TTab {
 pub const NO_DIAL_UP: &str = crate::i18n::mark("This system has no dial-up connections to hang up");
 
 /// The window's frames while its bar glides ([`Glide`]): as often as the bar moves a pixel, 25 a
-/// second at most, only while its download runs and its figures move ([`glide_frame`]).
+/// second at most, only while its download runs, its figures move and MDM's main window is hidden
+/// in the notification area ([`glide_frame`]).
 const GLIDE_FRAME: std::time::Duration = std::time::Duration::from_millis(40);
-/// The same while MDM's main window is shown: each frame draws it again too, about three times a
-/// progress window's work (measured: 25 a second then took 5 % of a core more, 12.5 half that).
-const GLIDE_FRAME_MAIN: std::time::Duration = std::time::Duration::from_millis(80);
 /// The app's own frames while a download runs (app.rs): a bar slower than a pixel in this long
 /// needs no frames of its own.
 const APP_FRAME: f64 = 0.25;
@@ -202,14 +206,25 @@ struct Drawn {
 
 /// When the progress window wants its next frame while its bar moves at `rate` bytes a second
 /// of `total`, on a screen of `ppp` pixels a point: when the bar has moved a pixel, 25 frames a
-/// second at most (12.5 while the main window is shown, `main`); none when it moves less than a
-/// pixel between the app's own frames (a slow download, an unknown size, a bar standing still).
+/// second at most; none when it moves less than a pixel between the app's own frames (a slow
+/// download, an unknown size, a bar standing still), and none while MDM's main window isn't hidden
+/// in the notification area (`main`): the bar glides on the app's own frames then, four a second.
+///
+/// Every window of MDM draws in one pass of the main window, so each frame of the glide drew the
+/// main window again, and both were presented: 12 frames a second instead of 0.5.2's 4 while a
+/// download ran with the window open, which doubled the processor time MDM used with Direct3D 12,
+/// where each frame costs more than with OpenGL (#2450). With the main window hidden in the
+/// notification area it isn't painted, and the glide keeps its own frames (a minimized main
+/// window counts as shown, as it did).
 fn glide_frame(rate: f64, total: Option<u64>, ppp: f32, main: bool) -> Option<std::time::Duration> {
+    if main {
+        return None;
+    }
     let total = total.filter(|t| *t > 0)? as f64;
     let pixels = rate / total * BAR_WIDTH * f64::from(ppp);
     let every = 1.0 / pixels;
-    let cap = if main { GLIDE_FRAME_MAIN } else { GLIDE_FRAME };
-    (pixels > 0.0 && every < APP_FRAME).then(|| std::time::Duration::from_secs_f64(every).max(cap))
+    (pixels > 0.0 && every < APP_FRAME)
+        .then(|| std::time::Duration::from_secs_f64(every).max(GLIDE_FRAME))
 }
 
 impl Glide {
@@ -294,6 +309,8 @@ pub struct Progress {
     #[cfg(windows)]
     taskbar: crate::win32::TaskbarProgress,
     details: bool,
+    /// Show / Hide details pressed: what it switched to, for the next window (#2759).
+    details_toggled: Option<bool>,
     tab: Tab,
     /// Tabs taken off the strip with their "Hide tab" button (#326), for this window.
     hidden_tabs: Vec<Tab>,
@@ -311,14 +328,34 @@ pub struct Progress {
     up_kb: String,
     /// An upload limit change to report (`Action::UploadLimit`).
     pending_upload: Option<Option<u64>>,
-    /// Files ticked or unticked in a torrent's Files tab, to report (`Action::Choose`).
+    /// The download's number of connections and the most it may have (Options → Connection's
+    /// limit), set by the app each frame (#2687): None for a download without one to change (a
+    /// torrent, a video, a finished file).
+    pub conns: Option<(u32, u32)>,
+    /// The Speed Limiter tab's number of connections as typed.
+    conns_text: String,
+    /// The number the box last took from the download (it follows the download until edited).
+    conns_seen: Option<u32>,
+    /// A number of connections to report (`Action::Connections`).
+    pending_conns: Option<u32>,
+    /// Files ticked or unticked in a torrent's Files tab, or their priorities, to report
+    /// (`Action::Files`).
     pending_choose: Option<Action>,
+    /// A torrent's Files tab: its tree (torrentfiles.rs, the one Torrent → Files... draws).
+    files_tab: crate::torrentfiles::FilesTab,
+    /// Add peers... or Ban this peer, chosen in a torrent's Peers tab, or a tracker's entry in
+    /// its Trackers tab, to report.
+    pending_peer: Option<Action>,
     show_complete: bool,
-    /// Torrent settings' "Keep sharing torrents after they finish" (the General tab says so).
-    pub keep_sharing: bool,
+    /// What its sharing does, or will once it finishes (the General tab says so, #2577;
+    /// `torrents::sharing_row`).
+    pub sharing: String,
     /// The torrent session (the app's), for a finished torrent still shared without a `Run`:
     /// its tabs read the session directly.
     pub host: Option<crate::torrents::Host>,
+    /// A torrent out of the session (finished and not shared, or stopped, #2800): what its kept
+    /// files say, read off the window's thread, for its tabs.
+    kept: crate::torrents::KeptDetails,
     /// Hidden in the notification area (#63): not shown, its tab and choices kept for when it
     /// comes back (the tray's "Downloads in progress", or the download double-clicked).
     pub hidden: bool,
@@ -332,7 +369,8 @@ pub struct Progress {
     minimized_sent: bool,
     /// Options → General → "Minimize to the notification area": Minimize hides it there too.
     pub minimize_to_tray: bool,
-    /// MDM's main window is shown (set by the app each frame): the glide's frames draw it too.
+    /// MDM's main window isn't hidden in the notification area (set by the app each frame): every
+    /// frame runs its pass too, so the bar glides on the app's own frames (#2450).
     pub main_shown: bool,
     /// The speed limit holding the download back (set by the app each frame, #1191): its
     /// Transfer rate names it.
@@ -369,6 +407,8 @@ pub struct Progress {
     /// A live stream's window, once seen as one: its Pause button is laid out for "Stop and
     /// save" too, and keeps that size when the label changes back.
     live_stream: bool,
+    /// The selectable lines' carets and selections (D2527), forgotten with the window.
+    texts: winui::TextStates,
     /// An endless stream's window (#1780), once seen as one: its Pause button is laid out for
     /// "Stop and keep" too, as `live_stream`'s for "Stop and save".
     endless: bool,
@@ -396,13 +436,22 @@ pub enum Action {
     Limit(Option<u64>, bool),
     /// A torrent's own upload limit (bytes/s, None: off), kept with it (`TorrentSpec`).
     UploadLimit(Option<u64>),
-    /// A torrent's files to download from now on (#39, its Files tab): indexes into its list,
-    /// whether that is every file, and their size together.
-    Choose {
-        files: Vec<usize>,
-        all: bool,
-        size: u64,
-    },
+    /// This download's number of connections (#2687): applied at once while it runs, and kept
+    /// as its own number (Properties → Connection...).
+    Connections(u32),
+    /// A torrent's files to download from now on (#39, its Files tab), or their priorities
+    /// (#2677): what Torrent → Files... reports too (`App::apply_files_change`).
+    Files(crate::torrentfiles::FilesChange),
+    /// A torrent's Peers tab → Add peers... (#2738): the window that asks for their addresses.
+    AddPeers,
+    /// A torrent's Trackers tab → Add trackers... (#2738).
+    AddTrackers,
+    /// A torrent's Trackers tab → Edit tracker... (#2738): its address.
+    EditTracker(String),
+    /// A torrent's Trackers tab → Remove tracker (#2738): its address.
+    RemoveTracker(String),
+    /// A torrent's Peers tab → Ban this peer (#2738): its address (`ip:port`).
+    Ban(String),
     /// Set or clear the deferred rename (`Item::rename_on_complete`).
     Rename(Option<String>),
     /// Close the dialog, keep downloading.
@@ -417,6 +466,19 @@ pub enum Action {
 
 impl Progress {
     /// `show_complete`: Options' "Show download complete dialog", this file's first state.
+    /// Its details shown or hidden as it opens: as Show / Hide details last left a window's
+    /// (#2759, `settings.progress_details`).
+    pub fn details_from(mut self, shown: bool) -> Self {
+        self.details = shown;
+        self
+    }
+
+    /// What Show / Hide details was last switched to in this window, once (#2759): the app keeps
+    /// it for the next window.
+    pub fn take_details_toggled(&mut self) -> Option<bool> {
+        self.details_toggled.take()
+    }
+
     pub fn new(id: u64, show_complete: bool) -> Self {
         Progress {
             phone_covered: false,
@@ -424,6 +486,7 @@ impl Progress {
             #[cfg(windows)]
             taskbar: crate::win32::TaskbarProgress::new(),
             details: true,
+            details_toggled: None,
             tab: Tab::Status,
             hidden_tabs: Vec::new(),
             ttab: TTab::Files,
@@ -435,10 +498,17 @@ impl Progress {
             up_on: false,
             up_kb: "50".into(),
             pending_upload: None,
+            conns: None,
+            conns_text: String::new(),
+            conns_seen: None,
+            pending_conns: None,
             pending_choose: None,
+            files_tab: Default::default(),
+            pending_peer: None,
             show_complete,
-            keep_sharing: false,
+            sharing: String::new(),
             host: None,
+            kept: Default::default(),
             hidden: false,
             tray: false,
             minimized: false,
@@ -465,6 +535,7 @@ impl Progress {
             endless: false,
             calm: false,
             calm_view: calm::View::default(),
+            texts: winui::TextStates::default(),
         }
     }
 
@@ -603,7 +674,7 @@ impl Progress {
         let shown = crate::dialogs::shown_size(ctx, client);
         let vid = ViewportId::from_hash_of(("progress", self.id));
         let buttons = caption_buttons(self.tray);
-        let key = egui::Id::unique(("progress-pos", self.id));
+        let key = place_key(self.id);
         #[cfg(windows)]
         if crate::dialogs::window_was_gone(ctx, key.with("binding-pass")) {
             // The same lifecycle as keep_theme: a viewport can disappear without a close
@@ -638,7 +709,11 @@ impl Progress {
             .with_icon(crate::app_icon())
             .with_maximize_button(false);
         let phone = crate::app::phone::active(ctx);
-        if let Some(p) = crate::dialogs::place(ctx, key, [548.0, 412.0 + drop]) {
+        // In the stack of download windows (#3020), at the size it opens with, with room kept
+        // below for its details (Show details never takes it past the screen's edge or over the
+        // window under it).
+        let grow = (412.0 + drop + torrent_drop(item) - body[1]).max(0.0);
+        if let Some(p) = crate::dialogs::place(ctx, key, shown, Some(grow)) {
             builder = builder.with_position(p);
         }
         // Minimize hides it in the notification area when asked (and a tray can bring it back).
@@ -651,7 +726,9 @@ impl Progress {
                 return Action::None;
             }
             let _ = (&title_now, &drawn.segments);
-            self.phone_page(ctx, key, &title_now, item, snap, frac, bar)
+            // The page's title is the file's name: its percentage is on the page, not before
+            // the name as the desktop's window title has it ("0% name").
+            self.phone_page(ctx, key, &item.file_name, item, snap, frac, bar)
         } else {
             ctx.show_viewport_immediate(vid, builder, |ui, _| {
                 crate::dialogs::keyboard_to_click(ui.ctx());
@@ -820,7 +897,18 @@ impl Progress {
             a => a,
         };
         let action = match action {
+            Action::None => self
+                .pending_conns
+                .take()
+                .map_or(Action::None, Action::Connections),
+            a => a,
+        };
+        let action = match action {
             Action::None => self.pending_choose.take().unwrap_or(Action::None),
+            a => a,
+        };
+        let action = match action {
+            Action::None => self.pending_peer.take().unwrap_or(Action::None),
             a => a,
         };
         match action {
@@ -924,7 +1012,17 @@ impl Progress {
                 311.0,
                 82.0,
             ),
-            ("Cancel", 422.0, 73.0),
+            // A torrent's window stays open once it has finished (#2800): Close then, laid out
+            // for the longer of the two from the start.
+            (
+                if item.torrent.is_some() {
+                    winui::widest_label(&p, &["Cancel", "Close"])
+                } else {
+                    "Cancel"
+                },
+                422.0,
+                73.0,
+            ),
         ];
         if web_page {
             row.insert(1, (open_label, 176.0, 127.0));
@@ -964,6 +1062,7 @@ impl Progress {
         .clicked()
         {
             self.details = !self.details;
+            self.details_toggled = Some(self.details);
         }
         let running = item.status == Status::Downloading;
         let (label, pkind) = pause_button(item.status, live, endless);
@@ -979,17 +1078,23 @@ impl Progress {
         {
             action = pause_action(running, live, endless);
         }
+        // A finished torrent's window has nothing to cancel: Close.
+        let finished_torrent = item.torrent.is_some() && item.status == Status::Complete;
         if winui::button(
             ui,
             r(lower, cancel_at.0, 206.0, cancel_at.1, 22.0),
-            "Cancel",
+            if finished_torrent { "Close" } else { "Cancel" },
             ButtonKind::Normal,
             false,
             None,
         )
         .clicked()
         {
-            action = Action::Cancel;
+            action = if finished_torrent {
+                Action::Close
+            } else {
+                Action::Cancel
+            };
         }
 
         if self.details && item.torrent.is_some() {
@@ -1026,7 +1131,7 @@ impl Progress {
     ) -> Action {
         use crate::app::phone::Ico;
         use crate::phonekit::{self as kit, Row, Trailing};
-        let (rows, explained) = self.figures(item, snap, frac);
+        let (rows, explained) = self.figures(item, snap, frac, true);
         let error = explained
             .then(|| crate::i18n::sentence_start(item.error.as_deref().unwrap_or_default()));
         let address = crate::i18n::ltr(item.file_address().as_str());
@@ -1057,9 +1162,9 @@ impl Progress {
                     egui::vec2(w - 2.0 * kit::dp::MARGIN, 4.0),
                 );
                 if frac.is_none() && running {
-                    kit::linear_busy(ui, b, t.primary, t.secondary_container);
+                    kit::linear_busy(ui, b, t.primary, t.progress_track);
                 } else {
-                    kit::progress(ui, b, bar as f32, t.primary, t.secondary_container);
+                    kit::progress(ui, b, bar as f32, t.primary, t.progress_track);
                 }
                 if let Some(e) = &error {
                     let g = kit::layout(ui, e, kit::Type::BodyMedium.font(), t.error, w - 32.0, 0);
@@ -1156,10 +1261,11 @@ impl Progress {
                     kit::from_start(x0 + dir * (bw + 8.0), foot.min.y + 16.0, bw, 48.0),
                     egui::Id::unique(("progress-phone-pause", item.id)),
                     crate::i18n::t(pause_label),
+                    // Resume starts the download again: green; Pause tonal.
                     if resumes {
                         kit::Style::Go
                     } else {
-                        kit::Style::Filled
+                        kit::Style::Tonal
                     },
                     kind != ButtonKind::Disabled,
                     false,
@@ -1370,7 +1476,12 @@ impl Progress {
             o.y + 92.0,
             crate::i18n::t("Maximum download speed:"),
             label,
-            o.x + if torrent { 284.0 } else { 525.0 },
+            // The right half holds a torrent's upload limit, or a file's connections (#2687).
+            o.x + if torrent || self.conns.is_some() {
+                284.0
+            } else {
+                525.0
+            },
             ("limit-label", self.id),
         );
         let rate_box = winui::edit_right(
@@ -1391,7 +1502,7 @@ impl Progress {
         text(
             &p,
             o.x + 118.0,
-            o.y + 113.0,
+            o.y + 114.0,
             crate::i18n::t("KBytes/sec"),
             label,
         );
@@ -1443,8 +1554,65 @@ impl Progress {
         );
         if item.torrent.is_some() {
             self.upload_limit(ui, &p, o);
+        } else {
+            self.connections_box(ui, &p, o);
         }
         hide_tab(ui, o)
+    }
+
+    /// A file's number of connections, right of its speed limit (#2687): changed, it applies at
+    /// once while the download runs (fewer close as soon as they have written what they
+    /// received, more open within what its server allows), and is kept for this file.
+    fn connections_box(&mut self, ui: &mut Ui, p: &egui::Painter, o: Pos2) {
+        let Some((now, limit)) = self.conns else {
+            return;
+        };
+        // Follows the download's number (set here, or elsewhere) until the user edits it.
+        let focus_id = egui::Id::unique(("progress-conns-focus", self.id));
+        let editing = ui.ctx().data(|d| d.get_temp::<bool>(focus_id)) == Some(true);
+        if self.conns_seen != Some(now) && !editing {
+            self.conns_text = now.to_string();
+            self.conns_seen = Some(now);
+        }
+        // i18n: a download's progress window, Speed Limiter tab: label above the number box of the download's connections, which applies at once while it downloads
+        let caption = crate::i18n::t("Number of connections:");
+        winui::fit(
+            ui,
+            p,
+            o.x + 290.0,
+            o.y + 92.0,
+            caption,
+            winui::TEXT(),
+            o.x + 525.0,
+            ("conns-label", self.id),
+        );
+        let before = self.conns_text.clone();
+        let spin = winui::spin_box(
+            ui,
+            r(o, 290.0, 100.0, 64.0, 23.0),
+            &mut self.conns_text,
+            1,
+            u64::from(limit),
+            true,
+            &format!("progress-conns-{}", self.id),
+        );
+        winui::name(&spin, caption);
+        // Asked before the context's data is written: asking inside its closure would wait for
+        // the lock the closure holds.
+        let focused = spin.has_focus();
+        ui.ctx().data_mut(|d| d.insert_temp(focus_id, focused));
+        // Typed: once typed (focus leaves, Enter), as the speed limit; the arrows (and a value a
+        // screen reader sets) at once.
+        let typed = spin.lost_focus()
+            || (focused && winui::enter_pressed(ui))
+            || winui::value_set_by_assistive(&spin)
+            || (!focused && self.conns_text != before);
+        if typed
+            && let Some(n) = wanted_connections(&self.conns_text, limit)
+            && n != now
+        {
+            self.pending_conns = Some(n);
+        }
     }
 
     /// A torrent's own upload limit, right of the download one (#39): kept with the torrent,
@@ -1489,7 +1657,7 @@ impl Progress {
         text(
             p,
             o.x + 375.0,
-            o.y + 113.0,
+            o.y + 114.0,
             crate::i18n::t("KBytes/sec"),
             label,
         );
@@ -1541,9 +1709,9 @@ impl Progress {
             egui::pos2(at, o.y + 33.0),
             16.0,
         );
-        winui::fit_middle(
+        // Selected and copied (D2527).
+        winui::select_fit_middle(
             ui,
-            &p,
             at + crate::fileicons::INDENT,
             o.y + 45.0,
             &display_path(&item.dest),
@@ -1551,6 +1719,7 @@ impl Progress {
             right,
             "save-to-path",
         );
+        self.texts.keep(ui, "save-to-path");
         winui::checkbox(
             ui,
             o + vec2(33.0, 55.0),
@@ -1669,22 +1838,41 @@ impl Progress {
             );
             winui::expose(&resp, egui::Role::Label, &name, true, None);
         };
-        fit(
+        // The address, the status and why a helper downloads it can be selected and copied
+        // (D2527); the figures that change as it runs keep their whole-value Copy. Each a
+        // read-only text box to a screen reader, named (`name`) and saying its value: no
+        // `spoken` row of its own, which Tab would reach a second time.
+        let select = |ui: &mut Ui, key: &str, x: f32, base: f32, s: &str, color, ltr: bool| {
+            let name = match key {
+                "url" => Some(crate::i18n::t("Address")),
+                "helper" => None,
+                label => Some(crate::i18n::t(label)),
+            };
+            winui::select_fit_named(
+                ui,
+                o.x + x,
+                o.y + base,
+                s,
+                color,
+                o.x + PAGE_TEXT_RIGHT,
+                ltr,
+                name,
+                (key, item.id),
+            );
+        };
+        // Their carets and selections, forgotten with the window.
+        self.texts.keep(ui, ("url", item.id));
+        select(
             ui,
             "url",
             33.0,
             44.0,
             // A video's stream, not its page (#795).
-            &crate::i18n::ltr(item.file_address().as_str()),
+            item.file_address().as_str(),
             winui::TEXT(),
+            true,
         );
-        spoken(
-            ui,
-            "Address",
-            44.0,
-            &crate::i18n::ltr(item.file_address().as_str()),
-        );
-        let (figures, explained) = self.figures(item, snap, frac);
+        let (figures, explained) = self.figures(item, snap, frac, false);
         // Where each row sits on the page: its baseline and its value's column.
         const AT: [(f32, f32); 6] = [
             (61.0, 102.0),
@@ -1731,8 +1919,13 @@ impl Progress {
             } else {
                 winui::TEXT()
             };
-            fit(ui, label, vx, base, &value, vc);
-            spoken(ui, label, base, &value);
+            if label == "Status" {
+                self.texts.keep(ui, (label, item.id));
+                select(ui, label, vx, base, &value, vc, false);
+            } else {
+                fit(ui, label, vx, base, &value, vc);
+                spoken(ui, label, base, &value);
+            }
         }
         if explained {
             winui::paragraph(
@@ -1754,7 +1947,17 @@ impl Progress {
             .or_else(|| item.server.clone());
         // A video yt-dlp downloads itself (#769): why, in that row.
         if let Some(why) = item.video_helper() {
-            fit(ui, "helper", 33.0, 161.0, &helper_line(&why), winui::TEXT());
+            // It says what it is ("yt-dlp downloads it itself: ..."): no name of its own.
+            self.texts.keep(ui, ("helper", item.id));
+            select(
+                ui,
+                "helper",
+                33.0,
+                161.0,
+                &helper_line(&why),
+                winui::TEXT(),
+                false,
+            );
         } else if item.torrent.is_none()
             && item.gallery.is_none()
             && (item.video.is_none() || seen.is_some())
@@ -1782,7 +1985,12 @@ impl Progress {
         item: &Item,
         snap: Option<&Snapshot>,
         frac: Option<f64>,
+        phone: bool,
     ) -> (Vec<(&'static str, String)>, bool) {
+        // The desktop's window writes sizes and speeds with three decimals and IDM's
+        // "( 75.66 % )"; a phone writes them as its list does ("40.00 MB", "30.27 MB · 75.7 %",
+        // "487 KB/s", "1 h 6 min"; #2481, #2466).
+        let size3 = if phone { model::size } else { size3 };
         let web_page = item.got_web_page();
         // A failure that takes a paragraph to explain: the reason under "Error", in the rows of
         // the sizes and times, which say nothing then (a site's page, #701; an answer far smaller
@@ -1819,22 +2027,36 @@ impl Progress {
                                     .iter()
                                     .any(|c| matches!(c.status, ConnStatus::Connecting)))
                     });
-                if completing {
+                // Nothing arriving and the first connection failed and tries again (#2546,
+                // #2730): why, rather than "Connecting..." until the download ends.
+                let retrying = snap
+                    .filter(|_| !receiving && !completing)
+                    .and_then(|s| s.connections.first())
+                    .filter(|c| matches!(c.status, ConnStatus::Retrying(_)))
+                    .map(|c| conn_status(&c.status));
+                if let Some(retrying) = retrying {
+                    retrying
+                } else if completing {
                     // i18n: a download's status: every byte is in, the file is being written out and given its name
-                    crate::i18n::t("Finishing...")
+                    crate::i18n::t("Finishing...").to_owned()
                 } else if receiving {
-                    crate::i18n::t("Receiving data...")
+                    crate::i18n::t("Receiving data...").to_owned()
                 } else {
-                    crate::i18n::t("Connecting...")
+                    crate::i18n::t("Connecting...").to_owned()
                 }
-                .to_owned()
             }
+            // A finished torrent being shared says so, as its row in the list does (#2800).
+            Status::Complete if let Some(sharing) = item.sharing.text() => sharing,
             // i18n: a download's status (state it is in, not a command): finished
             Status::Complete => crate::i18n::t("Complete").to_owned(),
             // i18n: a download's status (state it is in, not a command): stopped for now
             Status::Stopped => crate::i18n::t("Paused").to_owned(),
             // i18n: a download's status (state it is in, not a command): waiting in a queue
             Status::Queued => crate::i18n::t("Waiting").to_owned(),
+            // Failed for a reason that may pass, and about to start again by itself (#2694).
+            Status::Error if let Some(retrying) = item.retry_text(std::time::Instant::now()) => {
+                retrying
+            }
             // The site's page instead of the file (#701): why, and what to do, under it.
             Status::Error if explained => crate::i18n::t("Error").to_owned(),
             Status::Error => crate::i18n::fmt(
@@ -1860,22 +2082,32 @@ impl Progress {
                 match frac {
                     // No size: only how much has come, no 0 % that never moves.
                     None => size3(item.downloaded),
+                    // A phone: its share without IDM's parentheses, two decimals under 10 %
+                    // ("14.70 MB · 0.98 %", #2466).
+                    Some(frac) if phone => format!(
+                        "{} · {}",
+                        crate::i18n::isolate(&size3(item.downloaded)),
+                        crate::i18n::percent(frac, if frac < 0.1 { 2 } else { 1 })
+                    ),
                     Some(frac) if crate::i18n::code() == "en" => {
                         format!("{} ( {:.2} % )", size3(item.downloaded), frac * 100.0) // not translated: English path (IDM's spacing)
                     }
-                    Some(frac) => format!(
-                        "{} ( {} )",
-                        size3(item.downloaded),
-                        crate::i18n::percent(frac, 2)
-                    ),
+                    Some(frac) => {
+                        share_in_brackets(&size3(item.downloaded), &crate::i18n::percent(frac, 2))
+                    }
                 },
             ),
             (
                 crate::i18n::mark("Transfer rate"),
                 // Every byte in (#736): nothing comes in while the file is checked or joined.
                 if item.status == Status::Downloading && !item.past_last_byte() {
-                    // The limit holding it back beside the speed (#1191).
-                    let rate = model::rate(item.rate());
+                    // The limit holding it back beside the speed (#1191). A phone writes the
+                    // speed as its list and notifications do ("487 KB/s").
+                    let rate = if phone {
+                        model::phone_speed(item.rate())
+                    } else {
+                        model::rate(item.rate())
+                    };
                     match self.limit {
                         Some(limit) => limit.after(&rate),
                         None => rate,
@@ -1884,7 +2116,15 @@ impl Progress {
                     String::new()
                 },
             ),
-            (crate::i18n::mark("Time left"), item.time_left()),
+            (
+                crate::i18n::mark("Time left"),
+                // A phone writes it short ("1 h 6 min", #2466).
+                if phone {
+                    item.seconds_left().map_or(String::new(), model::phone_time)
+                } else {
+                    item.time_left()
+                },
+            ),
             (
                 // i18n: label: whether the server lets a stopped download continue (Yes / No)
                 crate::i18n::mark("Resume capability"),
@@ -1934,7 +2174,13 @@ impl Progress {
             }
         }
 
-        let validated = crate::deferred_rename::validate_name(&self.rename_text);
+        let validated =
+            crate::deferred_rename::validate_name(&self.rename_text).and_then(|n| match &n {
+                Some(name) if crate::deferred_rename::too_long_for(item, name) => {
+                    Err(crate::deferred_rename::RenameError::TooLongForFolder)
+                }
+                _ => Ok(n),
+            });
         let error_reason = if enabled {
             validated.as_ref().err().copied().map(rename_error_message)
         } else {
@@ -1942,6 +2188,10 @@ impl Progress {
         };
         if error_reason.is_some() {
             winui::error_frame(p, edit_rc);
+        }
+        // A name too long for the folder is never saved by the idle auto-save either.
+        if validated.is_err() {
+            self.rename_edited_at = None;
         }
 
         let dirty = match &validated {
@@ -2071,6 +2321,8 @@ fn rename_error_message(err: crate::deferred_rename::RenameError) -> &'static st
         RenameError::TrailingDot => crate::i18n::mark("A file name cannot end with a dot"),
         // i18n: reason shown on the Rename box when the entered name exceeds the length limit
         RenameError::TooLong => crate::i18n::mark("The name is too long"),
+        // i18n: reason shown on the Rename box when the entered name is too long for the download's folder (the system's limit, counting the temporary files saved beside the file while it downloads)
+        RenameError::TooLongForFolder => crate::i18n::mark("The name is too long for this folder"),
         // i18n: reason shown on the Rename box when the entered name has a forbidden character
         RenameError::InvalidChar => {
             crate::i18n::mark("This character is not allowed in a file name")
@@ -2090,17 +2342,10 @@ impl Progress {
     /// A torrent's details: a tab strip where the connections caption is, the piece map in
     /// the segment bar, and the tab's table below.
     fn torrent_details(&mut self, ui: &mut Ui, p: &egui::Painter, o: Pos2, item: &Item) {
-        let d = match item.live.as_ref().map(|l| &*l.dl) {
-            Some(crate::model::Job::Torrent(run)) => Some(run.details()),
-            // Finished and still shared (no Run): the session has it all the same, so the
-            // tabs stay, the General tab's share ratio included.
-            _ => self
-                .host
-                .as_ref()
-                .and_then(|h| h.get())
-                .zip(item.torrent.as_ref())
-                .and_then(|(t, spec)| crate::torrents::details_of(&t, &spec.hash)),
-        };
+        // Its run's; finished and still shared (no Run), the session's, the General tab's share
+        // ratio included; out of the session (finished and not shared, or stopped), what its
+        // kept files say (#2800): its files can be ticked there too.
+        let d = crate::torrents::window_details(item, self.host.as_ref(), &self.kept, ui.ctx());
         let tabs = [
             // i18n: tab title: the torrent's files
             (TTab::Files, crate::i18n::mark("Files")),
@@ -2146,39 +2391,18 @@ impl Progress {
         };
         match self.ttab {
             TTab::Files => {
-                let rows: Vec<Vec<String>> = d
-                    .files
-                    .iter()
-                    .map(|(_, f, on, done)| {
-                        let pct = if !on {
-                            // i18n: a torrent file the user chose not to download
-                            crate::i18n::t("Skipped").to_owned()
-                        } else if f.size == 0 {
-                            crate::i18n::percent(1.0, 0)
-                        } else {
-                            crate::i18n::percent(*done as f64 / f.size as f64, 1)
-                        };
-                        vec![f.path.display().to_string(), model::size(f.size), pct]
-                    })
-                    .collect();
-                let ticks: Vec<bool> = d.files.iter().map(|f| f.2).collect();
-                let clicked = files_table(ui, p, o, "t-files", &rows, &ticks, 6);
-                // A box ticked or unticked (#39): the torrent downloads those files from now
-                // on; the last one ticked can't be unticked (a torrent of nothing).
-                if let Some(row) = clicked {
-                    let mut on: Vec<bool> = ticks.clone();
-                    on[row] = !on[row];
-                    if on.iter().any(|b| *b) {
-                        let chosen = d.files.iter().zip(&on).filter(|(_, b)| **b);
-                        self.pending_choose = Some(Action::Choose {
-                            files: chosen.clone().map(|(f, _)| f.0).collect(),
-                            all: on.iter().all(|b| *b),
-                            size: chosen.map(|(f, _)| f.1.size).sum(),
-                        });
+                // The tree Torrent → Files... and Add torrent draw (#2677): Ctrl / Shift picks
+                // rows, Space ticks or unticks them all, the right-click menu gives them a
+                // priority; the last file chosen stays chosen (a torrent of nothing).
+                if let Some(spec) = item.torrent.as_ref() {
+                    let list = r(o, 17.0, 273.0, 513.0, table_body_height(6) + 28.0);
+                    if let Some(change) = self.files_tab.show(ui, list, self.id, &d.files, spec) {
+                        self.pending_choose = Some(Action::Files(change));
                     }
                 }
             }
             TTab::Peers => {
+                // Its web seeds (#2155) after the peers: a row's index stays its peer's.
                 let rows: Vec<Vec<String>> = d
                     .peers
                     .iter()
@@ -2186,12 +2410,22 @@ impl Progress {
                         vec![
                             q.addr.clone(),
                             q.client.clone().unwrap_or_default(),
+                            crate::torrents::encrypted_text(q.encrypted).to_owned(),
                             model::size(q.fetched),
                             model::size(q.uploaded),
                         ]
                     })
+                    .chain(d.web_seeds.iter().map(|w| {
+                        vec![
+                            w.url.clone(),
+                            crate::torrents::web_seed_text(w).to_owned(),
+                            String::new(),
+                            model::size(w.fetched),
+                            String::new(),
+                        ]
+                    }))
                     .collect();
-                table(
+                let (_, chosen) = table_menu(
                     ui,
                     p,
                     o,
@@ -2200,17 +2434,31 @@ impl Progress {
                         // i18n: column title: the web address (URL)
                         (25.0, crate::i18n::mark("Address")),
                         // i18n: column title: the peer's torrent program
-                        (190.0, crate::i18n::mark("Client")),
+                        (170.0, crate::i18n::mark("Client")),
+                        // i18n: column title (narrow): whether the connection to the peer is encrypted (#2654); its cells say Yes or nothing
+                        (300.0, crate::i18n::mark("Encrypted")),
                         // i18n: column title: how much came from the peer
-                        (340.0, crate::i18n::mark("Received")),
+                        (375.0, crate::i18n::mark("Received")),
                         // i18n: column title: how much went to the peer
-                        (425.0, crate::i18n::mark("Sent")),
+                        (450.0, crate::i18n::mark("Sent")),
                     ],
-                    &[185.0, 335.0, 420.0],
+                    &[165.0, 295.0, 370.0, 445.0],
                     &rows,
                     false,
                     None,
+                    6,
+                    &[
+                        // i18n: a torrent's Peers tab, right-click menu: opens a window to type peers' addresses to connect to
+                        (crate::i18n::mark("Add &peers..."), false),
+                        // i18n: a torrent's Peers tab, right-click menu: never connect to this peer's address again (any torrent)
+                        (crate::i18n::mark("&Ban this peer"), true),
+                    ],
                 );
+                self.pending_peer = match chosen {
+                    Some((_, 0)) => Some(Action::AddPeers),
+                    Some((Some(row), 1)) => d.peers.get(row).map(|q| Action::Ban(q.addr.clone())),
+                    _ => self.pending_peer.take(),
+                };
             }
             TTab::Trackers => {
                 let rows: Vec<Vec<String>> = if d.trackers.is_empty() {
@@ -2222,7 +2470,34 @@ impl Progress {
                 };
                 // i18n: column title: a server that lists the peers
                 let head = [(25.0, crate::i18n::mark("Tracker"))];
-                table(ui, p, o, "t-trackers", &head, &[], &rows, false, None);
+                let (_, chosen) = table_menu(
+                    ui,
+                    p,
+                    o,
+                    "t-trackers",
+                    &head,
+                    &[],
+                    &rows,
+                    false,
+                    None,
+                    6,
+                    &[
+                        // i18n: a torrent's Trackers tab, right-click menu: opens the Add trackers window
+                        (crate::i18n::mark("&Add trackers..."), false),
+                        // i18n: a torrent's Trackers tab, right-click menu: change this tracker's address
+                        (crate::i18n::mark("&Edit tracker..."), true),
+                        // i18n: a torrent's Trackers tab, right-click menu: take this tracker away from the torrent
+                        (crate::i18n::mark("&Remove tracker"), true),
+                    ],
+                );
+                // The row "None: ..." (no tracker) is no tracker to edit.
+                let tracker = |row: Option<usize>| row.and_then(|r| d.trackers.get(r)).cloned();
+                self.pending_peer = match chosen {
+                    Some((_, 0)) => Some(Action::AddTrackers),
+                    Some((row, 1)) => tracker(row).map(Action::EditTracker),
+                    Some((row, 2)) => tracker(row).map(Action::RemoveTracker),
+                    _ => self.pending_peer.take(),
+                };
             }
             TTab::Pieces => {
                 let have = pieces.iter().filter(|b| **b).count();
@@ -2283,6 +2558,14 @@ impl Progress {
                             ],
                         ),
                     ],
+                    // The seeds sharing stops at (discussion #2746) are these.
+                    vec![
+                        // i18n: a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
+                        t("Other seeds"),
+                        st.map_or(String::new(), |s| {
+                            crate::i18n::integer(u64::from(s.other_seeds))
+                        }),
+                    ],
                     vec![
                         t("Peers"),
                         st.map_or(String::new(), |s| {
@@ -2295,6 +2578,11 @@ impl Progress {
                                 ],
                             )
                         }),
+                    ],
+                    // What it sends now: a finished torrent's sharing shows here (#2800).
+                    vec![
+                        t("Upload speed"),
+                        st.map_or(String::new(), |s| model::rate(s.up_speed)),
                     ],
                     vec![
                         // i18n: how much was sent to other peers
@@ -2313,12 +2601,7 @@ impl Progress {
                     vec![
                         // i18n: noun: sharing the torrent with others after it is downloaded
                         t("Sharing"),
-                        if self.keep_sharing {
-                            // i18n: a torrent's sharing, when Torrent settings keep it on
-                            t("Goes on after the download finishes")
-                        } else {
-                            t("Stops when the download finishes")
-                        },
+                        self.sharing.clone(),
                     ],
                 ];
                 table(
@@ -2448,33 +2731,6 @@ fn piece_grid(p: &egui::Painter, o: Pos2, pieces: &[bool]) {
 
 /// The Files tab's table of a torrent's files, ticked or not: the progress window's (`shown`: 6
 /// rows) and the Files window's (torrentfiles.rs, taller). The row whose box was clicked.
-pub(crate) fn files_table(
-    ui: &mut Ui,
-    p: &egui::Painter,
-    o: Pos2,
-    id: &str,
-    rows: &[Vec<String>],
-    checks: &[bool],
-    shown: usize,
-) -> Option<usize> {
-    table_sized(
-        ui,
-        p,
-        o,
-        id,
-        &[
-            (25.0, crate::i18n::mark("File")),
-            (335.0, crate::i18n::mark("Size")),
-            (430.0, crate::i18n::mark("Done")),
-        ],
-        &[330.0, 425.0],
-        rows,
-        true,
-        Some(checks),
-        shown,
-    )
-}
-
 /// Zip preview's table of a ZIP's files (#1775, zippreview.rs), ticked or not: each one's name
 /// (its path in the archive), its packed size, its size and when it was last changed. The row
 /// whose box was clicked.
@@ -2532,6 +2788,17 @@ fn table(
     table_sized(ui, p, o, id, heads, seps, rows, icons, checks, 6)
 }
 
+/// A table cell's display text: file names and paths in column 0 are isolated as left-to-right
+/// runs so leading or trailing punctuation such as `_CON.txt` isn't reordered in right-to-left
+/// layouts (#2197).
+fn table_cell_text(icons: bool, col: usize, cell: &str) -> std::borrow::Cow<'_, str> {
+    if icons && col == 0 {
+        std::borrow::Cow::Owned(crate::i18n::ltr(cell))
+    } else {
+        std::borrow::Cow::Borrowed(cell)
+    }
+}
+
 /// [`table`] showing `shown` rows: it grows down from the same top.
 #[allow(clippy::too_many_arguments)]
 fn table_sized(
@@ -2546,42 +2813,97 @@ fn table_sized(
     checks: Option<&[bool]>,
     shown: usize,
 ) -> Option<usize> {
+    table_menu(ui, p, o, id, heads, seps, rows, icons, checks, shown, &[]).0
+}
+
+/// [`table_sized`] whose right-click menu has `more` after Copy: a label with its mnemonic
+/// marked, and whether it acts on a row (greyed under the rows, where the menu opens too). The
+/// row clicked (None: under the rows) and the one chosen, by its place in `more`.
+#[allow(clippy::too_many_arguments)]
+fn table_menu(
+    ui: &mut Ui,
+    p: &egui::Painter,
+    o: Pos2,
+    id: &str,
+    heads: &[(f32, &str)],
+    seps: &[f32],
+    rows: &[Vec<String>],
+    icons: bool,
+    checks: Option<&[bool]>,
+    shown: usize,
+    more: &[(&'static str, bool)],
+) -> (Option<usize>, Option<(Option<usize>, usize)>) {
     let mut clicked = None;
+    let mut chosen = None;
     let body_h = table_body_height(shown);
     let outer = r(o, 17.0, 273.0, 513.0, body_h + 28.0);
     winui::solid(p, outer, winui::FIELD_EDGE());
-    let (bg, head, line) = (
-        winui::FIELD(),
-        winui::LIST_HEADER(),
-        crate::theme::colors().header_sep,
-    );
     fill(
         p,
         o.x + 18.0,
         o.y + 274.0,
         o.x + 528.0,
         o.y + 299.0 + body_h,
-        bg,
+        winui::FIELD(),
     );
-    fill(p, o.x + 19.0, o.y + 275.0, o.x + 527.0, o.y + 298.0, head);
-    winui::header_shade(p, o.x + 19.0, o.x + 527.0, o.y + 298.0, false);
-    for x in seps {
-        winui::header_divider(p, o.x + x, o.y + 275.0, o.y + 298.0, line);
+    // The shared table's header (columns.rs, #3000): its borders resize, a double-click fits a
+    // column, the widths are kept under the table's id. `seps` are the dividers as they first
+    // are; the last column ends at the scroll bar.
+    let titles: Vec<&str> = heads.iter().map(|(_, h)| crate::i18n::t(h)).collect();
+    let mut left = 19.0;
+    let defaults: Vec<f32> = (0..titles.len())
+        .map(|c| {
+            let border = seps.get(c).copied().unwrap_or(510.0);
+            let w = border + 1.0 - left;
+            left = border + 1.0;
+            w
+        })
+        .collect();
+    // Where column 0's text starts: after its box and its icon in a table of files.
+    let lead0 = if icons {
+        6.0 + if checks.is_some() { 17.0 } else { 0.0 } + crate::fileicons::INDENT - 4.0
+    } else {
+        6.0
+    };
+    let cols = crate::columns::Table {
+        key: id,
+        head: Rect::from_min_max(o + vec2(19.0, 275.0), o + vec2(511.0, 299.0)),
+        titles: &titles,
+        defaults: &defaults,
     }
-    for (x, h) in heads {
-        text(p, o.x + x, o.y + 290.0, crate::i18n::t(h), winui::TEXT());
-    }
+    .show(ui, |c| {
+        let cells: Vec<String> = rows
+            .iter()
+            .filter_map(|r| r.get(c).map(|t| table_cell_text(icons, c, t).into_owned()))
+            .collect();
+        let lead = if c == 0 { lead0 } else { 6.0 };
+        crate::columns::fit_texts(p, titles[c], lead, cells.iter().map(String::as_str))
+    });
     let visible = shown;
     // Per window: each progress window scrolls its own tables.
     let key = egui::Id::unique(("torrent-table", id, ui.ctx().viewport_id()));
     let body = r(o, 19.0, 299.0, 508.0, body_h);
     let first = first_row(ui, key, body, rows.len(), visible);
     let clip = p.with_clip_rect(body);
-    let right_of = |c: usize| seps.get(c).map_or(o.x + 520.0, |x| o.x + x - 4.0);
+    // Under the rows (or none): the menu's entries that need no row (Add peers).
+    if !more.is_empty() {
+        let under: Vec<(&'static str, bool)> = more.iter().map(|(l, row)| (*l, !row)).collect();
+        let empty = ui.interact(
+            body,
+            ui.scope_id().with(("table-under", id)),
+            egui::Sense::click(),
+        );
+        if let Some(k) = winui::copy_menu_with(&empty, "", &under) {
+            chosen = Some((None, k));
+        }
+    }
     for (k, row) in rows.iter().skip(first).take(visible + 1).enumerate() {
         let top = o.y + 299.0 + 17.0 * k as f32;
         for (c, cell) in row.iter().enumerate() {
-            let mut x = heads.get(c).map_or(o.x + 25.0, |h| o.x + h.0);
+            let Some(&(x0, x1)) = cols.get(c) else {
+                continue;
+            };
+            let mut x = x0 + 6.0;
             // A table of files (the Files tab): each name after its type's icon, and its
             // check box first when files can be chosen (#39). Only rows wholly shown take a
             // click (the one cut off under the frame doesn't).
@@ -2606,15 +2928,26 @@ fn table_sized(
                 );
                 x += crate::fileicons::INDENT - 4.0;
             }
+            let shown = table_cell_text(icons, c, cell);
+            // Cut to its own column.
+            let cell_clip = clip.with_clip_rect(
+                winui::rect(Rect::from_min_max(pos2(x0, top), pos2(x1, top + 17.0)))
+                    .intersect(clip.clip_rect()),
+            );
             let (rect, cut) =
-                winui::text_fit(&clip, x, top + 12.0, cell, winui::TEXT(), right_of(c));
+                winui::text_fit(&cell_clip, x, top + 12.0, &shown, winui::TEXT(), x1 - 4.0);
             // Cells hold info hashes, folders, trackers, peers: copyable (whole on hover).
-            winui::copyable(ui, rect.intersect(body), (id, first + k, c), cell, cut);
+            let on: Vec<(&'static str, bool)> = more.iter().map(|(l, _)| (*l, true)).collect();
+            let (_, picked) =
+                winui::copyable_with(ui, rect.intersect(body), (id, first + k, c), cell, cut, &on);
+            if let Some(m) = picked {
+                chosen = Some((Some(first + k), m));
+            }
         }
     }
     let track = r(o, 511.0, 275.0, 17.0, body_h + 24.0);
     rows_bar(ui, key, track, rows.len(), visible, first);
-    clicked
+    (clicked, chosen)
 }
 
 /// The first row a table of `rows` rows showing `visible` at once can start at: the last ones
@@ -2673,10 +3006,12 @@ fn rows_bar(
 
 /// How much wider than IDM's the connections table's number column is drawn (#1101): its
 /// numbers (`widest`, the widest one's width) have 13 px before the column's line, its title
-/// (`title`'s width) 25 px; the columns after it move over by the rest. 0 when both fit (one
-/// and two digits in the classic look).
+/// (`title`'s width) 20 px: the shared header (columns.rs) starts a title 6 px into its column
+/// and cuts it 4 px before the column's line, so a long one ("ลำดับที่" in Thai) widens the column
+/// instead of ending in "..." (#3005 started it at the list's edge to the same end). The columns
+/// after it move over by the rest. 0 when both fit (one and two digits in the classic look).
 fn number_column_extra(widest: f32, title: f32) -> f32 {
-    (widest - 13.0).max(title - 25.0).max(0.0).ceil().min(60.0)
+    (widest - 13.0).max(title - 20.0).max(0.0).ceil().min(60.0)
 }
 
 /// How far the check or the merge after the last byte has come (#736), when it is under way
@@ -2839,8 +3174,36 @@ fn connections_bg() -> Color32 {
     if own.a() > 0 { own } else { winui::FIELD() }
 }
 
-/// What a connection is doing, in words: the connections table's Info.
-fn conn_info(status: &ConnStatus) -> String {
+/// What a connection is doing, in words: the connections table's Info. `mirror`: the host of
+/// the mirror it fetches from (#1693), None for the download's own address.
+fn conn_info(status: &ConnStatus, mirror: Option<&str>) -> String {
+    match (status, mirror) {
+        (ConnStatus::Connecting, Some(host)) => crate::i18n::fmt(
+            // i18n: a connection's state: connecting to one of the download's mirrors (another server with the same file); {host} is its name
+            crate::i18n::t("Connecting to mirror {host}..."),
+            &[("host", &crate::i18n::ltr(host))],
+        ),
+        (ConnStatus::Receiving, Some(host)) => crate::i18n::fmt(
+            // i18n: a connection's state: receiving data from one of the download's mirrors (another server with the same file); {host} is its name
+            crate::i18n::t("Receiving data from mirror {host}..."),
+            &[("host", &crate::i18n::ltr(host))],
+        ),
+        _ => conn_status(status),
+    }
+}
+
+/// The number of connections typed in the Speed Limiter tab (#2687), if it is one from 1 to
+/// `limit`.
+fn wanted_connections(typed: &str, limit: u32) -> Option<u32> {
+    typed
+        .trim()
+        .parse::<u32>()
+        .ok()
+        .filter(|n| (1..=limit).contains(n))
+}
+
+/// What a connection is doing, in words, wherever it fetches from.
+fn conn_status(status: &ConnStatus) -> String {
     match status {
         ConnStatus::Connecting => crate::i18n::t("Connecting...").to_owned(),
         ConnStatus::Receiving => crate::i18n::t("Receiving data...").to_owned(),
@@ -2863,6 +3226,12 @@ fn conn_info(status: &ConnStatus) -> String {
             ),
             &[("host", &crate::i18n::ltr(host))],
         ),
+        // i18n: a connection closed because the user lowered the download's number of connections while it ran (what it received is kept)
+        ConnStatus::Closed { wanted } => crate::i18n::tn(
+            u64::from(*wanted),
+            "Closed: {n} connection wanted",
+            "Closed: {n} connections wanted",
+        ),
     }
 }
 
@@ -2879,15 +3248,6 @@ fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>)
         // A list's background, or the theme's own for this table (Luna's greyish mauve).
         connections_bg(),
     );
-    fill(
-        p,
-        o.x + 19.0,
-        o.y + 275.0,
-        o.x + 510.0,
-        o.y + 298.0,
-        winui::LIST_HEADER(),
-    );
-    winui::header_shade(p, o.x + 19.0, o.x + 510.0, o.y + 298.0, false);
     // Listed by connection number, like IDM (the engine reports them in arrival order).
     let mut conns: Vec<_> = snap
         .map(|s| s.connections.iter().collect())
@@ -2902,33 +3262,42 @@ fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>)
         .map(|c| winui::text_width(p, &(c.id + 1).to_string()))
         .fold(0.0, f32::max);
     let dx = number_column_extra(widest, winui::text_width(p, number));
-    for x in [48.0 + dx, 148.0 + dx, 498.0] {
-        winui::header_divider(
-            p,
-            o.x + x,
-            o.y + 275.0,
-            o.y + 298.0,
-            crate::theme::colors().header_sep,
-        );
+    let titles = [
+        number,
+        // i18n: column title: bytes this connection received
+        crate::i18n::t("Downloaded"),
+        // i18n: column title: what the connection is doing
+        crate::i18n::t("Info"),
+    ];
+    let infos: Vec<String> = conns
+        .iter()
+        .map(|c| {
+            // A connection to one of its mirrors (#1693) says which.
+            let mirror = c
+                .mirror
+                .and_then(|i| snap.and_then(|s| s.mirrors.get(i)))
+                .map(mdm_engine::MirrorView::place);
+            conn_info(&c.status, mirror.as_deref())
+        })
+        .collect();
+    // The shared table's header (columns.rs, #3000), the scroll bar after it.
+    let cols = crate::columns::Table {
+        key: "progress-connections",
+        head: Rect::from_min_max(o + vec2(19.0, 275.0), o + vec2(511.0, 299.0)),
+        titles: &titles,
+        defaults: &[30.0 + dx, 100.0, 362.0 - dx],
     }
-    // Column titles end in "..." before their column's line, whole on hover; a long "N." starts
-    // at the list's edge.
-    let head = |x: f32, right: f32, label: &str| {
-        let (rc, cut) = winui::text_fit(p, o.x + x, o.y + 290.0, label, winui::TEXT(), o.x + right);
-        if cut {
-            winui::full_on_hover(ui, rc, ("connections-head", x as i32), label);
-        }
-    };
-    let x = if winui::text_width(p, number) > 21.0 {
-        21.0
-    } else {
-        25.0
-    };
-    head(x, 46.0 + dx, number);
-    // i18n: column title: bytes this connection received
-    head(55.0 + dx, 146.0 + dx, crate::i18n::t("Downloaded"));
-    // i18n: column title: what the connection is doing
-    head(155.0 + dx, 496.0, crate::i18n::t("Info"));
+    .show(ui, |c| {
+        let cells: Vec<String> = match c {
+            0 => conns.iter().map(|c| (c.id + 1).to_string()).collect(),
+            1 => conns.iter().map(|c| size3(c.downloaded)).collect(),
+            _ => infos.clone(),
+        };
+        // The number ends 15 px short of its border.
+        let lead = if c == 0 { 15.0 } else { 6.0 };
+        crate::columns::fit_texts(p, titles[c], lead, cells.iter().map(String::as_str))
+    });
+    let [(n0, n1), (d0, _), (i0, i1)] = [cols[0], cols[1], cols[2]];
     let key = egui::Id::unique(("conn-scroll", ui.ctx().viewport_id()));
     let visible = 6usize;
     let body = r(o, 19.0, 299.0, 492.0, 100.0);
@@ -2936,34 +3305,41 @@ fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>)
     let clip = p.with_clip_rect(body);
     for (k, c) in conns.iter().skip(first).take(visible + 1).enumerate() {
         let top = o.y + 299.0 + 17.0 * k as f32;
+        // Each cut to its own column.
+        let cell = |a: f32, b: f32| {
+            clip.with_clip_rect(
+                winui::rect(Rect::from_min_max(pos2(a, top), pos2(b, top + 17.0)))
+                    .intersect(clip.clip_rect()),
+            )
+        };
         // Its room starts at the list's edge, not 6 px into it as a window's text does.
         winui::text_right_within(
-            &clip,
-            o.x + 33.0 + dx,
+            &cell(n0, n1),
+            n1 - 15.0,
             top + 12.0,
             &(c.id + 1).to_string(),
             winui::TEXT(),
-            o.x + 21.0,
+            n0 + 2.0,
         );
         text(
-            &clip,
-            o.x + 56.0 + dx,
+            &cell(d0, cols[1].1),
+            d0 + 7.0,
             top + 12.0,
             &size3(c.downloaded),
             winui::TEXT(),
         );
-        let info = conn_info(&c.status);
+        let info = &infos[first + k];
         // The Info column ends at the scrollbar.
         let (rect, cut) = winui::text_fit(
-            &clip,
-            o.x + 155.0 + dx,
+            &cell(i0, i1),
+            i0 + 6.0,
             top + 12.0,
-            &info,
+            info,
             winui::TEXT(),
-            o.x + 507.0,
+            i1.min(o.x + 510.0) - 3.0,
         );
         if cut {
-            winui::full_on_hover(ui, rect.intersect(body), ("conn", c.id), &info);
+            winui::full_on_hover(ui, rect.intersect(body), ("conn", c.id), info);
         }
     }
     // The shared scroll bar, the main list's.
@@ -2991,9 +3367,65 @@ fn spoken_name(caption: &str, value: &str) -> String {
     name.replace('&', "&&")
 }
 
+/// The amount received with its share, in a language other than English: plain brackets around
+/// the share as the language writes it, "10,808 MB (%4,66)" (#2594). English keeps IDM's
+/// "( 4.66 % )": the spaces inside were IDM's English layout, not a rule of the other languages.
+fn share_in_brackets(size: &str, share: &str) -> String {
+    format!("{size} ({share})")
+}
+
 #[cfg(test)]
 mod tests {
+    /// #2759: a window opens with its details as they were last left; pressing Show / Hide
+    /// details says what it switched to, once.
+    #[test]
+    fn details_open_as_they_were_last_left() {
+        let mut p = super::Progress::new(1, true);
+        assert!(p.details, "shown when nothing was kept");
+        assert_eq!(p.take_details_toggled(), None);
+        let mut p = super::Progress::new(1, true).details_from(false);
+        assert!(!p.details);
+        p.details = !p.details;
+        p.details_toggled = Some(p.details);
+        assert_eq!(p.take_details_toggled(), Some(true));
+        assert_eq!(p.take_details_toggled(), None);
+    }
+
     use super::*;
+
+    /// #1693: a connection to a mirror says which, while it connects and receives; any other
+    /// state reads as it always did.
+    #[test]
+    fn a_connection_to_a_mirror_says_which() {
+        let on = |s: &ConnStatus| conn_info(s, Some("mirror.test:8080"));
+        assert!(on(&ConnStatus::Receiving).contains("mirror.test:8080"));
+        assert!(on(&ConnStatus::Connecting).contains("mirror.test:8080"));
+        assert_eq!(on(&ConnStatus::Finished), "");
+        assert_eq!(
+            conn_info(&ConnStatus::Receiving, None),
+            crate::i18n::t("Receiving data...")
+        );
+    }
+
+    /// #2687: a connection closed because the number was lowered says so, with the number; the
+    /// Speed Limiter tab's box takes a number from 1 to the limit and nothing else.
+    #[test]
+    fn a_lowered_number_of_connections_reads_and_applies() {
+        assert_eq!(
+            conn_info(&ConnStatus::Closed { wanted: 2 }, None),
+            "Closed: 2 connections wanted"
+        );
+        assert_eq!(
+            conn_info(&ConnStatus::Closed { wanted: 1 }, Some("mirror.test")),
+            "Closed: 1 connection wanted"
+        );
+        assert_eq!(wanted_connections("2", 32), Some(2));
+        assert_eq!(wanted_connections(" 32 ", 32), Some(32));
+        assert_eq!(wanted_connections("33", 32), None);
+        assert_eq!(wanted_connections("0", 32), None);
+        assert_eq!(wanted_connections("", 32), None);
+        assert_eq!(wanted_connections("100", 128), Some(100));
+    }
 
     /// The name a row is said with: caption, then value, and the value's own `&` doubled so that
     /// `winui::expose` (which reads `&&` as one `&`) says the address whole.
@@ -3180,12 +3612,60 @@ mod tests {
         assert_eq!(number_column_extra(12.0, 11.0), 0.0, "10 to 99");
         assert_eq!(number_column_extra(18.0, 11.0), 5.0, "100 to 128");
         assert_eq!(number_column_extra(14.5, 11.0), 2.0, "wider digits");
-        assert_eq!(number_column_extra(6.0, 31.0), 6.0, "a longer title");
+        assert_eq!(number_column_extra(6.0, 31.0), 11.0, "a longer title");
         assert_eq!(
             number_column_extra(500.0, 11.0),
             60.0,
             "never past the Info column"
         );
+    }
+
+    /// The number column's title is whole in the shared header, however long it is in the
+    /// language ("N." is "ลำดับที่" in Thai): the column is widened for it (#1101), as it was
+    /// before the tables shared one header, which starts each title 6 px into its column
+    /// (#3005, which kept that title at the list's edge instead, showed it was cut).
+    #[test]
+    fn the_number_columns_title_is_whole() {
+        // Up to the 60 px the column grows by at most (it never pushes Info away).
+        for title in ["N.", "Nr.", "Rhif", "Uimh.", "Number"] {
+            let ctx = egui::Context::default();
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 400.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                let dx = number_column_extra(6.0, winui::text_width(ui.painter(), title));
+                crate::columns::Table {
+                    key: "t-number-title",
+                    head: Rect::from_min_max(pos2(19.0, 275.0), pos2(511.0, 299.0)),
+                    titles: &[title, "Downloaded", "Info"],
+                    defaults: &[30.0 + dx, 100.0, 362.0 - dx],
+                }
+                .show(ui, |_| 0.0);
+            });
+            let shown: Vec<String> = out
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+            // Nothing is painted here.
+            out.textures_delta.clear();
+            assert!(
+                shown.iter().any(|t| t == title),
+                "{title:?} is cut: {shown:?}"
+            );
+        }
+    }
+
+    /// Other languages put their share in plain brackets, without English's inner spaces
+    /// (#2594: Turkish showed "( %4,66 )").
+    #[test]
+    fn a_translated_share_sits_in_plain_brackets() {
+        assert_eq!(share_in_brackets("10,808 MB", "%4,66"), "10,808 MB (%4,66)");
+        assert_eq!(share_in_brackets("1,5 MB", "4,66 %"), "1,5 MB (4,66 %)");
     }
 
     /// A download of unknown size has no percentage in its title (from #384).
@@ -3280,6 +3760,54 @@ mod tests {
         assert_eq!(p.status_drop(), RENAME_DROP);
         p.tab = Tab::Completion;
         assert_eq!(p.status_drop(), RENAME_DROP);
+    }
+
+    #[test]
+    fn file_table_cells_keep_left_to_right_order_in_rtl() {
+        fn shown_rtl(text: &str) -> String {
+            use unicode_bidi::{BidiInfo, Level};
+            let info = BidiInfo::new(text, Some(Level::rtl()));
+            let para = &info.paragraphs[0];
+            info.reorder_line(para, para.range.clone())
+                .chars()
+                .filter(|c| !matches!(*c, '\u{2066}'..='\u{2069}'))
+                .collect()
+        }
+
+        assert_eq!(shown_rtl("_CON.txt"), "CON.txt_");
+
+        let isolated = table_cell_text(true, 0, "_CON.txt");
+        assert_eq!(isolated.as_ref(), "\u{2066}_CON.txt\u{2069}");
+        assert_eq!(shown_rtl(&isolated), "_CON.txt");
+
+        for case in [
+            "_file_.bin",
+            "What_ Why_.txt",
+            r"Season 1\x_y\f.bin",
+            "123_456.txt",
+            "(1) name.mkv",
+        ] {
+            let shown = table_cell_text(true, 0, case);
+            assert_eq!(shown_rtl(&shown), case, "{case:?}");
+        }
+
+        let arabic = shown_rtl(&table_cell_text(true, 0, "_ملف.txt"));
+        assert!(
+            arabic.starts_with('_') && arabic.ends_with(".txt"),
+            "{arabic:?}"
+        );
+
+        let cut = table_cell_text(true, 0, "_CON_long.txt")
+            .chars()
+            .take(5)
+            .collect::<String>()
+            + "...";
+        assert_eq!(shown_rtl(&cut), "_CON...");
+
+        let size_cell = table_cell_text(true, 1, "1.2 MB");
+        assert!(matches!(size_cell, std::borrow::Cow::Borrowed("1.2 MB")));
+        let plain_cell = table_cell_text(false, 0, "_CON.txt");
+        assert!(matches!(plain_cell, std::borrow::Cow::Borrowed("_CON.txt")));
     }
 }
 
@@ -3437,9 +3965,10 @@ mod glide_tests {
         assert_eq!(d.rate, 0.0, "still: the app's own pace");
     }
 
-    /// The window is drawn as often as its bar moves a pixel, 25 times a second at most (12.5
-    /// while the main window is shown); a bar that moves less than a pixel between the app's own
-    /// frames asks for none.
+    /// The window is drawn as often as its bar moves a pixel, 25 times a second at most, while
+    /// the main window is hidden in the notification area; a bar that moves less than a pixel
+    /// between the app's own frames asks for none, and none is asked while the main window isn't
+    /// hidden (#2450: each one drew the main window too).
     #[test]
     fn frames_come_as_often_as_the_bar_moves_a_pixel() {
         use std::time::Duration;
@@ -3450,14 +3979,12 @@ mod glide_tests {
             glide_frame(10.0 * mb, total, 1.0, false),
             Some(Duration::from_millis(40))
         );
-        assert_eq!(
-            glide_frame(10.0 * mb, total, 1.0, true),
-            Some(Duration::from_millis(80))
-        );
+        // The main window shown: the app's own frames, whatever the pace.
+        assert_eq!(glide_frame(10.0 * mb, total, 1.0, true), None);
+        assert_eq!(glide_frame(2.0 * mb, total, 1.0, true), None);
         // At 2 MB/s: 10 pixels a second (15 at 150 %).
         let every = glide_frame(2.0 * mb, total, 1.0, false).unwrap();
         assert!((every.as_secs_f64() - 1.0 / (0.02 * 511.0)).abs() < 1e-3);
-        assert_eq!(glide_frame(2.0 * mb, total, 1.0, true), Some(every));
         let every = glide_frame(2.0 * mb, total, 1.5, false).unwrap();
         assert!((every.as_secs_f64() - 1.0 / (0.03 * 511.0)).abs() < 1e-3);
         // At 0.5 MB/s: 2.6 pixels a second, the app's 4 frames do.

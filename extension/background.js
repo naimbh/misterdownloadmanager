@@ -12,7 +12,13 @@
 
 const ext = globalThis.browser ?? globalThis.chrome;
 const HOST = "com.misterdownloadmanager.host";
-const VERSION = ext.runtime.getManifest().version;
+// The version as people read it ("0.6.0-pre.1", "0.6.0"): sent to the app with every message and
+// shown in the popup.
+const VERSION = displayVersion(ext.runtime.getManifest());
+// Its number, which the update-app nudge compares (`older`): a pre-release's is the release before
+// it (0.5.65535.1 for 0.6.0-pre.1), so an app of that release isn't told to update to one that
+// isn't out.
+const RELEASED = ext.runtime.getManifest().version;
 const HELP = "https://misterdownloadmanager.com/help/browser-help.html";
 const action = ext.action ?? ext.browserAction;
 // Safari has no downloads API at all (nor proxy): it can't take a download from the browser, so
@@ -71,7 +77,7 @@ async function native(message, ms = HOST_WAIT) {
   try {
     const reply = (await withTimeout(ext.runtime.sendNativeMessage(HOST, sent), ms)) || {};
     if (reply.version) {
-      await noteStatus(older(reply.version, VERSION) ? "update-app" : null, reply.version);
+      await noteStatus(older(reply.version, RELEASED) ? "update-app" : null, reply.version);
       // The answer to `rules` also says whether the app looks videos up for the button.
       await noteLookup(reply.videoLookup === true);
     } else if (reply.ok || reply.why === "options") await noteStatus(null);
@@ -144,8 +150,11 @@ async function noteLinksNotice(result) {
 }
 
 // A download (`kind`, one of REMOTE_ADD) for MDM: to the other MDM when one is chosen, else to
-// this computer's. Never throws.
-async function download(kind, message) {
+// this computer's. Never throws. The worker stays up meanwhile (`awake`).
+function download(kind, message) {
+  return awake(sendDownload(kind, message));
+}
+async function sendDownload(kind, message) {
   const prev = await readStatus();
   if (prev && prev.notice) {
     status = { ...prev, notice: "" };
@@ -406,6 +415,7 @@ function hostAsk(message) {
         if (nativePort === port) nativePort = null;
         const why = e ? hostProblem(e) : "not-running";
         for (const r of hostWaiting.splice(0)) r({ ok: false, why });
+        if (awakeWanted && !e) holdAwake();
       });
     }
     let done = false;
@@ -453,6 +463,92 @@ function closeHostPort() {
   } catch {
     // Already gone.
   }
+  // A job that needs the worker kept up holds a port of its own now.
+  if (awakeWanted) holdAwake();
+}
+
+// ---- staying up while there is work (Chrome before 110) ------------------------------------
+
+// Chrome 110 and later keep the service worker running while it works: each call into the
+// browser resets its 30-second idle timer. Chrome and Edge 109 (Windows 7's and 8.1's last, and
+// the forks on it: Supermium, Thorium) stop it 30 seconds after it started, whatever it does:
+// there, neither calls, nor events (an alarm, a message, storage.onChanged), nor an offscreen
+// document's messages count, only an open native messaging port (Chrome 105 and later) or a
+// native message waiting for its answer (measured in Chromium 109). A job that must not be cut
+// halfway (a download handed over, from the browser's event to the app's answer; a request to
+// another MDM; the popup's list) holds a port to the host while it runs. The host then waits for
+// a message that never comes, doing nothing. The port is opened only when the job could reach
+// the 30 seconds: from the moment the worker is AWAKE_AGE old, or once the job has run
+// AWAKE_AFTER; it closes AWAKE_GRACE after the last job ended (the popup's list asks every
+// second). Firefox's background page sleeps when idle too, but each event it gets starts its 30
+// seconds again, and a native message waiting for its answer keeps it (measured in ESR 115): no
+// port there. Safari has none. What must outlast the worker anyway (the rules, the status, the
+// pause, the running count, a tab's media) is in storage; a download the worker didn't answer
+// goes on as the browser's own, so nothing is lost.
+const STARTED = Date.now();
+const AWAKE_AGE = 15000;
+const AWAKE_AFTER = 10000;
+const AWAKE_GRACE = 3000;
+const KEEP_AWAKE = (() => {
+  try {
+    const background = ext.runtime.getManifest().background || {};
+    return Boolean(background.service_worker) && !SAFARI && typeof ext.runtime.connectNative === "function";
+  } catch {
+    return false;
+  }
+})();
+let awakeJobs = 0;
+let awakePort = null;
+let awakeRelease = null;
+// A job asked for the worker to be kept up (it is old enough, or ran long enough).
+let awakeWanted = false;
+
+function holdAwake() {
+  if (awakeRelease) clearTimeout(awakeRelease);
+  awakeRelease = null;
+  if (!awakeJobs) return;
+  awakeWanted = true;
+  // The popup's list holds a port to the host already (hostAsk): that one keeps the worker up.
+  if (awakePort || nativePort) return;
+  try {
+    const port = ext.runtime.connectNative(HOST);
+    awakePort = port;
+    // Gone (no host here, it stopped): the jobs go on without it; the next job tries again.
+    port.onDisconnect.addListener(() => {
+      void ext.runtime.lastError;
+      if (awakePort === port) awakePort = null;
+    });
+  } catch {
+    awakePort = null;
+  }
+}
+
+function releaseAwake() {
+  awakeRelease = null;
+  if (awakeJobs) return;
+  awakeWanted = false;
+  const port = awakePort;
+  awakePort = null;
+  try {
+    if (port) port.disconnect();
+  } catch {
+    // Already gone.
+  }
+}
+
+// `job` (a promise) with the worker kept up until it settles; the same promise's result.
+function awake(job) {
+  if (!KEEP_AWAKE) return job;
+  awakeJobs++;
+  const wait = Math.min(AWAKE_AFTER, Math.max(0, AWAKE_AGE - (Date.now() - STARTED)));
+  // An old worker: the port at once (Chrome 109 may stop it any moment now).
+  const hold = wait ? setTimeout(holdAwake, wait) : (holdAwake(), null);
+  const done = () => {
+    if (hold) clearTimeout(hold);
+    awakeJobs = Math.max(0, awakeJobs - 1);
+    if (!awakeJobs && !awakeRelease && (awakePort || awakeWanted)) awakeRelease = setTimeout(releaseAwake, AWAKE_GRACE);
+  };
+  return Promise.resolve(job).finally(done);
 }
 
 // A download's place in the popup's filters (mdm_ipc::api::recent_filter).
@@ -565,7 +661,10 @@ function watchRecent(now = true) {
   recentTimer = setTimeout(recentTick, now ? 0 : recentPorts.size ? RECENT_EVERY : BADGE_EVERY);
 }
 
-async function recentTick() {
+function recentTick() {
+  return awake(recentRound());
+}
+async function recentRound() {
   recentTimer = null;
   if (recentBusy) return watchRecent(false);
   recentBusy = true;
@@ -643,6 +742,22 @@ ext.runtime.onConnect.addListener((port) => {
   watchRecent();
 });
 
+// The version a manifest was packed from (tools/extension/pack.ps1, tools/release/version.py):
+// Chromium's and Safari's say it in `version_name`; Firefox's has only the number, where a
+// pre-release is its release's predecessor with N as a fourth part (0.6.0-pre.1 is 0.5.65535.1,
+// 0.6.1-pre.1 is 0.6.0.1, 1.0.0-pre.1 is 0.65535.65535.1). A release is its own X.Y.Z.
+function displayVersion(manifest) {
+  if (manifest.version_name) return manifest.version_name;
+  const v = String(manifest.version || "");
+  const p = v.split(".").map(Number);
+  if (p.length !== 4 || p.some((n) => !Number.isInteger(n))) return v;
+  const [a, b, c, n] = p;
+  const TOP = 65535;
+  if (b === TOP && c === TOP) return `${a + 1}.0.0-pre.${n}`;
+  if (c === TOP) return `${a}.${b + 1}.0-pre.${n}`;
+  return `${a}.${b}.${c + 1}-pre.${n}`;
+}
+
 // a < b, both "x.y.z".
 // Is version `a` an older release than `b`? Only the first two numbers count: the store can publish
 // a bug-fix add-on before its app is out, and nothing it offers needs that app.
@@ -658,6 +773,10 @@ function older(a, b) {
 // ---- status: the toolbar button's badge and title, the popup's first line ------------------
 
 let status = null; // {why, app, at, videoLookup}
+// What the toolbar button shows everywhere ({color, text, title, siteToo}, showStatus), and the
+// tabs whose button has values of their own (tab id → address, badgeTab): a site's pause.
+let shown = null;
+const siteBadged = new Map();
 async function readStatus() {
   if (!status) status = (await ext.storage.local.get({ status: { why: null } })).status;
   return status;
@@ -702,23 +821,138 @@ async function showStatus() {
   const { paused } = await ext.storage.local.get({ paused: false });
   const running = !remote && !why && !paused && runningNow > 0 ? (runningNow > 99 ? "99+" : String(runningNow)) : "";
   try {
-    await action.setBadgeBackgroundColor({ color: why ? "#C42B1C" : running ? "#0078D4" : "#6B6B6B" });
-    if (action.setBadgeTextColor) await action.setBadgeTextColor({ color: "#FFFFFF" }).catch(() => {});
-    await action.setBadgeText({ text: why && why !== "update-app" ? "!" : paused ? "II" : running });
     const notice = isFreshNotice ? s.notice : "";
     const title = why ? t(`status_${why.replace(/-/g, "_")}`) : paused ? t("status_paused") : (notice || (remote ? t("status_remote", remote.url) : t("status_connected")));
-    await action.setTitle({ title: running ? `${title}\n${t("status_running", running)}` : title });
+    shown = {
+      color: why ? "#C42B1C" : running ? "#0078D4" : "#6B6B6B",
+      text: why && why !== "update-app" ? "!" : paused ? "II" : running,
+      title: running ? `${title}\n${t("status_running", running)}` : title,
+      // A problem (MDM not reached) or the browser-wide pause says more than a site's pause.
+      siteToo: !(why && why !== "update-app") && !paused,
+    };
+    await action.setBadgeBackgroundColor({ color: shown.color });
+    if (action.setBadgeTextColor) await action.setBadgeTextColor({ color: "#FFFFFF" }).catch(() => {});
+    await action.setBadgeText({ text: shown.text });
+    await action.setTitle({ title: shown.title });
   } catch {
     // No toolbar button (a browser without one): the popup and the help page still say it.
   }
+  // The tabs showing a site's pause follow what the button shows everywhere else.
+  await readPausedSites();
+  for (const [id, url] of [...siteBadged]) await badgeTab(id, url);
 }
+
+// ---- paused on one site (#2741): the popup's "Pause on this site" ------------------------------
+
+// The sites whose downloads the browser keeps for now: host names as the tab showed them (a
+// download from one of their subdomains, or that one of their pages started, is theirs too).
+// Kept in the session's storage (memory only: the pause ends when the browser closes), read back
+// when the browser starts this script again; a browser without it keeps them in this script.
+// The tabs with button values of their own are kept beside them: the browser keeps those values
+// while it stops and starts this script.
+let pausedSites = null;
+async function readPausedSites() {
+  if (pausedSites) return pausedSites;
+  let kept = {};
+  if (ext.storage.session) kept = await ext.storage.session.get({ pausedSites: [], siteTabs: [] }).catch(() => ({}));
+  if (pausedSites) return pausedSites;
+  const sites = Array.isArray(kept.pausedSites) ? kept.pausedSites : [];
+  pausedSites = new Set(sites.filter((h) => typeof h === "string" && h));
+  for (const pair of Array.isArray(kept.siteTabs) ? kept.siteTabs : []) {
+    if (Array.isArray(pair) && Number.isInteger(pair[0]) && !siteBadged.has(pair[0])) siteBadged.set(pair[0], String(pair[1] || ""));
+  }
+  return pausedSites;
+}
+
+async function keepPausedSites() {
+  if (!ext.storage.session || !pausedSites) return;
+  await ext.storage.session.set({ pausedSites: [...pausedSites], siteTabs: [...siteBadged] }).catch(() => {});
+}
+
+function hostOf(url) {
+  try {
+    const u = new URL(url);
+    return /^https?:$/.test(u.protocol) ? u.hostname.toLowerCase().replace(/\.+$/, "") : "";
+  } catch {
+    return "";
+  }
+}
+
+// The paused site `url` is on ("" when none).
+async function pausedSiteOf(url) {
+  const host = hostOf(url);
+  if (!host) return "";
+  for (const p of await readPausedSites()) if (host === p || host.endsWith(`.${p}`)) return p;
+  return "";
+}
+
+// Whether a download is on a paused site: its address, the one it started from, or its page's.
+async function onPausedSite(item, url) {
+  if ((await readPausedSites()).size === 0) return false;
+  for (const u of [url, firstUrl(item), item.referrer, item.page]) if (u && (await pausedSiteOf(u))) return true;
+  return false;
+}
+
+// On: `host` paused. Off: the paused site it is on goes on again (a subdomain's switch shows its
+// site's pause).
+async function pauseSite(host, on) {
+  const sites = await readPausedSites();
+  if (on) sites.add(host);
+  else sites.delete(await pausedSiteOf(`https://${host}/`));
+  await keepPausedSites();
+  // Taken at once: the files a page would open (made downloads) open again, and every tab of the
+  // site shows it on the button, without a reload.
+  await syncOpenedRule();
+  if (!shown) await showStatus();
+  const tabs = await ext.tabs.query({}).catch(() => []);
+  for (const tab of tabs) if (Number.isInteger(tab.id)) await badgeTab(tab.id, tab.url || "");
+}
+
+// A tab's button: "II" and a tip of its own on a paused site, else what it shows everywhere. A
+// tab's own values hide the button's, so a tab that had them gets the button's again (the
+// browsers have no common way to take them away).
+async function badgeTab(id, url) {
+  await readPausedSites();
+  const on = Boolean(shown && shown.siteToo && (await pausedSiteOf(url)));
+  if (!on && !siteBadged.has(id)) return;
+  try {
+    if (on) {
+      if (siteBadged.get(id) !== url) {
+        siteBadged.set(id, url);
+        await keepPausedSites();
+      }
+      await action.setBadgeBackgroundColor({ tabId: id, color: "#6B6B6B" });
+      await action.setBadgeText({ tabId: id, text: "II" });
+      await action.setTitle({ tabId: id, title: t("status_site_paused") });
+    } else {
+      siteBadged.delete(id);
+      await keepPausedSites();
+      if (!shown) return;
+      await action.setBadgeBackgroundColor({ tabId: id, color: shown.color });
+      await action.setBadgeText({ tabId: id, text: shown.text });
+      await action.setTitle({ tabId: id, title: shown.title });
+    }
+  } catch {
+    // A tab closed meanwhile, or no toolbar button.
+  }
+}
+
+ext.tabs.onUpdated.addListener((id, change, tab) => {
+  // The browser drops a tab's own button values at each new page: given again on a paused site.
+  if (!change.url && change.status !== "complete") return;
+  badgeTab(id, change.url || (tab && tab.url) || "").catch(() => {});
+});
+ext.tabs.onRemoved.addListener((id) => {
+  if (siteBadged.delete(id)) keepPausedSites();
+});
 
 // ---- the rules: Options in the app, kept here between the browser's stops ------------------
 
-// {types, capture, captureOff, excludedSites, excludedAddresses, opened, minKb, torrents, at};
+// {types, capture, captureOff, excludedSites, excludedAddresses, opened, minKb, torrents, magnets, at};
 // null until first asked. `captureOff`: why `capture` is false (a host before #208 doesn't say).
 // `torrents`: false while the app's Torrent settings leave .torrent files to the browser (#1058;
-// a host before it doesn't say, and takes them as listed).
+// a host before it doesn't say, and takes them as listed). `magnets`: false while they leave
+// magnet links to it (#1958: saving .torrent links as files takes no magnet link).
 let rules = null;
 
 async function storedRules() {
@@ -747,6 +981,8 @@ async function askRules() {
       opened: reply.opened !== false,
       minKb: Number(reply.minKb) || 0,
       torrents: reply.torrents !== false,
+      // A host before #1958 doesn't say: magnet links follow `torrents`, as they did.
+      magnets: typeof reply.magnets === "boolean" ? reply.magnets : reply.torrents !== false,
       at: Date.now(),
     };
     await ext.storage.local.set({ rules });
@@ -756,7 +992,7 @@ async function askRules() {
   // No MDM on this computer, another one chosen: the app's default file types (the browser
   // keeps the files it would open).
   if (await remoteTarget()) {
-    rules = { types: DEFAULT_TYPES, capture: true, excludedSites: "", excludedAddresses: [], opened: false, minKb: 0, torrents: true, at: Date.now() };
+    rules = { types: DEFAULT_TYPES, capture: true, excludedSites: "", excludedAddresses: [], opened: false, minKb: 0, torrents: true, magnets: true, at: Date.now() };
     // Kept as the app's are: Safari's page.js holds links by the stored copy.
     await ext.storage.local.set({ rules });
     return rules;
@@ -958,10 +1194,10 @@ async function tabPage(tabId) {
   const web = (u) => typeof u === "string" && /^https?:\/\//i.test(u);
   try {
     const tab = await ext.tabs.get(tabId);
-    if (web(tab.url)) return { url: tab.url, incognito: Boolean(tab.incognito) };
+    if (web(tab.url)) return { url: tab.url, title: tabTitle(tab), incognito: Boolean(tab.incognito) };
     if (tab.openerTabId >= 0) {
       const opener = await ext.tabs.get(tab.openerTabId);
-      if (web(opener.url)) return { url: opener.url, incognito: Boolean(opener.incognito) };
+      if (web(opener.url)) return { url: opener.url, title: tabTitle(opener), incognito: Boolean(opener.incognito) };
     }
   } catch {
     // Gone already: `pageOf` looks again.
@@ -1160,6 +1396,16 @@ const SEGMENT_TYPE = /^(video\/mp2t|video\/iso\.segment|audio\/iso\.segment)$/;
 const SEGMENT_EXT = /\.(ts|m4s|m4f|cmfv|cmfa|cmft)$/;
 const MEDIA_EXT = /\.(mp4|m4v|webm|mkv|mov|avi|wmv|flv|3gp|ogv|mp3|m4a|aac|ogg|oga|opus|flac|wav|wma)$/;
 const AUDIO_EXT = /^(mp3|m4a|aac|oga|ogg|opus|flac|wav|wma)$/;
+const SUB_EXT = /\.(vtt|srt|ass|ssa|ttml|dfxp)$/;
+const SUB_TYPE_EXT = {
+  "text/vtt": "vtt",
+  "application/x-subrip": "srt",
+  "text/srt": "srt",
+  "application/ttml+xml": "ttml",
+  "application/x-ass": "ass",
+  "text/x-ssa": "ssa",
+};
+const SUB_NOISE = /(?:^|[/._-])(?:thumbs?|thumbnails?|sprites?|storyboards?|trickplay|preview|chapters?)(?:[-_.\d]|$)|(?:[-_./](?:seg|segment|chunk|frag|part)[-_.]?\d+|\/\d+)\.(?:vtt|ttml)$/i;
 // The types a manifest is sometimes served as, besides its own (#171): plain text, no type, a
 // file's, XML. Such an answer is only noted (`maybe`, MAYBE_MAX a tab), never listed unread.
 const MAYBE_TYPE = /^(text\/plain|(application|binary)\/octet-stream|(application|text)\/xml|)$/;
@@ -1171,7 +1417,33 @@ const MANIFEST_MAX = 2 << 20;
 const pathOf = (url) => url.split(/[?#]/)[0];
 const headerOf = (d, name) => ((d.responseHeaders || []).find((h) => h.name.toLowerCase() === name) || {}).value || "";
 
-// What a response the tab got is, for the list: {kind: "hls" | "dash" | "video" | "audio", mime,
+// Infer extension and language code from a subtitle URL and its Content-Type.
+function subMeta(url, mime) {
+  const cleanMime = String(mime || "").split(";")[0].trim().toLowerCase();
+  const extMatch = /\.([a-z0-9]{2,5})$/i.exec(pathOf(url));
+  const ext = (extMatch ? extMatch[1].toLowerCase() : SUB_TYPE_EXT[cleanMime] || "vtt").slice(0, 8);
+  let lang = "";
+  try {
+    const u = new URL(url);
+    for (const k of ["lang", "language", "srclang", "hl", "locale", "cc"]) {
+      const v = (u.searchParams.get(k) || "").trim();
+      if (/^[a-z]{2,3}(?:-[a-z]{2,4})?$/i.test(v)) {
+        lang = v;
+        break;
+      }
+    }
+    if (!lang) {
+      const base = u.pathname.split("/").pop() || "";
+      const m = /(?:^|[._-])([a-z]{2}(?:-[a-z]{2,4})?)\.(?:vtt|srt|ass|ssa|ttml|dfxp)$/i.exec(base);
+      if (m && !/^(?:sub|srt|vtt|ass|ssa|cc|hd|sd|ts|ad|ok)$/i.test(m[1])) lang = m[1];
+    }
+  } catch {
+    // Ignore malformed URLs.
+  }
+  return { ext, lang };
+}
+
+// What a response the tab got is, for the list: {kind: "hls" | "dash" | "video" | "audio" | "sub", mime,
 // size}, or null (not media, a segment, a piece of a file, too small to be a file of its own).
 function mediaKind(d) {
   if (d.tabId < 0 || !/^https?:/i.test(d.url) || d.url.length > URL_MAX) return null;
@@ -1187,6 +1459,17 @@ function mediaKind(d) {
   if (/\.m3u8$/.test(path) || /mpegurl/.test(mime)) return { kind: "hls", mime, size: 0 };
   if (/\.mpd$/.test(path) || /dash\+xml/.test(mime)) return { kind: "dash", mime, size: 0 };
   if (SEGMENT_TYPE.test(mime) || SEGMENT_EXT.test(path)) return null;
+  // External subtitles (VTT/SRT/ASS/TTML) loaded by the player, excluding YouTube's internal
+  // timedtext API (handled by yt-dlp directly) and sprite/thumbnail/segment VTTs.
+  if (
+    (SUB_EXT.test(path) || Boolean(SUB_TYPE_EXT[mime])) &&
+    !isYouTube(d.url) &&
+    !/\/api\/timedtext\b/i.test(d.url) &&
+    !SUB_NOISE.test(path)
+  ) {
+    const len = Number(headerOf(d, "content-length")) || 0;
+    if (len <= 10 << 20) return { kind: "sub", mime, size: len };
+  }
   const ext = (MEDIA_EXT.exec(path) || [])[1] || "";
   // Maybe a manifest whose address and type don't say so (#171): a player's own small text or
   // untyped answer, read only when a stream is asked for and none is known (`sniffTab`).
@@ -1215,6 +1498,12 @@ function mediaKind(d) {
     // a video's tracks alone. The button offers it when its page can't be looked up and the
     // file's own header says it is the video under it (`playedChoice`).
     if (total && size >= SOUND_MIN && !sliced) return { kind: audio ? "audio" : "video", mime, size, ranged: true };
+    // #2324: a whole sound a page's script fetched to play from memory (its player's <audio>
+    // plays a blob:, as a site's player behind a sign-in may), smaller than a listed file: its
+    // server's whole answer, typed as a sound, SOUND_MIN or more. Kept apart as well, never
+    // listed: the button over that page's own sound player offers it when its page can't be
+    // looked up (`playedChoice`, a sound player's: a sound alone).
+    if (d.statusCode === 200 && !range && !sliced && size >= SOUND_MIN && mime.startsWith("audio/")) return { kind: "audio", mime, size, ranged: true };
     return null;
   }
   return { kind: audio ? "audio" : "video", mime, size };
@@ -1239,8 +1528,9 @@ function noteMedia(d, found, sent) {
     return;
   }
   // A file in a stream's own folder is one of its pieces (a DASH init segment, a fragment).
+  // Subtitles can live in the same folder as the manifest, so keep them unless already inside info.children.
   const inStream = (it) => isStream(it) && folderOf(it.url) && d.url.startsWith(folderOf(it.url));
-  if (!isStream(found) && tab.items.some(inStream)) return;
+  if (!isStream(found) && found.kind !== "sub" && tab.items.some(inStream)) return;
   // `at`: when the tab first got it (#1092: what a feed's player loaded while a video played).
   const item = { url: d.url, kind: found.kind, frameId: d.frameId || 0, mime: found.mime, size: found.size, at: Date.now(), ...(sent ? { sent } : {}) };
   if (found.ranged) {
@@ -1384,6 +1674,7 @@ if (ext.webRequest && ext.webRequest.onSendHeaders) {
     ext.webRequest.onSendHeaders.addListener(
       (d) => {
         if (d.tabId < 0) return;
+        noteGoogleAccount(d);
         const sent = {};
         for (const h of d.requestHeaders || []) {
           const name = String(h.name).toLowerCase();
@@ -1482,6 +1773,7 @@ if (ext.webRequest && ext.webRequest.onResponseStarted) {
 }
 ext.tabs.onRemoved.addListener((id) => {
   tabFullscreen.delete(id);
+  googleBack.then(() => googleAccounts.delete(id) && keepGoogleAccounts());
   mediaBack.then(() => media.delete(id) && keepMedia());
 });
 // Another page in the tab: what the last one loaded goes (not for a move within the page, #part).
@@ -1713,17 +2005,24 @@ async function mediaList(tabId) {
     const variantOf = (s) =>
       s.info && !s.info.failed ? s.info.children.includes(p) : s.frameId === it.frameId && folderOf(s.url) && p.startsWith(folderOf(s.url));
     if (it.kind === "hls" && shown.some((s) => s.kind === "hls" && variantOf(s))) continue;
+    if (it.kind === "sub" && shown.some((s) => isStream(s) && s.info && !s.info.failed && s.info.children.includes(p))) continue;
     shown.push(it);
     const frame = frames[it.frameId] || { players: [] };
     const player = frame.players.find((v) => v.src === it.url);
     const info = it.info && !it.info.failed ? it.info : null;
     // A stream is named in the Download video window; a file here, with its type (#800).
-    const named = isStream(it) ? null : mediaName(it.url, it.mime, title, mediaTitleName).name;
+    const sub = it.kind === "sub" ? subMeta(it.url, it.mime) : null;
+    const named = isStream(it)
+      ? null
+      : sub
+        ? subFileName(it.url, it.mime, title, sub, mediaTitleName)
+        : mediaName(it.url, it.mime, title, mediaTitleName).name;
     out.push({
       url: it.url,
       kind: it.kind,
       mime: it.mime,
-      ...(named ? { name: named, ext: splitExtension(named)[1].toLowerCase() } : {}),
+      ...(named ? { name: named, ext: (sub ? sub.ext : splitExtension(named)[1]).toLowerCase() } : {}),
+      ...(sub && sub.lang ? { lang: sub.lang } : {}),
       size: it.size || 0,
       heights: info ? [...new Set(info.heights)].sort((a, b) => b - a) : player && player.h ? [player.h] : [],
       width: (!info && player && player.w) || 0,
@@ -2181,8 +2480,19 @@ function untyped(name) {
 // id, `videoplayback`), or a long hash (#345).
 function meansNothing(name) {
   const [stem, ext] = splitExtension(name);
-  const hash = stem.length >= 24 && /^[A-Za-z0-9=_-]+$/.test(stem) && (stem.match(/[-_]/g) || []).length <= 2;
-  return !ext || isScriptName(name) || hash;
+  return !ext || isScriptName(name) || looksHashed(stem);
+}
+// A hash or a random token, not words (#345, #2730): 24 characters or more of letters, digits and
+// `=`, at most two `-` or `_`; hex digits only, or letters of which fewer than one in four is a
+// vowel (base64). Words carry vowels, so a long name run together (`MicrosoftEdgeEnterpriseX64`)
+// stays a name. The engine's `naming::looks_hashed` is the same test.
+function looksHashed(stem) {
+  if (!(stem.length >= 24 && /^[A-Za-z0-9=_-]+$/.test(stem) && (stem.match(/[-_]/g) || []).length <= 2)) return false;
+  const core = stem.replace(/[^A-Za-z0-9]/g, "");
+  if (/^[0-9A-Fa-f]+$/.test(core)) return true;
+  const letters = (core.match(/[A-Za-z]/g) || []).length;
+  const vowels = (core.match(/[aeiou]/gi) || []).length;
+  return vowels * 4 < letters;
 }
 // The tab's title as a file's stem: what a file name can't hold becomes a space, at most 150 characters.
 function cleanTitle(title) {
@@ -2266,6 +2576,18 @@ function mediaName(url, mime, title, includeOriginal = false) {
   return { name: own, own: !typed };
 }
 
+function subFileName(url, mime, title, sub, includeOriginal = false) {
+  const given = addressFileName(url);
+  const cleanPage = cleanTitle(title);
+  const [stem, ext] = splitExtension(given);
+  const realExt = ext && !untyped(given) ? ext.toLowerCase() : sub.ext;
+  const bare = given === addressName(url) && (meansNothing(given) || /^(?:sub|subs|subtitle|subtitles|caption|captions|track|vtt|srt)$/i.test(stem));
+  if (bare && cleanPage) return `${cleanPage}${sub.lang ? `.${sub.lang}` : ""}.${realExt}`;
+  const own = realExt ? `${stem || "subtitle"}.${realExt}` : given;
+  if (includeOriginal && cleanPage && own) return `${cleanPage} - ${own}`;
+  return own;
+}
+
 // One of the tab's media, handed to the app as the popup asked: a stream to the Download video
 // window (yt-dlp), a file as a download; with the page that played it (the referrer), the cookies
 // its own server gets, and the browser's User-Agent (`native`). A protected one is never sent.
@@ -2289,6 +2611,7 @@ async function mediaDownload(tabId, url) {
   const page = frame && /^https?:/i.test(frame) ? frame : tab.url || "";
   const ctx = { incognito: Boolean(tab.incognito), storeId: tab.cookieStoreId };
   if (isStream(it)) {
+    const subs = subsForTab(tabId, it.frameId || 0, [], page);
     return download("video", {
       video: true,
       // Asked for: whether the button over videos shows on this site doesn't matter.
@@ -2298,11 +2621,27 @@ async function mediaDownload(tabId, url) {
       title: tabTitle(tab),
       referrer: tab.url && tab.url !== page ? tab.url : "",
       ...(await streamContext(tabId, it.url, ctx)),
+      ...(subs.length ? { subs } : {}),
       ...(ctx.incognito ? { private: true } : {}),
     });
   }
   const { mediaTitleName } = await ext.storage.local.get({ mediaTitleName: false });
   const title = tabTitle(tab);
+  if (it.kind === "sub") {
+    const sub = subMeta(it.url, it.mime);
+    const filename = subFileName(it.url, it.mime, title, sub, mediaTitleName);
+    return handOff({
+      url: it.url,
+      referrer: (it.sent && it.sent.referer) || page,
+      page: tab.url || page,
+      size: it.size,
+      mime: it.mime,
+      explicit: true,
+      filename,
+      ...(title ? { title } : {}),
+      ...ctx,
+    });
+  }
   const named = mediaName(it.url, it.mime, title, mediaTitleName);
   // The name the list shows; none when the address names the file as the app would (a server's
   // Content-Disposition may still name it). The title goes too: a file whose address names nothing
@@ -2475,7 +2814,65 @@ async function streamContext(tabId, url, ctx) {
     // The header the browser sent for this very address.
     c.cookies = sent.cookie;
   }
-  return Object.keys(fetchedWith).length ? { ...c, fetchedWith } : c;
+  await googleBack;
+  const googleAccount = youtubeAddress(url) && googleAccounts.get(tabId);
+  return {
+    ...c,
+    ...(Object.keys(fetchedWith).length ? { fetchedWith } : {}),
+    ...(googleAccount ? { googleAccount } : {}),
+  };
+}
+
+// The Google account each tab's YouTube page uses, as its own requests to YouTube's API name it:
+// the cookies sign every account the browser has in at once, and the page picks one by its place
+// among them (`X-Goog-AuthUser`) and a brand channel by its page id (`X-Goog-PageId`). Its watch
+// page first loads as the first account's, then the player asks again as the chosen one's: the
+// last request's names the account the video plays for. The app has yt-dlp ask as that account
+// too (a members-only video of another account than the first). Kept only when it isn't the
+// first account's own channel, which yt-dlp picks anyway; in memory only, as long as the tab
+// (the session's storage keeps it while the service worker sleeps).
+const googleAccounts = new Map();
+const googleBack = (async () => {
+  try {
+    const { googleAccounts: kept } = ext.storage.session ? await ext.storage.session.get({ googleAccounts: {} }) : {};
+    for (const [id, a] of Object.entries(kept || {})) if (!googleAccounts.has(Number(id))) googleAccounts.set(Number(id), a);
+  } catch {
+    // No session storage: what this worker heard only.
+  }
+})();
+function keepGoogleAccounts() {
+  if (ext.storage.session) ext.storage.session.set({ googleAccounts: Object.fromEntries(googleAccounts) }).catch(() => {});
+}
+// A request a tab sent (`onSendHeaders`'s, for the requests `sentWith` notes): one to YouTube's
+// API names the account its page uses. A request that names none (a log, an image) says nothing.
+function noteGoogleAccount(d) {
+  if (d.tabId < 0 || !/^https:\/\/(www|m|music)\.youtube\.com\/youtubei\//.test(d.url || "")) return;
+  let user = null;
+  let pageId = "";
+  for (const h of d.requestHeaders || []) {
+    const name = String(h.name).toLowerCase();
+    if (name === "x-goog-authuser") user = String(h.value || "");
+    else if (name === "x-goog-pageid") pageId = String(h.value || "");
+  }
+  if (user === null || !/^\d{1,2}$/.test(user)) return;
+  const authUser = Number(user);
+  const page = /^[0-9A-Za-z]{1,64}$/.test(pageId) ? pageId : "";
+  googleBack.then(() => {
+    const was = JSON.stringify(googleAccounts.get(d.tabId) || null);
+    if (authUser === 0 && !page) googleAccounts.delete(d.tabId);
+    else googleAccounts.set(d.tabId, { authUser, ...(page ? { pageId: page } : {}) });
+    if (JSON.stringify(googleAccounts.get(d.tabId) || null) !== was) keepGoogleAccounts();
+  });
+}
+
+// Is `url` one of YouTube's (www, m., music., youtu.be)?
+function youtubeAddress(url) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return ["youtube.com", "youtu.be"].some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
 }
 
 // Has the user left this extension the site? With access limited ("On click", some sites), its
@@ -2732,25 +3129,36 @@ async function browserProxy(url, incognito) {
 // from (`startedFrom`); else the tab it was started in, as its load started (`tabPage`: the tab
 // may be closed or elsewhere by now), or as it is now (for a link opened in a tab of its own,
 // the tab that opened it), else the active tab of the window last used, from the same kind of
-// window (private or not). "" when none is a web page other than the file itself.
+// window (private or not). `{page: "", title: ""}` when none is a web page other than the file
+// itself; `title` is that tab's title, for a file name that says nothing (#2715).
 async function pageOf(item, urls) {
   const web = (u) => typeof u === "string" && /^https?:\/\//i.test(u) && u.length <= URL_MAX && !urls.includes(u);
   forget(startedFrom, 120000);
   const seen = urls.map((u) => startedFrom.get(u)).find(Boolean);
-  if (seen && web(seen.page)) return seen.page;
   const same = (tab) => tab && Boolean(tab.incognito) === Boolean(item.incognito);
   // The page its tab showed as the load started (`tabPage`).
   const then = seen && seen.tab ? await seen.tab : null;
-  if (same(then) && web(then.url)) return then.url;
+  if (seen && web(seen.page)) {
+    // Its title, from the tab that showed that page: as the load started, else now, when it is
+    // still that page (not another the tab went to since).
+    let tab = same(then) && then.url === seen.page ? then : null;
+    const id = item.tabId >= 0 ? item.tabId : seen.tabId >= 0 ? seen.tabId : -1;
+    if (!tab && id >= 0) {
+      const now = await tabPage(id);
+      if (same(now) && now.url === seen.page) tab = now;
+    }
+    return { page: seen.page, title: tab ? tab.title || "" : "" };
+  }
+  if (same(then) && web(then.url)) return { page: then.url, title: then.title || "" };
   const tabId = item.tabId >= 0 ? item.tabId : seen && seen.tabId >= 0 ? seen.tabId : -1;
   try {
     let tab = tabId >= 0 ? await ext.tabs.get(tabId) : (await ext.tabs.query({ active: true, lastFocusedWindow: true }))[0];
     if (same(tab) && !web(tab.url) && tab.openerTabId >= 0) tab = await ext.tabs.get(tab.openerTabId);
-    if (same(tab) && web(tab.url)) return tab.url;
+    if (same(tab) && web(tab.url)) return { page: tab.url, title: tabTitle(tab) };
   } catch {
     // The tab is gone: no page.
   }
-  return "";
+  return { page: "", title: "" };
 }
 
 // `explicit`: the user asked for this one (the right-click item), so Options' automatic-capture
@@ -2818,6 +3226,25 @@ function colabRuntimeProxy(...urls) {
   });
 }
 
+// #2706: WeTransfer's service worker serves an end-to-end encrypted transfer (and, where the site
+// turns it on, any transfer) under `/download/local-bartender/<key>`, a key that lives only in the
+// worker's memory and whose decryption key never leaves the page: nothing outside this browser
+// can download it, so the browser keeps it. Its other address (`...local-bartender?id=...`)
+// carries the transfer's details, which MDM asks WeTransfer's API with: that one is offered.
+function weTransferWorkerOnly(...urls) {
+  return urls.some((value) => {
+    if (!value) return false;
+    try {
+      const u = new URL(value);
+      const host = u.hostname.toLowerCase();
+      return (host === "wetransfer.com" || host.endsWith(".wetransfer.com"))
+        && /^\/download\/local-bartender\/[^/]+$/.test(u.pathname);
+    } catch {
+      return false;
+    }
+  });
+}
+
 // The file name to offer the app the download under (`{name}`), or why Options leave it to
 // the browser (`{left, name}`), or null: the browser keeps it and there is nothing to say (not a
 // web address, paused, Alt held, a form that can't be posted again, MDM not reached).
@@ -2826,10 +3253,13 @@ async function candidate(item, url, clicked = false) {
   if (!/^https?:/i.test(url)) return null; // blob:, data:, file: stay the browser's
   const { paused } = await ext.storage.local.get({ paused: false });
   if (paused) return null;
+  if (await onPausedSite(item, url)) return null; // the popup's "Pause on this site" (#2741)
   const first = firstUrl(item);
   if (altClicked(item, url, first, clicked) || postOf(first) === null) return null; // Alt; a form not to post again
+  if (DRIVE_PRINT_PDF.test(first) || DRIVE_PRINT_PDF.test(url)) return null;
   if (colabRuntimeProxy(first, url)) return null;
   if (telegramWebStream(first, url)) return null;
+  if (weTransferWorkerOnly(first, url)) return null;
   const r = await currentRules();
   if (!r) return null;
   const name = (item.filename || "").split(/[\\/]/).pop() || url.split(/[?#]/)[0].split("/").pop() || "";
@@ -2854,23 +3284,28 @@ function leftAlone(c, item, url) {
 }
 
 // Offer the download to the app under `name`; true if it took it. `nameGuessed`: `name` is only
-// its address's (`addressNamed`).
+// its address's (`addressNamed`). A name that says nothing (a hash, a bare id) gives way to the
+// page's title (#2715), as the popup's media list names its files: the app names it from the
+// server's answer, or the title when that names nothing.
 async function offer(item, url, name, nameGuessed = false) {
   const first = firstUrl(item);
+  const found = item.page ? { page: item.page, title: "" } : await pageOf(item, [first, url, item.url].filter(Boolean));
+  const title = meansNothing(name) ? found.title : "";
   const reply = await handOff({
     url: first,
     finalUrl: url,
     // The addresses the browser's redirects went through to it (#1540: their cookies go too).
     hops: hopsTo(url),
     referrer: item.referrer,
-    page: item.page || (await pageOf(item, [first, url, item.url].filter(Boolean))),
+    page: found.page,
     filename: name,
-    nameGuessed,
+    nameGuessed: nameGuessed || Boolean(title),
     size: item.totalBytes > 0 ? item.totalBytes : item.fileSize,
     mime: item.mime,
     post: postOf(first),
     incognito: item.incognito,
     storeId: item.cookieStoreId,
+    ...(title ? { title } : {}),
   });
   if (reply.ok) {
     await ext.storage.local.remove("declined").catch(() => {});
@@ -2915,12 +3350,19 @@ async function link(url, referrer, incognito, name) {
   return { taken: await offer(item, url, c.name).catch(() => false) };
 }
 
+// Does the app take a plain click on a magnet link (#2025)? Only Torrent settings' "Open magnet
+// links and .torrent files with Mister Download Manager" says so (`magnets`), not "Save .torrent
+// links as a normal download" (#1958); rules stored before `magnets` follow `torrents`.
+function takesMagnets(r) {
+  return r.magnets === undefined ? r.torrents !== false : r.magnets !== false;
+}
+
 async function magnet(url, page, incognito) {
   if (!/^magnet:\?/i.test(url)) return { taken: false };
   const { paused } = await ext.storage.local.get({ paused: false });
-  if (paused) return { taken: false };
+  if (paused || (page && (await pausedSiteOf(page)))) return { taken: false };
   const r = await refreshRules();
-  if (!r || !r.capture || r.torrents === false) return { taken: false };
+  if (!r || !r.capture || !takesMagnets(r)) return { taken: false };
   if (page && pageListed(r, page)) return { taken: false };
   const reply = await download("file", { url, explicit: true, ...(incognito ? { private: true } : {}) });
   return { taken: Boolean(reply.ok) };
@@ -2998,6 +3440,38 @@ function addressNamed(item, url, name) {
   return Boolean(own) && stem(name) === stem(own);
 }
 
+// Chromium: a download another extension started (`byExtensionId`; never MDM's own, which starts
+// none), held from its name's determination until the browser names it (#2896).
+const othersNamed = new Map();
+
+function byOtherExtension(item) {
+  return Boolean(item.byExtensionId) && item.byExtensionId !== ext.runtime.id;
+}
+
+// Another extension's download, named now (`path`, the browser's whole path: the name that
+// extension asked for, its folders under the download folder included). Offered to the app
+// under that file name, as Firefox offers it (it names a download before it is created); paused
+// meanwhile, as Firefox's are, so it is never kept by both: taken, it is cancelled (a small file
+// finished already is removed), else resumed. When the browser's name is still its own (the
+// extension asked for none), it is the address's guess as before (`addressNamed`, #948).
+async function namedByOther(item, url, path) {
+  const own = item.filename || "";
+  const named = { ...item, filename: path };
+  const c = await candidate(named, url).catch(() => null);
+  if (!c || c.left) return leftAlone(c, named, url);
+  let paused = false;
+  try {
+    await ext.downloads.pause(item.id);
+    paused = true;
+  } catch {
+    // Not pausable (no resume support), or finished already.
+  }
+  const guessed = c.name === own.split(/[\\/]/).pop() && addressNamed(item, url, c.name);
+  const taken = await offer(named, url, c.name, guessed).catch(() => false);
+  if (taken) drop(named);
+  else if (paused) ext.downloads.resume(item.id).catch(() => {});
+}
+
 if (SAFARI) {
   // Nothing to listen to: see `link`.
 } else if (!FIREFOX) {
@@ -3007,17 +3481,38 @@ if (SAFARI) {
   // asks the address once more: a form's download is posted again with its body).
   ext.downloads.onDeterminingFilename.addListener((item, suggest) => {
     const url = item.finalUrl || item.url;
-    candidate(item, url)
-      .then(async (c) => {
-        const taken =
-          Boolean(c && c.name && !c.left) && (await offer(item, url, c.name, addressNamed(item, url, c.name)));
-        if (taken) return drop(item);
-        // The browser goes on first; why is said after.
-        noName(suggest);
-        leftAlone(c, item, url);
-      })
-      .catch(() => noName(suggest));
+    if (byOtherExtension(item)) {
+      // Another extension's (`downloads.download`, #2896): the name it asked for isn't in
+      // `item` (Chromium's own name is, from the address and the answer), and becomes the
+      // download's only once every listener answered. So MDM answers with none, and decides
+      // when the browser says the name (`downloads.onChanged`, `namedByOther`).
+      forget(othersNamed, 120000);
+      othersNamed.set(item.id, { item, url, at: Date.now() });
+      noName(suggest);
+      return undefined;
+    }
+    // The worker kept up until the app answered (Chrome 109 would stop it at 30 seconds).
+    awake(
+      candidate(item, url)
+        .then(async (c) => {
+          const taken =
+            Boolean(c && c.name && !c.left) && (await offer(item, url, c.name, addressNamed(item, url, c.name)));
+          if (taken) return drop(item);
+          // The browser goes on first; why is said after.
+          noName(suggest);
+          leftAlone(c, item, url);
+        })
+        .catch(() => noName(suggest)),
+    );
     return true; // suggest() comes later
+  });
+  ext.downloads.onChanged.addListener((delta) => {
+    const named = delta.filename && delta.filename.current;
+    const waiting = named ? othersNamed.get(delta.id) : null;
+    if (!waiting) return;
+    othersNamed.delete(delta.id);
+    // Kept up until the app answered, as above (Chrome 109).
+    awake(namedByOther(waiting.item, waiting.url, named)).catch(() => {});
   });
 } else {
   // Firefox names the file before the download is created and has no such pause. Most are
@@ -3073,7 +3568,11 @@ const OPENED = {
   AVI: ["video/x-msvideo", "video/avi"],
   MKV: ["video/x-matroska"],
 };
+// Drive opens an inline PDF here for its Print command. Keep the response in the viewer
+// before Chromium can turn it into an attachment, and through the normal capture callbacks.
+const DRIVE_PRINT_PDF = /^https?:\/\/doc-[a-z0-9-]+[.-]apps-viewer\.googleusercontent\.com(:[0-9]+)?\/viewer\/secure\/pdf\//i;
 const OPENED_RULE = 1;
+const DRIVE_PRINT_RULE = 2;
 let openedTypes = [];
 
 // Options' excluded sites as the rule needs them, read as the app reads them: `example.com` and
@@ -3095,8 +3594,28 @@ function excludedHosts() {
   return hosts;
 }
 
+// The Chromium this runs on, its major version: the client hints' "Chromium" brand (Edge, Brave,
+// Opera and the forks name it beside their own), else the User-Agent's "Chrome/NNN"; 0 when neither
+// says.
+function chromiumMajor() {
+  const nav = globalThis.navigator || {};
+  const brand = (nav.userAgentData?.brands || []).find((b) => b.brand === "Chromium");
+  const ua = /\bChrom(?:e|ium)\/(\d+)\./.exec(nav.userAgent || "");
+  return parseInt((brand && brand.version) || (ua && ua[1]) || "0", 10) || 0;
+}
+
+// The first Chromium that honours a rule's response header conditions. From 123 to 127 it takes
+// them and drops them unread (header matching sat behind a flag that is off by default, and 127
+// kept it off on its stable channel whatever the flag): the rule below then matched every answer
+// to a page load, and every page opened became a download of itself ("download.htm", #2619), in
+// Chrome and in the browsers built on those versions (several Chinese browsers). Before 123 it refuses
+// them (`updateSessionRules` throws). So the rule is set from 128 on only; before, the browser
+// shows or plays those files itself, as it does without the rule.
+const HEADER_CONDITIONS = 128;
+
 function openedMimes(r) {
   if (!r || !r.capture || !r.opened) return [];
+  if (!FIREFOX && !SAFARI && chromiumMajor() < HEADER_CONDITIONS) return [];
   const listed = new Set(r.types.split(/\s+/).map((s) => s.toUpperCase()));
   return [...new Set(Object.entries(OPENED).flatMap(([k, m]) => (listed.has(k) ? m : [])))];
 }
@@ -3107,7 +3626,8 @@ async function syncOpenedRule() {
   openedTypes = paused || (why && why !== "update-app") ? [] : openedMimes(rules);
   const dnr = ext.declarativeNetRequest;
   if (FIREFOX || !dnr || !dnr.updateSessionRules) return;
-  const hosts = excludedHosts();
+  // A paused site's too (#2741), for as long as it is paused.
+  const hosts = [...new Set([...excludedHosts(), ...(await readPausedSites())])];
   const rule = {
     id: OPENED_RULE,
     priority: 1,
@@ -3121,8 +3641,8 @@ async function syncOpenedRule() {
       // An attachment is a download already, with the server's own name, which "set" would drop
       // (#948): left as it is.
       excludedResponseHeaders: [{ header: "content-disposition", values: ["attachment*"] }],
-      // Options' excluded sites keep opening in the browser: their files, and those their pages
-      // lead to on another host (the page that started the load, #1049).
+      // Options' excluded sites and the paused ones keep opening in the browser: their files, and
+      // those their pages lead to on another host (the page that started the load, #1049).
       ...(hosts.length ? { excludedRequestDomains: hosts, excludedInitiatorDomains: hosts } : {}),
     },
   };
@@ -3130,10 +3650,15 @@ async function syncOpenedRule() {
     const old = (await dnr.getSessionRules()).map((r) => r.id);
     await dnr.updateSessionRules({
       removeRuleIds: old.filter((id) => id >= OPENED_RULE),
-      addRules: openedTypes.length ? [rule] : [],
+      addRules: openedTypes.length ? [rule, {
+        id: DRIVE_PRINT_RULE,
+        priority: rule.priority + 1,
+        action: { type: "allow" },
+        condition: { resourceTypes: PAGE_LOADS, regexFilter: DRIVE_PRINT_PDF.source },
+      }] : [],
     });
   } catch {
-    // A browser without header conditions (Chrome before 128): it opens them as before.
+    // Session rules refused: the browser opens them as before.
   }
 }
 
@@ -3151,19 +3676,33 @@ async function syncOpenedRule() {
 // What Firefox shows or plays itself: a download only when its answer says "attachment".
 const SHOWN = /^(text\/|image\/|video\/|audio\/|multipart\/|application\/(pdf|xhtml\+xml|xml|json|javascript|x-javascript|ecmascript|ogg|x-xpinstall|[\w.+-]+\+(xml|json))$)/;
 
-// The file name a Content-Disposition gives (filename*=UTF-8''…, else filename="…"), or "".
+// The server's extended filename takes precedence when its declared charset can be read,
+// as in the engine's naming::disposition_name. A quoted parameter can itself contain ";".
 function dispositionName(cd) {
-  const star = /filename\*\s*=\s*([\w-]+)'[^']*'([^;]+)/i.exec(cd);
-  if (star) {
-    try {
-      return decodeURIComponent(escapedSeparators(star[2].trim().replace(/^"|"$/g, "")));
-    } catch {
-      // Not percent-encoded as it says: the plain name below.
+  const params = /(?:^|;)\s*([^=;\s]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;]*))/g;
+  let plain = "";
+  for (const [, key, quoted, raw] of cd.matchAll(params)) {
+    const value = (quoted === undefined ? raw : quoted.replace(/\\(.)/g, "$1")).trim();
+    if (key.toLowerCase() === "filename" && !plain) plain = value;
+    if (key.toLowerCase() !== "filename*") continue;
+    const extended = /^([^']+)'[^']*'(.+)$/.exec(value);
+    if (!extended) continue;
+    const [, charset, encoded] = extended;
+    const name = escapedSeparators(encoded);
+    if (/%(?![0-9a-f]{2})/i.test(name)) continue;
+    let decoded;
+    if (/^utf-?8$/i.test(charset)) {
+      try {
+        decoded = decodeURIComponent(name);
+      } catch {
+        continue;
+      }
+    } else if (/^(iso[-_]8859-1|latin1|us-ascii)$/i.test(charset)) {
+      decoded = name.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
     }
+    if (decoded?.trim()) return decoded;
   }
-  const plain = /(?:^|;)\s*filename\s*=\s*("((?:[^"\\]|\\.)*)"|[^;]+)/i.exec(cd);
-  if (!plain) return "";
-  return decodedPlain((plain[2] !== undefined ? plain[2].replace(/\\(.)/g, "$1") : plain[1]).trim());
+  return decodedPlain(plain);
 }
 
 // A plain `filename` as Chrome and Firefox read it (#1427), and the app (naming.rs
@@ -3375,9 +3914,10 @@ function createMenus() {
   });
 }
 
-// The links in the page (all of them, or those in the selection), collected in the page.
+// The links in the page (all of them, or those in the selection), collected in the page. Magnet
+// links come too (#2676): Link grabber lists them beside the web links, each torrent once.
 function pageLinks(selectedOnly) {
-  const ok = (h) => /^(https?|ftps?|ftpes):/i.test(h);
+  const ok = (h) => /^(https?|ftps?|ftpes):|^magnet:\?/i.test(h);
   let anchors = [...document.querySelectorAll("a[href]")];
   if (selectedOnly) {
     const sel = getSelection();
@@ -3762,7 +4302,7 @@ async function menuClicked(info, tab) {
     if (!reply.notice && (!reply.ok || reply.left)) explain(reply.ok ? "too-large" : reply.why);
   }
 }
-ext.contextMenus.onClicked.addListener(menuClicked);
+ext.contextMenus.onClicked.addListener((info, tab) => awake(menuClicked(info, tab)).catch(() => {}));
 
 // ---- install, start, the toolbar popup ------------------------------------------------------
 
@@ -3964,8 +4504,15 @@ async function videoAddress(m, page, sender) {
     return "";
   }
   if (m.url === null) return "";
+  // #1965: a YouTube player embedded in the page under a layer of the page's own (a webinar
+  // room): video.js names the embedded video, on another site than the page's.
+  if (embeddedVideo(m, named)) return named;
   return named && siteKey(named) === siteKey(page) ? named : page;
 }
+
+// The button's video is a YouTube player embedded in its page (#1965: video.js embeddedYouTube),
+// named by its watch address.
+const embeddedVideo = (m, named) => m.embed === true && /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]+$/.test(named);
 
 // The title of the page the button's video is on, without its site's name (withoutSiteName): the
 // app names the video by it when yt-dlp knows it only by its address (a stream's `playlist`,
@@ -3991,7 +4538,10 @@ async function videoTarget(m, page, sender) {
   // null): the feed is never sent as its page, only the video's own plain file, if it has one.
   // Either way no stream the tab loaded goes with it (a feed's first stream may be another
   // video's), nor the page's title (the feed's).
-  const post = !youtube && Boolean(named) && named !== page;
+  // An embedded YouTube player (#1965) is no post, and no stream the page loaded is its video
+  // (a webinar room's own is its presenter's camera).
+  const embedded = !youtube && embeddedVideo(m, named);
+  const post = !youtube && !embedded && Boolean(named) && named !== page;
   const feed = !youtube && m.url === null;
   // The video's own file (video.js leaves it out beside a post a big site's reader knows), or a
   // stream it plays, still goes as `src`, with the page for its Referer.
@@ -4000,7 +4550,7 @@ async function videoTarget(m, page, sender) {
   // (`video-played`): goes as its `src`, a feed's or a post's too, with the page's title (the
   // only one there is for it).
   const played = playedItem(tab.id, m.played, sender.frameId || 0);
-  const src = file || (played ? played.url : "") || (post || feed ? "" : await streamFor(sender));
+  const src = file || (played ? played.url : "") || (post || feed || embedded ? "" : await streamFor(sender));
   if (!named && !src) return null;
   const own = named || page;
   return {
@@ -4028,6 +4578,50 @@ async function videoTarget(m, page, sender) {
 // What a lookup comes to travels in `lookup`, never in `why`: the toolbar button's status (and
 // the rule for PDFs and music that follows it) is the host's, not a video's.
 
+// Merge DOM <track> subtitles with network-captured subtitles for this frame/tab.
+function subsForTab(tabId, frameId, domSubs, pageUrl) {
+  const tab = Number.isInteger(tabId) ? media.get(tabId) : null;
+  const children = new Set();
+  const netSubs = [];
+  if (tab && Array.isArray(tab.items)) {
+    for (const it of tab.items) {
+      if (isStream(it) && it.info && !it.info.failed && Array.isArray(it.info.children)) {
+        for (const c of it.info.children) children.add(c);
+      }
+    }
+    const same = tab.items.filter((it) => it.kind === "sub" && it.frameId === frameId && !children.has(pathOf(it.url)));
+    const other = same.length ? [] : tab.items.filter((it) => it.kind === "sub" && it.frameId !== frameId && !children.has(pathOf(it.url)));
+    netSubs.push(...same, ...other);
+  }
+  const byUrl = new Map();
+  const put = (entry) => {
+    if (!entry || typeof entry.url !== "string" || !/^https?:/i.test(entry.url) || entry.url.length > URL_MAX) return;
+    if (SUB_NOISE.test(pathOf(entry.url).toLowerCase())) return;
+    const prev = byUrl.get(entry.url);
+    const meta = subMeta(entry.url, entry.mime || "");
+    const lang = (entry.lang || (prev && prev.lang) || meta.lang || "").trim().slice(0, 32);
+    const name = (entry.name || entry.label || (prev && prev.name) || "").trim().slice(0, 120);
+    const ext = (entry.ext || (prev && prev.ext) || meta.ext || "vtt").trim().toLowerCase().slice(0, 12);
+    const referer = entry.referer || (prev && prev.referer) || pageUrl || "";
+    const origin = entry.origin || (prev && prev.origin) || "";
+    byUrl.set(entry.url, {
+      url: entry.url,
+      ...(lang ? { lang } : {}),
+      ...(name ? { name } : {}),
+      ...(ext ? { ext } : {}),
+      ...(referer ? { referer } : {}),
+      ...(origin ? { origin } : {}),
+    });
+  };
+  if (Array.isArray(domSubs)) {
+    for (const s of domSubs) put(s);
+  }
+  for (const it of netSubs) {
+    put({ url: it.url, mime: it.mime, referer: it.sent && it.sent.referer, origin: it.sent && it.sent.origin });
+  }
+  return [...byUrl.values()].slice(0, 32);
+}
+
 async function videoLookup(m, page, sender) {
   if (await remoteTarget()) return { fallback: true };
   if (!(await readStatus()).videoLookup) {
@@ -4040,6 +4634,7 @@ async function videoLookup(m, page, sender) {
   const tab = sender.tab || {};
   const v = await videoTarget(m, page, sender);
   if (!v) return { ok: false, why: isYouTube(page) ? "unnamed" : "feed" };
+  const subs = subsForTab(tab.id, sender.frameId || 0, m.subs, page);
   const reply = await native({
     videoLookup: {
       page: v.own,
@@ -4049,10 +4644,15 @@ async function videoLookup(m, page, sender) {
       // The lookup is the window's and the container's it was asked from (the app gives its
       // pick to no other).
       ...(tab.cookieStoreId ? { storeId: tab.cookieStoreId } : {}),
+      // The menu's "Video only, no sound" (#1735): the pictures alone too, after the others (an
+      // older app leaves them out, and the menu offers no such filter then).
+      silent: true,
     },
     cookies: v.cookies,
     cookieJar: v.cookieJar,
     ...(v.fetchedWith ? { fetchedWith: v.fetchedWith } : {}),
+    ...(subs.length ? { subs } : {}),
+    ...(v.googleAccount ? { googleAccount: v.googleAccount } : {}),
     private: Boolean(tab.incognito),
   });
   // `show`: the address MDM lists a download of it under (the button's "Show"); `post`: the
@@ -4083,7 +4683,13 @@ async function videoPick(m, sender) {
   // The token and the row's number from the page, nothing else: private or not and the
   // container are the tab's, as the browser says; the app checks them against the lookup's.
   const reply = await native({
-    videoPick: { token: m.token, choice: m.choice, ...(tab.cookieStoreId ? { storeId: tab.cookieStoreId } : {}) },
+    videoPick: {
+      token: m.token,
+      choice: m.choice,
+      ...(tab.cookieStoreId ? { storeId: tab.cookieStoreId } : {}),
+      ...(typeof m.subLang === "string" ? { subLang: m.subLang } : {}),
+      ...(typeof m.subAuto === "boolean" ? { subAuto: m.subAuto } : {}),
+    },
     private: Boolean(tab.incognito),
   });
   return reply.lookup && typeof reply.lookup === "object" ? { lookup: reply.lookup } : { fallback: true };
@@ -4174,6 +4780,7 @@ async function pageMessage(m, sender) {
     const direct = Boolean(m.direct) && Boolean(v.file) && v.file === v.src;
     // A file a player fetched in ranges (#1092) as one it plays itself.
     const loaded = direct && playedItem(tab.id, v.src);
+    const subs = direct ? [] : subsForTab(tab.id, sender.frameId || 0, m.subs, page);
     const reply = await download("video", {
       video: true,
       url: v.own,
@@ -4185,6 +4792,8 @@ async function pageMessage(m, sender) {
       cookies: v.cookies,
       cookieJar: v.cookieJar,
       ...(v.fetchedWith ? { fetchedWith: v.fetchedWith } : {}),
+      ...(subs.length ? { subs } : {}),
+      ...(v.googleAccount ? { googleAccount: v.googleAccount } : {}),
       ...(tab.incognito ? { private: true } : {}),
       // #1662: "Download a part from here...": the window with Part ticked, From at this second.
       ...(!direct && Number.isInteger(m.part) && m.part >= 0 ? { part: m.part } : {}),
@@ -4246,6 +4855,15 @@ async function popupMessage(m) {
     await ext.storage.local.set({ paused: Boolean(m.paused) });
     await syncOpenedRule();
     await showStatus();
+    return { ok: true };
+  }
+  // "Pause on this site" (#2741): its downloads stay with the browser until it closes.
+  if (m.type === "site-paused" && typeof m.host === "string" && m.host) {
+    const site = await pausedSiteOf(`https://${m.host}/`);
+    return { paused: Boolean(site), site };
+  }
+  if (m.type === "pause-site" && typeof m.host === "string" && hostOf(`https://${m.host}/`)) {
+    await pauseSite(hostOf(`https://${m.host}/`), Boolean(m.paused));
     return { ok: true };
   }
   if (m.type === "exclude-site" && typeof m.host === "string" && m.host) {

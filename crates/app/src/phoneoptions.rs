@@ -190,6 +190,14 @@ impl App {
             .summary(&sample)
             .enabled(false);
         kit::row(ui, egui::Id::unique("phone-regional-example"), &r);
+        // #2674: every speed in Kbit/s, Mbit/s or Gbit/s, as on the desktop's Regional page.
+        switch(
+            ui,
+            &mut tap,
+            crate::i18n::t("Show download speeds in bits per second (Mbit/s)"),
+            self.settings.speed_bits,
+            |s| s.speed_bits = !s.speed_bits,
+        );
         tap
     }
 
@@ -499,7 +507,7 @@ impl App {
             |s| s.extract_auto = !s.extract_auto,
         );
         // Not on Android: "Then move the archives to the Trash" has no Trash there to move them
-        // to (unix.rs to_trash finds no `gio` or `trash-put`), so the archives would stay.
+        // to (trash.rs has no bin on Android), so the archives would stay.
         value_row(
             ui,
             &mut tap,
@@ -1233,7 +1241,7 @@ fn button_row(ui: &mut Ui, id: egui::Id, label: &str, style: kit::Style, on: boo
 }
 
 /// A paragraph among a page's rows, in the secondary colour (the error's when `bad`).
-fn note(ui: &mut Ui, text: &str, bad: bool) {
+pub(crate) fn note(ui: &mut Ui, text: &str, bad: bool) {
     let t = kit::tones();
     let w = ui.available_width();
     let g = kit::layout(
@@ -1376,7 +1384,7 @@ impl App {
                 ui,
                 egui::Id::unique("phone-account-signin"),
                 crate::i18n::t("Sign in"),
-                kit::Style::Filled,
+                kit::Style::Primary,
                 can,
             ) {
                 a.signin.by_password(
@@ -1398,7 +1406,7 @@ impl App {
                 ui,
                 egui::Id::unique("phone-account-code"),
                 crate::i18n::t("Sign in in the browser"),
-                kit::Style::Filled,
+                kit::Style::Primary,
                 !busy,
             )
         {
@@ -1519,7 +1527,7 @@ impl App {
             ui,
             egui::Id::unique("phone-account-add-go"),
             crate::i18n::t("Add"),
-            kit::Style::Go,
+            kit::Style::Primary,
             done,
         ) && let S::Done {
             user,
@@ -1562,7 +1570,7 @@ fn linked_line(ui: &mut Ui, id: egui::Id, parts: &[(&str, bool)]) -> Option<usiz
                 ui,
                 s,
                 font.clone(),
-                if *link { t.primary_text } else { t.on_surface },
+                if *link { t.primary } else { t.on_surface },
                 room,
             )
         })
@@ -1586,7 +1594,7 @@ fn linked_line(ui: &mut Ui, id: egui::Id, parts: &[(&str, bool)]) -> Option<usiz
             ui.painter().hline(
                 at.x_range(),
                 at.max.y - 2.0,
-                egui::Stroke::new(1.0, t.primary_text),
+                egui::Stroke::new(1.0, t.primary),
             );
             crate::winui::expose(&r, egui::Role::Link, text, true, None);
             if r.clicked() {
@@ -1950,7 +1958,7 @@ impl App {
             ui,
             egui::Id::unique("phone-rule-save"),
             crate::i18n::t("Save"),
-            kit::Style::Filled,
+            kit::Style::Primary,
             true,
         );
         let delete = p.row.is_some()

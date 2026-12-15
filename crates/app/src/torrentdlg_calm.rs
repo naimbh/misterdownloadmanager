@@ -7,10 +7,11 @@
 
 use egui::{Color32, Id, Pos2, Rect, Ui, pos2, vec2};
 
-use super::{TorrentDialog, Tri, lookup_lines, tri_state, visible_rows};
+use super::{TorrentDialog, lookup_lines};
 use crate::app::calm::{Pal, ic, paint_file_icon, paint_icon, pal};
 use crate::calm_sheet::{self as sheet, Btn, Tick};
 use crate::dialogs::{Outcome, window};
+use crate::phonefiletree::Tri;
 
 /// The window's client size.
 const SIZE: [f32; 2] = [600.0, 700.0];
@@ -393,7 +394,7 @@ impl TorrentDialog {
             && let Some(m) = self.meta.as_mut()
         {
             self.rename.apply_to_meta(m);
-            self.tree = super::build_tree(m, self.create_subfolder);
+            self.rebuild_files();
         }
         y += 36.0;
         if let Some(m) = &self.meta {
@@ -577,10 +578,13 @@ impl TorrentDialog {
             );
             return;
         }
-        let show_root = self.create_subfolder || !self.rename.is_dir;
-        let rows = visible_rows(&self.tree, &self.open, show_root);
-        let min_depth = rows.iter().map(|&n| self.tree[n].depth).min().unwrap_or(0);
-        let (tree, open, chosen) = (&self.tree, &self.open, &self.chosen);
+        // The shared tree (phonefiletree.rs, filetreeview.rs): its rows, ticks and folders.
+        let Some(view) = &mut self.files else {
+            return;
+        };
+        let rows: Vec<u32> = view.tree.rows().to_vec();
+        let tree = &view.tree;
+        let min_depth = rows.iter().map(|&n| tree.depth(n)).min().unwrap_or(0);
         let mut toggle = None;
         let mut flip = None;
         let mut st = std::mem::take(&mut self.calm_view.list);
@@ -596,13 +600,13 @@ impl TorrentDialog {
             crate::i18n::t("Files"),
             |ui, k, row, _selected| {
                 let n = rows[k];
-                let node = &tree[n];
+                let node_name = tree.name(n);
                 let painter = ui.painter().clone();
                 let cy = row.center().y;
-                let x = row.left() + 8.0 + 18.0 * (node.depth - min_depth) as f32;
-                let is_dir = node.file.is_none();
+                let x = row.left() + 8.0 + 18.0 * (tree.depth(n) - min_depth) as f32;
+                let is_dir = tree.file(n).is_none();
                 if is_dir {
-                    let (chev, body) = if open[n] {
+                    let (chev, body) = if tree.is_open(n) {
                         ("chevron-down", sheet::CHEVRON_DOWN)
                     } else {
                         ("chevron", sheet::CHEVRON)
@@ -629,7 +633,7 @@ impl TorrentDialog {
                         flip = Some(n);
                     }
                 }
-                let tick = match tri_state(node, chosen) {
+                let tick = match tree.tri(n) {
                     Tri::All => Tick::On,
                     Tri::Some => Tick::Some,
                     Tri::None => Tick::Off,
@@ -642,7 +646,7 @@ impl TorrentDialog {
                     tick,
                     true,
                     Id::unique(("torrent-calm-node", n)),
-                    &node.name,
+                    node_name,
                 )
                 .clicked()
                 {
@@ -662,9 +666,9 @@ impl TorrentDialog {
                         1.8,
                     );
                 } else {
-                    paint_file_icon(ui, &painter, icon, &node.name);
+                    paint_file_icon(ui, &painter, icon, node_name);
                 }
-                let size = crate::model::size(node.size);
+                let size = crate::model::size(tree.counts(n).1);
                 let size_w = crate::app::calm::text_width(&painter, &size, 12.0);
                 sheet::text_right(
                     &painter,
@@ -675,7 +679,7 @@ impl TorrentDialog {
                     if is_dir { p.ink3 } else { p.ink2 },
                 );
                 let nx = icon.right() + 10.0;
-                let name = crate::i18n::isolate(&node.name);
+                let name = crate::i18n::isolate(node_name);
                 let on = tick != Tick::Off;
                 sheet::line(
                     ui,
@@ -690,7 +694,7 @@ impl TorrentDialog {
             },
         );
         self.calm_view.list = st;
-        let is_dir = |k: usize| self.tree[rows[k]].file.is_none();
+        let is_dir = |k: usize| tree.file(rows[k]).is_none();
         if let Some(k) = ev.double_clicked.filter(|k| *k < rows.len()) {
             if is_dir(k) {
                 flip = Some(rows[k]);
@@ -702,24 +706,23 @@ impl TorrentDialog {
             toggle = Some(rows[k]);
         }
         if let Some(k) = ev.right.filter(|k| *k < rows.len() && is_dir(*k))
-            && !self.open[rows[k]]
+            && !tree.is_open(rows[k])
         {
             flip = Some(rows[k]);
         }
         if let Some(k) = ev.left.filter(|k| *k < rows.len() && is_dir(*k))
-            && self.open[rows[k]]
+            && tree.is_open(rows[k])
         {
             flip = Some(rows[k]);
         }
         if let Some(n) = flip {
-            self.open[n] = !self.open[n];
+            view.tree.toggle_open(n);
         }
         if let Some(n) = toggle {
             // A folder (or file): all of it on, unless it already is all on.
-            let on = tri_state(&self.tree[n], &self.chosen) != Tri::All;
-            for &f in &self.tree[n].files {
-                self.chosen[f] = on;
-            }
+            view.tree.toggle(n);
         }
+        // What was ticked goes to `chosen` (what Download adds), as the classic window does.
+        self.take_ticks();
     }
 }

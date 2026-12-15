@@ -153,7 +153,7 @@ impl Properties {
     /// A download whose own request settings can be changed here: a file MDM's engine
     /// downloads (not a video's or gallery's helper, a torrent or a service's transfer), not
     /// finished. While it runs they show, greyed: they apply as it starts.
-    fn request_editable(item: &Item) -> bool {
+    pub(crate) fn request_editable(item: &Item) -> bool {
         item.status != Status::Complete
             && item.video.is_none()
             && item.gallery.is_none()
@@ -203,7 +203,8 @@ impl Properties {
                 &format!("properties-request-{}", self.id),
                 // i18n: window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
                 "Connection settings",
-                [460.0, 284.0],
+                // With the Mirrors box (#1693) under the proxy.
+                [460.0, 284.0 + 26.0 + crate::requestedit::MIRRORS_H],
                 false,
                 LIGHT_BG(),
                 |ui, o| {
@@ -221,6 +222,7 @@ impl Properties {
                             headers: e.headers,
                             proxy: e.proxy,
                             connections: e.connections,
+                            mirrors: e.mirrors,
                         };
                         self.request = None;
                     }
@@ -301,11 +303,20 @@ impl Properties {
             .map(|e| e.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_default();
         icons.paint(ui, IconKey::ExtLarge(ext.clone()), o + vec2(11.0, 11.0));
-        let fit = |ui: &mut Ui, x: f32, base: f32, s: &str| {
-            let (rect, cut) =
-                winui::text_fit(&p, o.x + x, o.y + base, s, LIGHT_TEXT(), o.x + w - 11.0);
-            winui::copyable(ui, rect, ("props", base as i32), s, cut);
+        // Values that can be selected and copied (D2527), cut with "..." to fit until focused.
+        let fit_dir = |ui: &mut Ui, x: f32, base: f32, s: &str, ltr: bool| {
+            winui::select_fit(
+                ui,
+                o.x + x,
+                o.y + base,
+                s,
+                LIGHT_TEXT(),
+                o.x + w - 11.0,
+                ltr,
+                ("props", base as i32),
+            );
         };
+        let fit = |ui: &mut Ui, x: f32, base: f32, s: &str| fit_dir(ui, x, base, s, false);
         fit(ui, 87.0, 31.0, &item.file_name);
         winui::etched_h(&p, o.x + 11.0, o.y + 50.0, w - 21.0);
         let size = item.size.map_or_else(String::new, |s| {
@@ -399,7 +410,7 @@ impl Properties {
         text(
             &p,
             o.x + 11.0,
-            o.y + 155.0,
+            o.y + 154.0,
             crate::i18n::t("Save To:"),
             LIGHT_TEXT(),
         );
@@ -445,7 +456,7 @@ impl Properties {
         text(
             &p,
             o.x + 11.0,
-            o.y + 186.0,
+            o.y + 185.0,
             crate::i18n::t("Address:"),
             LIGHT_TEXT(),
         );
@@ -467,7 +478,7 @@ impl Properties {
         text(
             &p,
             o.x + 11.0,
-            o.y + 217.0,
+            o.y + 216.0,
             crate::i18n::t("Description:"),
             LIGHT_TEXT(),
         );
@@ -487,30 +498,37 @@ impl Properties {
             LIGHT_TEXT(),
         );
         // A video's page, a file's referer (#795).
-        // i18n: the web page is not known
-        let page = item.web_page().unwrap_or(crate::i18n::t("Unknown"));
-        fit(ui, 11.0, 272.0, page);
+        match item.web_page() {
+            Some(page) => fit_dir(ui, 11.0, 272.0, page, true),
+            // i18n: the web page is not known
+            None => fit(ui, 11.0, 272.0, crate::i18n::t("Unknown")),
+        }
         winui::etched_h(&p, o.x + 11.0, o.y + 282.0, w - 21.0);
         // i18n: HTTP term (sic): the page the download was started from
         text(
             &p,
             o.x + 11.0,
-            o.y + 308.0,
+            o.y + 305.0,
             crate::i18n::t("Referer:"),
             LIGHT_TEXT(),
         );
-        winui::edit_light(
-            ui,
-            r(o, col, 291.0, w - 10.0 - col, 23.0),
-            &mut self.referer,
-            editable,
-            false,
-        );
+        // Changed while the download isn't finished or running; else read-only, and copied.
+        if editable {
+            winui::edit_light(
+                ui,
+                r(o, col, 291.0, w - 10.0 - col, 23.0),
+                &mut self.referer,
+                true,
+                false,
+            );
+        } else {
+            readonly(ui, r(o, col, 291.0, w - 10.0 - col, 23.0), &self.referer);
+        }
         // i18n: noun: label before the user name
         winui::text_right(
             &p,
             o.x + 110.0,
-            o.y + 336.0,
+            o.y + 334.0,
             crate::i18n::t("Login"),
             LIGHT_TEXT(),
         );
@@ -604,23 +622,57 @@ impl Properties {
             );
             fit(ui, 11.0, 396.0, &last_try);
         }
+        // A finished download: how long it took and how fast on average (#2433), in the Last try
+        // and Result lines' places (it has none). Nothing for one from before the time was kept.
+        if complete && let Some(time) = item.time_taken() {
+            let x1 = o.x + if phone { w - 11.0 } else { 250.0 };
+            let lines = [
+                Some(crate::i18n::fmt(
+                    // i18n: Properties of a finished download, a line in the place of "Last try": how long it took (only the time it was receiving data: pauses, queues and waits to retry don't count). {duration} like "6 min 12 sec"
+                    crate::i18n::t("Time taken  {duration}"),
+                    &[("duration", &time)],
+                )),
+                item.average_rate().map(|bps| {
+                    crate::i18n::fmt(
+                        // i18n: Properties of a finished download, under "Time taken": its average speed over the time it took. {rate} like "11.300 MB/sec"
+                        crate::i18n::t("Average speed  {rate}"),
+                        &[("rate", &crate::model::rate(bps))],
+                    )
+                }),
+            ];
+            for (k, line) in lines.iter().enumerate() {
+                if let Some(line) = line {
+                    winui::select_fit(
+                        ui,
+                        o.x + 11.0,
+                        o.y + 396.0 + 19.0 * k as f32,
+                        line,
+                        LIGHT_TEXT(),
+                        x1,
+                        false,
+                        ("props-taken", k),
+                    );
+                }
+            }
+        }
         // The dialog's own error (a bad address) takes the Result line's place while it lasts.
-        if let Some(e) = &self.error {
-            winui::fit(
+        // Both selected and copied like the values above (D2527).
+        if let Some(e) = self.error.clone() {
+            winui::select_fit(
                 ui,
-                &p,
                 o.x + 11.0,
                 o.y + 415.0,
-                e,
+                &e,
                 winui::ERROR(),
                 o.x + if phone { w - 11.0 } else { 250.0 },
+                false,
                 "props-error",
             );
         } else if !complete {
             let result = item.error.clone().unwrap_or_else(|| item.status_text());
             let x1 = o.x + if phone { w - 11.0 } else { 250.0 };
-            let (rect, cut) = winui::text_fit(
-                &p,
+            winui::select_fit(
+                ui,
                 o.x + 11.0,
                 o.y + 415.0,
                 &crate::i18n::fmt(
@@ -630,10 +682,9 @@ impl Properties {
                 ),
                 LIGHT_TEXT(),
                 x1,
+                false,
+                "props-result",
             );
-            if cut {
-                winui::full_on_hover(ui, rect, "props-result", &result);
-            }
         }
         // As wide as its label in this language (#192), into the room before OK.
         let (open_x, open_w) = winui::button_row_from_left(
@@ -751,6 +802,8 @@ enum PhoneField {
     Connections,
     Proxy,
     ProxyAddress,
+    /// Its mirrors (#1693), separated by spaces.
+    Mirrors,
 }
 
 /// What a phone's page edits in a form (a sheet of fields).
@@ -896,6 +949,15 @@ impl Properties {
             crate::i18n::t("known once it has run").to_owned()
         };
         kit::info_row(ui, no_colon(crate::i18n::t("Server:")), &server, None);
+        // A finished download's time and average speed (#2433), when they are known.
+        if complete && let Some(time) = item.time_taken() {
+            // i18n: the phone's Properties of a finished download: the label before how long it took (only the time it was receiving data)
+            kit::info_row(ui, crate::i18n::t("Time taken"), &time, None);
+            if let Some(bps) = item.average_rate() {
+                let speed = crate::i18n::ltr(&crate::model::rate(bps));
+                kit::info_row(ui, crate::i18n::t("Average speed"), &speed, None);
+            }
+        }
         if !complete {
             let last = item.last_try.clone().unwrap_or_default();
             let last_try = crate::i18n::fmt(crate::i18n::t("Last try  {last}"), &[("last", &last)]);
@@ -1081,6 +1143,21 @@ impl Properties {
                 if kit::row(ui, rid("proxy"), &r).clicked() {
                     tap = PhoneTap::Edit(PhoneField::Proxy);
                 }
+                // Its mirrors (#1693): their hosts, or none.
+                let mirrors = crate::requestedit::parse_mirrors(&edit.mirrors)
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|u| crate::i18n::ltr(u.host_str().unwrap_or("?")))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                // i18n: a download's Connection settings on a phone: the row of its mirrors, other addresses of the same file that parts of it come from
+                let r = Row::new(crate::i18n::t("Mirrors"))
+                    .summary(&mirrors)
+                    .icon(Ico::Globe)
+                    .enabled(!running);
+                if kit::row(ui, rid("mirrors"), &r).clicked() {
+                    tap = PhoneTap::Edit(PhoneField::Mirrors);
+                }
                 // i18n: a download's Connection settings on a phone: the heading over its request headers (each a row: name, value)
                 kit::section_header(ui, crate::i18n::t("Request headers"));
                 let headers = mdm_ipc::siterules::parse_headers(&edit.headers).unwrap_or_default();
@@ -1171,6 +1248,16 @@ impl Properties {
                     PhoneField::ProxyAddress => text(
                         crate::i18n::t("Proxy:"),
                         &edit.map(|e| e.proxy_addr).unwrap_or_default(),
+                    ),
+                    PhoneField::Mirrors => Dialog::text(
+                        crate::i18n::t("Mirrors"),
+                        // i18n: a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
+                        crate::i18n::t("Other addresses of the same file, separated by spaces"),
+                        &edit
+                            .map(|e| e.mirrors.split_whitespace().collect::<Vec<_>>().join(" "))
+                            .unwrap_or_default(),
+                        false,
+                        None,
                     ),
                 };
                 self.phone.dialog = Some((f, d));
@@ -1296,6 +1383,7 @@ impl Properties {
                                 e.proxy_addr = s.trim().to_owned();
                             })
                             .flatten(),
+                        PhoneField::Mirrors => self.request_with(|e| e.mirrors = s).flatten(),
                         PhoneField::Proxy => None,
                     };
                     match error {
@@ -1391,6 +1479,7 @@ impl Properties {
                     headers: e.headers,
                     proxy: e.proxy,
                     connections: e.connections,
+                    mirrors: e.mirrors,
                 };
                 None
             }
@@ -1433,6 +1522,10 @@ mod tests {
             in_order: false,
             ends_first: false,
             public_list: 0,
+            share: None,
+            idle_secs: 0,
+            other_seeds: 0,
+            priorities: Vec::new(),
         });
         let props = Properties::new(&torrent, crate::debrid::Route::default());
         assert!(!props.address_editable(&torrent));

@@ -19,8 +19,8 @@ use super::{
 };
 use crate::app::calm::{
     Pal, alpha, arc_points, bold, bytes, eta, font, gradient_bar, gradient_text, hsl, line_galley,
-    mb, paint_file_icon, paint_icon, pal, speed_color, speed_hue, speed_pair, speed_word, text_mid,
-    text_width, tip,
+    mb, paint_file_icon, paint_icon, pal, speed_color, speed_hue, speed_pair, speed_unit,
+    speed_word, text_mid, text_width, tip,
 };
 use crate::model::{Item, Status};
 use crate::winui::ButtonKind;
@@ -131,7 +131,8 @@ impl Progress {
         {
             builder = builder.with_decorations(false);
         }
-        if let Some(p) = crate::dialogs::place(ctx, key, [W, height]) {
+        // In the stack of download windows (#3020), as the classic window is.
+        if let Some(p) = crate::dialogs::place(ctx, key, [W, height], Some(0.0)) {
             builder = builder.with_position(p);
         }
         let minimize_hides = self.tray && self.minimize_to_tray;
@@ -603,8 +604,8 @@ impl Progress {
         running: bool,
     ) {
         let v = if running { self.calm_view.shown } else { 0.0 };
-        let num = format!("{v:.1}");
-        let unit_w = text_width(painter, "MB/s", 11.0);
+        let num = format!("{:.1}", crate::model::calm_speed_number(f64::from(v)));
+        let unit_w = text_width(painter, speed_unit(), 11.0);
         let num_w = painter
             .layout_no_wrap(num.clone(), bold(22.0), Color32::WHITE)
             .size()
@@ -626,7 +627,7 @@ impl Progress {
         painter.text(
             pos2(right, num_cy + 3.0),
             Align2::RIGHT_CENTER,
-            "MB/s",
+            speed_unit(),
             font(11.0),
             p.ink3,
         );
@@ -919,7 +920,7 @@ impl Progress {
             let size = item.size.map_or_else(|| "—".to_owned(), size_text);
             let downloading = item.status == Status::Downloading && !item.past_last_byte();
             let (rate, rate_sub) = if downloading {
-                let r = format!("{} MB/s", mb(item.rate()));
+                let r = format!("{} {}", mb(item.rate()), speed_unit());
                 let sub = self.limit.map(|l| l.after("")).unwrap_or_default();
                 (
                     r,
@@ -2177,7 +2178,7 @@ fn connections(
         }
         let cy = top + ROW_H / 2.0;
         let speed = if c.speed > 0 {
-            format!("{} MB/s", mb(c.speed as f64))
+            format!("{} {}", mb(c.speed as f64), speed_unit())
         } else {
             "—".to_owned()
         };
@@ -2202,6 +2203,7 @@ fn connections(
                 ),
                 &[("host", &crate::i18n::ltr(host))],
             ),
+            ConnStatus::Closed { .. } => super::conn_status(&c.status),
         };
         let vals = [(c.id + 1).to_string(), size_text(c.downloaded), speed, info];
         for k in 0..4 {

@@ -9,6 +9,8 @@ mod gofile;
 mod lulustream;
 mod mediafire;
 mod rapidgator;
+mod samefile;
+pub(crate) mod wetransfer;
 
 use url::Url;
 
@@ -28,6 +30,9 @@ pub enum Refusal {
     Folder,
     /// A site's link is a web page that needs a browser (`site`, its name), not the file (#346).
     NeedsBrowser { site: String },
+    /// A site's link that no longer leads to anything (`site`, its name): it expired or was
+    /// deleted (a WeTransfer transfer, #2706). Only a new link from whoever sent it helps.
+    Expired { site: String },
     /// A site kept answering its download form with the form again (`site`, its name): it didn't
     /// give the file this time, and asking again in a moment usually does (LuluStream's).
     NotTaken { site: String },
@@ -60,6 +65,10 @@ impl std::fmt::Display for Refusal {
                 f,
                 "this {site} link is a web page, not the file: open it in your browser and download from there"
             ),
+            Refusal::Expired { site } => write!(
+                f,
+                "this {site} link has expired or was deleted: ask whoever sent it for a new one"
+            ),
             Refusal::NotTaken { site } => write!(
                 f,
                 "{site} didn't give the file this time: try again in a moment"
@@ -85,9 +94,29 @@ pub(crate) enum PageSays {
     Nothing,
 }
 
+/// The file's name a site's link carries in its address where its last part doesn't name it
+/// (MediaFire's `/file/<key>/<name>/file`), for `naming::address_name`.
+pub(crate) fn name_in_address(url: &Url) -> Option<String> {
+    mediafire::name_in_address(url)
+}
+
+/// A site's API that tells a link's file name and size without its web page (MediaFire's):
+/// where to ask, and how to read the answer (`mediafire::read_info`).
+pub(crate) fn info_api(url: &Url) -> Option<Url> {
+    mediafire::info_api(url)
+}
+
+/// The answer of [`info_api`]: Some(Ok((name, size))), Some(Err(())) for no such file, None
+/// when it isn't understood.
+pub(crate) fn read_info(answer: &[u8]) -> Option<Result<(String, Option<u64>), ()>> {
+    mediafire::read_info(answer)
+}
+
 /// A link that names something that isn't a file (a Drive folder): refused before asking.
 pub(crate) fn not_a_file(url: &Url) -> Option<Refusal> {
-    gdrive::not_a_file(url).or_else(|| gofile::not_a_file(url))
+    gdrive::not_a_file(url)
+        .or_else(|| gofile::not_a_file(url))
+        .or_else(|| wetransfer::not_a_file(url))
 }
 
 /// The address to ask instead of `url`, when `url` is a site's link to a file rather than the
@@ -126,6 +155,23 @@ pub(crate) fn origin(url: &Url, pages: &[Url]) -> Option<Url> {
     mediafire::origin(url)
         .or_else(|| rapidgator::origin(url, pages))
         .or_else(|| lulustream::origin(url, pages))
+}
+
+/// The link on `page` (answered at `at`) to the same file as `old`, a download's expired address
+/// that no site's own rules know (#2739, `samefile`): `old` under a new key, else a link naming
+/// the same file. Only a candidate: its answer must be the same file before it is used.
+pub(crate) fn same_file_link(page: &str, at: &Url, old: &Url) -> Option<Url> {
+    samefile::same_file_link(page, at, old)
+}
+
+/// [`same_file_link`] among the links `accept` takes only (`samefile::same_file_link_where`).
+pub(crate) fn same_file_link_where(
+    page: &str,
+    at: &Url,
+    old: &Url,
+    accept: impl Fn(&Url) -> bool,
+) -> Option<Url> {
+    samefile::same_file_link_where(page, at, old, accept)
 }
 
 /// `url` is a site's address for a file that expires (a signed link: Rapidgator's file hosts'):

@@ -53,7 +53,12 @@ const MAIN_RECT_PX: &str = "mdm-main-rect-px";
 /// measured at the old one then, scale::settled); and in screen pixels, which mean the same on
 /// every screen whatever its scale (#1311).
 pub fn publish_main_rect(ctx: &egui::Context) {
-    if let Some(rc) = ctx.input(|i| i.viewport().outer_rect) {
+    let outer = ctx.input(|i| i.viewport().outer_rect);
+    // Linux, X11: the outline the window shows, as MDM knows it (winit's frame around the
+    // window can lag a change of decorations, and a drawn frame's shadow isn't the window).
+    #[cfg(target_os = "linux")]
+    let outer = crate::unix::csd::main_outline(ctx).or(outer);
+    if let Some(rc) = outer {
         let zoom = ctx.zoom_factor();
         let px = rc * ctx.pixels_per_point();
         ctx.data_mut(|d| {
@@ -61,6 +66,20 @@ pub fn publish_main_rect(ctx: &egui::Context) {
             d.insert_temp(egui::Id::unique(MAIN_RECT_PX), px);
         });
     }
+}
+
+const STACKING: &str = "mdm-stack-download-windows";
+
+/// Options → Downloads → Customize "Download progress" dialog → "Stack download windows in a
+/// corner of the screen" (#3020), said each frame by the main window: off, download windows open
+/// as every other dialog does, over the main window. On until said otherwise.
+pub fn publish_stacking(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(STACKING), on));
+}
+
+fn stacking(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(egui::Id::unique(STACKING)))
+        .unwrap_or(true)
 }
 
 /// The main window's outer rect as last published, in screen pixels.
@@ -88,11 +107,25 @@ fn main_rect(ctx: &egui::Context) -> Option<egui::Rect> {
 /// where it belongs in screen pixels (`keep_placed`): winit reads the points at the scale of the
 /// screen a new window opens on (the primary), not the main window's, which put a dialog of a
 /// main window on a screen of another scale out of sight (#1311).
-pub fn place(ctx: &egui::Context, key: egui::Id, client: [f32; 2]) -> Option<Pos2> {
+///
+/// A download window (`stack`: a progress window, Download complete) opens instead in the stack
+/// of those open, in a corner of the main window's screen ([`Stack`]); `stack` is how much
+/// taller it may grow while open (a progress window's details), room kept for it. Unless the
+/// stack is turned off in Options ([`publish_stacking`]): then it opens as the others do.
+pub fn place(
+    ctx: &egui::Context,
+    key: egui::Id,
+    client: [f32; 2],
+    stack: Option<f32>,
+) -> Option<Pos2> {
+    let stack = stack.filter(|_| stacking(ctx));
     let zoom = ctx.zoom_factor();
     if let Some((p, z)) = ctx.data(|d| d.get_temp::<(Pos2, f32)>(key))
         && z == zoom
     {
+        if stack.is_some() {
+            Stack::seen(ctx, key);
+        }
         return Some(p);
     }
     // Where the main window is as the dialog opens, for keep_placed.
@@ -104,8 +137,12 @@ pub fn place(ctx: &egui::Context, key: egui::Id, client: [f32; 2]) -> Option<Pos
     let outer = vec2(client[0] + 6.0, client[1] + 29.0);
     // The second of a kind and the ones after it a step further each (#1741).
     let mut p = (main.center() + cascade_offset(ctx, key) - outer / 2.0).round();
-    if let Some(area) = crate::scale::work_area(ctx, main.center()) {
-        let whole = vec2(client[0], client[1]) + crate::scale::frame(ctx);
+    let area = crate::scale::work_area(ctx, main.center());
+    let whole = vec2(client[0], client[1]) + crate::scale::frame(ctx);
+    if let Some(grow) = stack {
+        ctx.data_mut(|d| d.insert_temp(key.with("stack-grow"), grow));
+        p = Stack::open(ctx, key, p, whole + vec2(0.0, grow), area);
+    } else if let Some(area) = area {
         p = crate::scale::keep_inside(p, whole, area).round();
     }
     ctx.data_mut(|d| d.insert_temp(key, (p, zoom)));
@@ -116,7 +153,223 @@ pub fn forget_place(ctx: &egui::Context, key: egui::Id) {
     ctx.data_mut(|d| {
         d.remove::<(Pos2, f32)>(key);
         d.remove::<egui::Rect>(key.with("main-px"));
+        d.remove::<f32>(key.with("stack-grow"));
+        d.remove::<egui::Vec2>(key.with("stack-estimate"));
     });
+    Stack::close(ctx, key);
+}
+
+/// Download window `id` (a dialog's id, as `notice` is given it) follows the window placed at
+/// `before` (a progress window's `place` key): it opens in that one's place in the stack when it
+/// is still held there (#3020). Said in every pass the window is drawn, before it (what a dialog
+/// keeps is forgotten as it opens); read only as it opens.
+pub(crate) fn stack_after(ctx: &egui::Context, id: &str, before: egui::Id) {
+    let key = egui::Id::unique(("dialog-pos", id));
+    ctx.data_mut(|d| d.insert_temp(key.with("stack-after"), before));
+}
+
+/// The download windows open, as one stack (#3020): several downloads started together each
+/// open their progress window (and later their Download complete), and these opened all at the
+/// same place over the main window, the last one hiding the others. Each now opens in the bottom
+/// corner of the main window's screen on the trailing side, above the taskbar, a gap from the
+/// others, one column up from the corner, then the next ([`crate::scale::stacked`]). A window the
+/// user moves stays where they put it; one that closes leaves its place to the next one to
+/// open, and the others don't move (a window sliding under the pointer gets the click meant for
+/// the one that was there). Each window's place is kept here in screen pixels, with the pass it
+/// was last drawn in: a window no longer drawn (gone without its closing pass) doesn't hold its
+/// place. Where the screen's work area isn't known (macOS, Wayland, an off-screen test run) they
+/// cascade from the main window's centre instead ([`crate::scale::cascaded`]), so that none
+/// opens exactly over another.
+#[derive(Clone, Default)]
+struct Stack(Vec<(egui::Id, egui::Rect, u64)>);
+
+/// The space between download windows in the stack, and from the work area's edges, in points.
+const STACK_GAP: f32 = 8.0;
+
+impl Stack {
+    fn id() -> egui::Id {
+        egui::Id::unique("mdm-download-stack")
+    }
+
+    /// How much smaller (screen pixels) download windows were found than the room their size
+    /// estimate gave them (its frame's estimate less the real frame, `settle`: Windows 10's is
+    /// smaller), by the estimate's width: each kind of window (progress, Download complete) has
+    /// its own frame.
+    fn excess_id() -> egui::Id {
+        egui::Id::unique("mdm-download-stack-excess")
+    }
+
+    fn excess(ctx: &egui::Context, estimate: egui::Vec2) -> egui::Vec2 {
+        ctx.data(|d| d.get_temp::<Vec<(i32, egui::Vec2)>>(Self::excess_id()))
+            .and_then(|found| {
+                found
+                    .into_iter()
+                    .find(|(w, _)| *w == estimate.x.round() as i32)
+            })
+            .map_or(egui::Vec2::ZERO, |(_, e)| e)
+    }
+
+    fn get(ctx: &egui::Context) -> Stack {
+        ctx.data(|d| d.get_temp::<Stack>(Self::id()).unwrap_or_default())
+    }
+
+    fn put(ctx: &egui::Context, stack: Stack) {
+        ctx.data_mut(|d| d.insert_temp(Self::id(), stack));
+    }
+
+    /// Where the other download windows are that are still drawn (screen pixels).
+    fn others(ctx: &egui::Context, key: egui::Id) -> Vec<egui::Rect> {
+        let pass = ctx.cumulative_pass_nr();
+        Self::get(ctx)
+            .0
+            .into_iter()
+            .filter(|(k, _, seen)| *k != key && pass.saturating_sub(*seen) <= 2)
+            .map(|(_, r, _)| r)
+            .collect()
+    }
+
+    /// Window `key` is at `r` (screen pixels), drawn in this pass.
+    fn hold(ctx: &egui::Context, key: egui::Id, r: egui::Rect) {
+        let pass = ctx.cumulative_pass_nr();
+        let mut stack = Self::get(ctx);
+        stack.0.retain(|(k, _, _)| *k != key);
+        stack.0.push((key, r, pass));
+        Self::put(ctx, stack);
+    }
+
+    /// Window `key` is drawn in this pass, where it was.
+    fn seen(ctx: &egui::Context, key: egui::Id) {
+        let pass = ctx.cumulative_pass_nr();
+        let mut stack = Self::get(ctx);
+        if let Some(e) = stack.0.iter_mut().find(|(k, _, _)| *k == key) {
+            e.2 = pass;
+            Self::put(ctx, stack);
+        }
+    }
+
+    fn close(ctx: &egui::Context, key: egui::Id) {
+        let mut stack = Self::get(ctx);
+        let before = stack.0.len();
+        stack.0.retain(|(k, _, _)| *k != key);
+        if stack.0.len() != before {
+            Self::put(ctx, stack);
+        }
+    }
+
+    /// Where window `key` was put (screen pixels), for [`Stack::settle`].
+    #[cfg(windows)]
+    fn held(ctx: &egui::Context, key: egui::Id) -> Option<egui::Rect> {
+        Self::get(ctx)
+            .0
+            .into_iter()
+            .find(|(k, _, _)| *k == key)
+            .map(|(_, r, _)| r)
+    }
+
+    /// Where download window `key`, of `whole` points with its frame (and the room it may grow
+    /// into), opens, in points: in the stack in the work `area` (points) when it is known, else
+    /// cascaded from `centred`, its place without the others.
+    fn open(
+        ctx: &egui::Context,
+        key: egui::Id,
+        centred: Pos2,
+        whole: egui::Vec2,
+        area: Option<egui::Rect>,
+    ) -> Pos2 {
+        let ppp = ctx.pixels_per_point();
+        let rtl = crate::i18n::rtl();
+        let taken = Self::others(ctx, key);
+        // Less what a window of its kind was found smaller than its estimate (Windows,
+        // `settle`): the columns and rows then line up with the windows already settled, the
+        // gaps as meant.
+        let estimate = whole * ppp;
+        ctx.data_mut(|d| d.insert_temp(key.with("stack-estimate"), estimate));
+        let size = (estimate - Self::excess(ctx, estimate)).max(estimate / 2.0);
+        // A download's Download complete in the place of its progress window, which closes as it
+        // opens ([`stack_after`]): not in a place of its own beside it, left empty a moment later.
+        let before = ctx
+            .data(|d| d.get_temp::<egui::Id>(key.with("stack-after")))
+            .and_then(|before| {
+                let r = Self::get(ctx)
+                    .0
+                    .into_iter()
+                    .find(|(k, _, _)| *k == before)?
+                    .1;
+                Some((before, r))
+            });
+        if let Some((before, r)) = before
+            && let Some(at) = crate::scale::in_place_of(r, size, rtl)
+        {
+            Self::close(ctx, before);
+            Self::hold(ctx, key, egui::Rect::from_min_size(at, size));
+            return at / ppp;
+        }
+        let at = match area {
+            Some(area) => crate::scale::stacked(
+                egui::Rect::from_min_max(area.min * ppp, area.max * ppp),
+                size,
+                &taken,
+                (STACK_GAP * ppp).round(),
+                (CASCADE_STEP * ppp).round(),
+                rtl,
+            ),
+            None => {
+                crate::scale::cascaded(centred * ppp, &taken, (CASCADE_STEP * ppp).round(), rtl)
+            }
+        };
+        Self::hold(ctx, key, egui::Rect::from_min_size(at, size));
+        at / ppp
+    }
+
+    /// Windows: download window `key` measured at `at` (screen pixels) once the system framed it
+    /// at its real size, on the screen with the work area `work`: where it belongs, in the corner
+    /// of the place `place` gave it when it still fits there at that size (with the room it may
+    /// grow into), else its place in the stack again at that size. None when it isn't a download
+    /// window.
+    #[cfg(windows)]
+    fn settle(
+        ctx: &egui::Context,
+        key: egui::Id,
+        at: egui::Rect,
+        work: egui::Rect,
+    ) -> Option<Pos2> {
+        let held = Self::held(ctx, key)?;
+        let grow = ctx
+            .data(|d| d.get_temp::<f32>(key.with("stack-grow")))
+            .unwrap_or(0.0)
+            * ctx.pixels_per_point();
+        let size = at.size() + vec2(0.0, grow);
+        let taken = Self::others(ctx, key);
+        let rtl = crate::i18n::rtl();
+        // In the bottom trailing corner of the place it was given: `place` gave it room for the
+        // size it would have with a frame as large as any, and Windows 10's is smaller. Kept at
+        // that place's top leading corner, it left larger gaps than meant to the windows beside
+        // and below it (22 px across instead of 8, measured), and a column of two didn't fit a
+        // 1080 px screen.
+        let corner = crate::scale::in_place_of(held, size, rtl).unwrap_or(held.min);
+        // How much smaller than its estimate it is, for the next ones of its kind.
+        if let Some(estimate) = ctx.data(|d| d.get_temp::<egui::Vec2>(key.with("stack-estimate"))) {
+            let excess = (estimate - size).max(egui::Vec2::ZERO);
+            if excess.x < 64.0 && excess.y < 64.0 {
+                ctx.data_mut(|d| {
+                    let found =
+                        d.get_temp_mut_or_default::<Vec<(i32, egui::Vec2)>>(Self::excess_id());
+                    found.retain(|(w, _)| *w != estimate.x.round() as i32);
+                    found.push((estimate.x.round() as i32, excess));
+                });
+            }
+        }
+        let there = egui::Rect::from_min_size(corner, size);
+        let ppp = ctx.pixels_per_point();
+        let gap = (STACK_GAP * ppp).round();
+        let p = if work.contains_rect(there) && crate::scale::apart(there, &taken, gap) {
+            corner
+        } else {
+            crate::scale::stacked(work, size, &taken, gap, (CASCADE_STEP * ppp).round(), rtl)
+        };
+        Self::hold(ctx, key, egui::Rect::from_min_size(p, size));
+        Some(p)
+    }
 }
 
 /// How far each window of a kind opens from the one numbered before it ([`Nth`]), in points: a
@@ -241,8 +494,14 @@ fn keep_placed(ctx: &egui::Context, key: egui::Id, title: &str, shown: bool) {
     let main = ctx.data(|d| d.get_temp::<egui::Rect>(key.with("main-px")));
     // Its cascade step (#1741), in pixels at the main window's scale.
     let step = cascade_offset(ctx, key) * ctx.pixels_per_point();
-    let want = main.map_or(at.min, |m| {
-        crate::scale::centred_on(m.translate(step), at.size(), &screens)
+    // A download window: its place in the stack, on the main window's screen (#3020).
+    let stacked = main
+        .and_then(|m| crate::scale::screen_of(m, &screens))
+        .and_then(|s| Stack::settle(ctx, key, at, s.work));
+    let want = stacked.unwrap_or_else(|| {
+        main.map_or(at.min, |m| {
+            crate::scale::centred_on(m.translate(step), at.size(), &screens)
+        })
     });
     let want =
         crate::scale::onto_screens(egui::Rect::from_min_size(want, at.size()), main, &screens)
@@ -266,9 +525,15 @@ fn keep_placed(ctx: &egui::Context, key: egui::Id, title: &str, shown: bool) {
 /// main window: no larger than the work area at the interface size (#262), [`scroll`]ed where
 /// it is smaller.
 pub fn shown_size(ctx: &egui::Context, size: [f32; 2]) -> [f32; 2] {
-    let at = main_rect(ctx).map_or(Pos2::ZERO, |m| m.center());
-    let fit = crate::scale::shown(vec2(size[0], size[1]), crate::scale::room(ctx, at));
+    let fit = crate::scale::shown(vec2(size[0], size[1]), screen_room(ctx));
     [fit.x, fit.y]
+}
+
+/// The largest client a window can have on the screen around the main window, in points
+/// (scale::room); None when unknown.
+fn screen_room(ctx: &egui::Context) -> Option<egui::Vec2> {
+    let at = main_rect(ctx).map_or(Pos2::ZERO, |m| m.center());
+    crate::scale::room(ctx, at)
 }
 
 /// A window's whole client, `size` points laid out from the origin `body` gets, drawn in what
@@ -343,6 +608,12 @@ pub fn keep_theme(
             egui::ViewportCommand::SetTheme(crate::theme::system_theme(dark)),
         );
         ctx.data_mut(|d| d.insert_temp(theme_key, dark));
+        // Immediate child windows are revealed in a second root pass. A hidden root on
+        // macOS skips its UI on a repaint alone.
+        #[cfg(target_os = "macos")]
+        if sent.is_none() && !activate {
+            ctx.request_ui_pass(egui::ViewportId::ROOT);
+        }
         // The window is revealed on the next frame: make sure there is one.
         ctx.request_repaint();
     }
@@ -490,17 +761,75 @@ pub(crate) fn window<T>(
     client: [f32; 2],
     minimize: bool,
     bg: egui::Color32,
-    body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
+    mut body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
 ) -> Outcome<T> {
     dialog_window(
         ctx,
         id,
         title,
         client,
+        None,
         minimize,
         bg,
         Kind::Plain,
         Nth::FIRST,
+        |ui, o, _| body(ui, o),
+    )
+}
+
+/// A dialog window the user resizes (Link grabber, #714): it opens with a client of `start`
+/// points (as large as the screen allows), and is never made smaller than `least`. `body` gets
+/// the client origin and the client's size now (never under `least`), and lays itself out in it.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sizable_window<T>(
+    ctx: &egui::Context,
+    id: &str,
+    title: &str,
+    least: [f32; 2],
+    start: [f32; 2],
+    minimize: bool,
+    bg: egui::Color32,
+    body: impl FnMut(&mut Ui, Pos2, [f32; 2]) -> Outcome<T>,
+) -> Outcome<T> {
+    let start = [start[0].max(least[0]), start[1].max(least[1])];
+    dialog_window(
+        ctx,
+        id,
+        title,
+        start,
+        Some(least),
+        minimize,
+        bg,
+        Kind::Plain,
+        Nth::FIRST,
+        body,
+    )
+}
+
+/// [`sizable_window`] that isn't the first of its kind (#1741): Download File Info (#2488).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sizable_window_nth<T>(
+    ctx: &egui::Context,
+    id: &str,
+    title: &str,
+    least: [f32; 2],
+    start: [f32; 2],
+    minimize: bool,
+    bg: egui::Color32,
+    nth: Nth,
+    body: impl FnMut(&mut Ui, Pos2, [f32; 2]) -> Outcome<T>,
+) -> Outcome<T> {
+    let start = [start[0].max(least[0]), start[1].max(least[1])];
+    dialog_window(
+        ctx,
+        id,
+        title,
+        start,
+        Some(least),
+        minimize,
+        bg,
+        Kind::Plain,
+        nth,
         body,
     )
 }
@@ -519,18 +848,19 @@ pub(crate) fn window_of_main<T>(
     client: [f32; 2],
     minimize: bool,
     bg: egui::Color32,
-    body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
+    mut body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
 ) -> Outcome<T> {
     dialog_window(
         ctx,
         id,
         title,
         client,
+        None,
         minimize,
         bg,
         Kind::OfMain,
         Nth::FIRST,
-        body,
+        |ui, o, _| body(ui, o),
     )
 }
 
@@ -545,9 +875,20 @@ pub(crate) fn window_nth<T>(
     minimize: bool,
     bg: egui::Color32,
     nth: Nth,
-    body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
+    mut body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
 ) -> Outcome<T> {
-    dialog_window(ctx, id, title, client, minimize, bg, Kind::Plain, nth, body)
+    dialog_window(
+        ctx,
+        id,
+        title,
+        client,
+        None,
+        minimize,
+        bg,
+        Kind::Plain,
+        nth,
+        |ui, o, _| body(ui, o),
+    )
 }
 
 /// A question that must be answered (Yes / No, a countdown): a `window` that stays above the
@@ -561,18 +902,19 @@ pub(crate) fn question<T>(
     client: [f32; 2],
     minimize: bool,
     bg: egui::Color32,
-    body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
+    mut body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
 ) -> Outcome<T> {
     dialog_window(
         ctx,
         id,
         title,
         client,
+        None,
         minimize,
         bg,
         Kind::Question,
         Nth::FIRST,
-        body,
+        |ui, o, _| body(ui, o),
     )
 }
 
@@ -586,24 +928,26 @@ pub(crate) fn question_nth<T>(
     minimize: bool,
     bg: egui::Color32,
     nth: Nth,
-    body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
+    mut body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
 ) -> Outcome<T> {
     dialog_window(
         ctx,
         id,
         title,
         client,
+        None,
         minimize,
         bg,
         Kind::Question,
         nth,
-        body,
+        |ui, o, _| body(ui, o),
     )
 }
 
 /// News that must not go unseen (Download complete, as IDM shows it): a `window` shown above
 /// every other program's while `on_top`, without taking the keyboard focus from the one being
-/// typed in. The caller drops `on_top` once it has been clicked (`notice_seen`).
+/// typed in. The caller drops `on_top` once it has been clicked (`notice_seen`). `stacked`: a
+/// download's (Download complete, a batch's summary), in the stack of download windows (#3020).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn notice<T>(
     ctx: &egui::Context,
@@ -613,18 +957,20 @@ pub(crate) fn notice<T>(
     minimize: bool,
     bg: egui::Color32,
     on_top: bool,
-    body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
+    stacked: bool,
+    mut body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
 ) -> Outcome<T> {
     dialog_window(
         ctx,
         id,
         title,
         client,
+        None,
         minimize,
         bg,
-        Kind::Notice { on_top },
+        Kind::Notice { on_top, stacked },
         Nth::FIRST,
-        body,
+        |ui, o, _| body(ui, o),
     )
 }
 
@@ -644,6 +990,8 @@ enum Kind {
     /// Never takes the focus by itself; above every program's windows while `on_top` (`notice`).
     Notice {
         on_top: bool,
+        /// A download's (Download complete): in the stack of download windows (#3020).
+        stacked: bool,
     },
 }
 
@@ -660,12 +1008,16 @@ fn dialog_window<T>(
     id: &str,
     title: &str,
     client: [f32; 2],
+    // The least client of a dialog the user resizes ([`sizable_window`]); `client` is then the
+    // one it opens with.
+    least: Option<[f32; 2]>,
     minimize: bool,
     bg: egui::Color32,
     kind: Kind,
     nth: Nth,
-    mut body: impl FnMut(&mut Ui, Pos2) -> Outcome<T>,
+    mut body: impl FnMut(&mut Ui, Pos2, [f32; 2]) -> Outcome<T>,
 ) -> Outcome<T> {
+    let sizable = least.is_some();
     let modal = kind == Kind::Question;
     // The window's own id, numbered when it isn't the first of its kind (#1741).
     let id = nth.id(id);
@@ -684,8 +1036,6 @@ fn dialog_window<T>(
         0.0
     };
     let outer = [client[0], client[1] + caption_h];
-    // As large as the screen allows at the interface size (#262): the rest scrolls.
-    let shown = shown_size(ctx, outer);
     let vid = ViewportId::from_hash_of(id);
     // A new window: nothing kept about the last one applies to it (#440).
     if window_was_gone(ctx, key.with("window-pass")) {
@@ -703,7 +1053,7 @@ fn dialog_window<T>(
             let out = crate::app::phone::fitted(ui, key, client[0], |ui| {
                 scroll(ui, key, client, |ui, o| {
                     let _surface = winui::Surface::enter(o.x, o.x + client[0]);
-                    body(ui, o)
+                    body(ui, o, client)
                 })
             });
             crate::chrome::tell_screen_readers(ui.ctx());
@@ -715,21 +1065,89 @@ fn dialog_window<T>(
         }
         return out;
     }
+    // As large as the screen allows at the interface size (#262): the rest scrolls. A window the
+    // user resizes keeps asking for the size it opened with: the builder asking for another one
+    // would size it again.
+    let shown = if sizable {
+        let start = key.with("start-size");
+        ctx.data(|d| d.get_temp::<[f32; 2]>(start))
+            .unwrap_or_else(|| {
+                let s = shown_size(ctx, outer);
+                ctx.data_mut(|d| d.insert_temp(start, s));
+                s
+            })
+    } else {
+        shown_size(ctx, outer)
+    };
+    // Its size now (resized by the user), as the last pass drew it.
+    let now_key = key.with("size-now");
+    let mut now = if sizable {
+        ctx.data(|d| d.get_temp::<[f32; 2]>(now_key))
+            .unwrap_or(shown)
+    } else {
+        shown
+    };
+    // Its least size changed while it is open (Download video's Sound row, which comes with a
+    // video dubbed in several languages and goes with the next, #2848; Split into chapters' row,
+    // which comes as the window is made narrower): its size changes by as much, as a fixed
+    // window's does, and what the user added to it stays. Not while maximized. Followed in the
+    // pass, from the size the window has there: the size the last pass drew is a step behind a
+    // window being resized (the pass that sees the new least is the one its next size starts),
+    // and framing it at that size pulled its edge back from under the pointer (#2888). Not while
+    // the user drags its frame either: the window's least stays as it was when the drag began,
+    // the layout scrolls meanwhile, and the window follows once the drag ends (a size changed
+    // under the drag was put back at the pointer's next move, the window jumping both ways).
+    let mut follow = None;
+    let mut held = least;
+    if let Some(least) = least {
+        // Windows' move and size loop; elsewhere the window manager sizes the window on its own
+        // and says nothing while it does, so the least is followed at once.
+        #[cfg(windows)]
+        let sizing = crate::win32::being_sized(title);
+        #[cfg(not(windows))]
+        let sizing = false;
+        let was_key = key.with("least-was");
+        let was = ctx.data(|d| d.get_temp::<[f32; 2]>(was_key));
+        let maximized = ctx.input_for(vid, |i| i.viewport().maximized) == Some(true);
+        if sizing {
+            held = was.or(held);
+            // A pass once the drag has ended, to follow then.
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        } else {
+            ctx.data_mut(|d| d.insert_temp(was_key, least));
+            if let Some(was) = was
+                && was != least
+                && !maximized
+            {
+                follow = Some(was);
+            }
+        }
+    }
+    // The least size a window the user resizes can be made, as the screen allows it (#2888): a
+    // screen smaller than its layout's least (1366 x 768 at 150 %) scrolls the rest, as it does
+    // a fixed window's, instead of holding the window larger than the screen.
+    let room = least.and_then(|_| screen_room(ctx));
+    let least_win = held.map(|l| least_window(l, caption_h, room));
     // Hidden until `keep_theme` has given it its theme (see there).
     let mut builder = crate::window_builder()
         .with_visible(false)
         .with_title(crate::i18n::os_text(title))
         .with_inner_size(shown)
-        // The thin frame trims the sizing borders and keeps the size fixed.
-        .with_resizable(drawn)
+        // The thin frame trims the sizing borders and keeps the size fixed; one the user
+        // resizes keeps them.
+        .with_resizable(drawn || sizable)
         .with_minimize_button(minimize)
-        .with_maximize_button(false);
+        // One the user resizes can fill the screen too.
+        .with_maximize_button(sizable);
+    if let Some(least_win) = least_win {
+        builder = builder.with_min_inner_size(least_win);
+    }
     // Every dialog carries the app icon: without one Windows draws its generic placeholder.
     builder = crate::quiet(builder.with_icon(crate::app_icon()));
     if modal {
         builder = builder.with_always_on_top();
     }
-    if let Kind::Notice { on_top } = kind {
+    if let Kind::Notice { on_top, .. } = kind {
         // Shown without activating it (winit: SW_SHOWNOACTIVATE), and the level always given,
         // so that dropping `on_top` turns topmost off (a missing level changes nothing).
         builder = builder.with_active(false).with_window_level(if on_top {
@@ -740,7 +1158,9 @@ fn dialog_window<T>(
     }
     // Its place in the cascade (#1741), for `place` and `keep_placed`.
     ctx.data_mut(|d| d.insert_temp(key.with("cascade"), nth.cascade()));
-    if let Some(p) = place(ctx, key, shown) {
+    // A download's notice opens in the stack of download windows (#3020).
+    let stack = matches!(kind, Kind::Notice { stacked: true, .. }).then_some(0.0);
+    if let Some(p) = place(ctx, key, shown, stack) {
         builder = builder.with_position(p);
     }
     crate::crash::window(id);
@@ -753,6 +1173,37 @@ fn dialog_window<T>(
             .frame(egui::Frame::new().fill(bg))
             .show(ui, |ui| {
                 let origin = ui.max_rect().min;
+                // A window the user resizes is laid out at the size it has, never under its least
+                // (scrolled where the screen keeps it smaller, #2888). Its size is kept as it is,
+                // for its frame and for `follow_least`.
+                let (shown, client) = match least {
+                    Some(least) => {
+                        let has = ui.max_rect().size();
+                        let mut size = [has.x, has.y];
+                        if let (Some(was), Some(floor)) = (follow, least_win) {
+                            size = follow_least(size, was, least, floor, room);
+                            // Windows: framed again below at that size, the frame measured as
+                            // when it opened (a title bar we draw has a frame of our own, which
+                            // the system's sizing would miss).
+                            #[cfg(windows)]
+                            ui.ctx()
+                                .data_mut(|d| d.remove::<[f32; 2]>(key.with("framed")));
+                            #[cfg(not(windows))]
+                            ui.ctx().send_viewport_cmd_to(
+                                vid,
+                                egui::ViewportCommand::InnerSize(vec2(size[0], size[1])),
+                            );
+                        }
+                        ui.ctx().data_mut(|d| d.insert_temp(now_key, size));
+                        let client = crate::scale::laid_out(
+                            vec2(least[0], least[1]),
+                            vec2(size[0], size[1] - caption_h),
+                            ui.ctx().pixels_per_point(),
+                        );
+                        (size, [client.x, client.y])
+                    }
+                    None => (shown, client),
+                };
                 // The window's width, laid out from the right in a right-to-left interface (the
                 // title bar; the layout under it has its own, scrolled with it).
                 let _surface = winui::Surface::enter(origin.x, origin.x + shown[0]);
@@ -762,6 +1213,10 @@ fn dialog_window<T>(
                 if drawn {
                     use crate::winui::caption::CaptionButton;
                     let mut buttons = vec![(CaptionButton::Close, true)];
+                    // Maximize (Restore while maximized), as the main window's.
+                    if sizable {
+                        buttons.push((CaptionButton::Maximize, true));
+                    }
                     if minimize {
                         buttons.push((CaptionButton::Minimize, true));
                     }
@@ -769,6 +1224,7 @@ fn dialog_window<T>(
                     match drawn_title(ui, origin, shown[0], title, &buttons, hwnd) {
                         Some(CaptionButton::Close) => caption_close = true,
                         Some(CaptionButton::Minimize) => crate::dialogs::minimize(ui.ctx(), hwnd),
+                        Some(CaptionButton::Maximize) => toggle_maximized(ui.ctx(), hwnd),
                         _ => {}
                     }
                 }
@@ -780,7 +1236,7 @@ fn dialog_window<T>(
                 let mut rest = ui.new_child(egui::UiBuilder::new().max_rect(below));
                 let out = scroll(&mut rest, key, client, |ui, o| {
                     let _surface = winui::Surface::enter(o.x, o.x + client[0]);
-                    body(ui, o)
+                    body(ui, o, client)
                 });
                 if caption_close { Outcome::Closed } else { out }
             })
@@ -789,7 +1245,12 @@ fn dialog_window<T>(
         crate::chrome::tell_screen_readers(ui.ctx());
         if close { Outcome::Closed } else { out }
     });
-    let rescaled = follow_scale(ctx, vid, key, shown);
+    // The size it has now, as this pass drew it (followed its least, above).
+    if sizable {
+        now = ctx.data(|d| d.get_temp::<[f32; 2]>(now_key)).unwrap_or(now);
+    }
+    // A new scale keeps the size the user gave it.
+    let rescaled = follow_scale(ctx, vid, key, now);
     // Elsewhere follow_scale asked the window manager itself.
     #[cfg(not(windows))]
     let _ = rescaled;
@@ -800,11 +1261,19 @@ fn dialog_window<T>(
         let framed = key.with("framed");
         let scale = ctx.input_for(vid, |i| i.pixels_per_point);
         // The size and whose title bar it is: either changing frames it again, as does a new
-        // scale (the interface size, #262; another monitor's).
+        // scale (the interface size, #262; another monitor's). A window the user resizes: the
+        // size it opened with (`shown` stays that), framed again at the size it has now.
         let want = [shown[0], shown[1] + if drawn { 1e6 } else { 0.0 }];
         if rescaled || ctx.data(|d| d.get_temp::<[f32; 2]>(framed)) != Some(want) {
+            let framed_h = if !drawn {
+                None
+            } else if sizable {
+                crate::win32::sizable_thin_frame(title, now, scale)
+            } else {
+                crate::win32::thin_frame(title, shown, scale, None)
+            };
             if drawn {
-                if let Some(h) = crate::win32::thin_frame(title, shown, scale, None) {
+                if let Some(h) = framed_h {
                     ctx.data_mut(|d| {
                         d.insert_temp(framed, want);
                         d.insert_temp(key.with("hwnd"), h);
@@ -812,10 +1281,11 @@ fn dialog_window<T>(
                 }
             } else if crate::win32::dialog_frame(
                 title,
-                shown,
+                now,
                 !crate::theme::dark_surface(),
                 scale,
                 owned_by_main(ctx, key, crate::win32::main_in_front),
+                sizable,
             ) {
                 ctx.data_mut(|d| d.insert_temp(framed, want));
             }
@@ -898,6 +1368,32 @@ fn dialog_window<T>(
     out
 }
 
+/// The least size of a window the user resizes (title bar included, `caption_h`) whose layout's
+/// least is `least`, on a screen with `room` (scale::room): as large as the screen allows, as a
+/// fixed window's ([`shown_size`]), the rest of its layout scrolled (#2888).
+fn least_window(least: [f32; 2], caption_h: f32, room: Option<egui::Vec2>) -> [f32; 2] {
+    let s = crate::scale::shown(vec2(least[0], least[1] + caption_h), room);
+    [s.x, s.y]
+}
+
+/// The size `now` (title bar included) of a window the user resizes whose least layout went from
+/// `was` to `least`: larger or smaller by as much, never under `floor` (its [`least_window`]),
+/// nor larger than the screen's `room`.
+fn follow_least(
+    now: [f32; 2],
+    was: [f32; 2],
+    least: [f32; 2],
+    floor: [f32; 2],
+    room: Option<egui::Vec2>,
+) -> [f32; 2] {
+    let s = vec2(
+        (now[0] + least[0] - was[0]).max(floor[0]),
+        (now[1] + least[1] - was[1]).max(floor[1]),
+    );
+    let s = crate::scale::fit(s, room).max(vec2(floor[0], floor[1]));
+    [s.x, s.y]
+}
+
 /// What a dialog's window keeps while it is open, forgotten: the next opening is a new one (its
 /// text boxes start afresh).
 fn forget_window(ctx: &egui::Context, vid: ViewportId, key: egui::Id) {
@@ -906,6 +1402,9 @@ fn forget_window(ctx: &egui::Context, vid: ViewportId, key: egui::Id) {
         let n = d.get_temp::<u64>(opened).unwrap_or(0);
         d.insert_temp(opened, n + 1);
         d.remove::<bool>(key.with("focus-sent"));
+        d.remove::<[f32; 2]>(key.with("start-size"));
+        d.remove::<[f32; 2]>(key.with("size-now"));
+        d.remove::<[f32; 2]>(key.with("least-was"));
         d.remove::<bool>(key.with("of-main"));
         d.remove::<u32>(key.with("of-main-tries"));
     });
@@ -955,8 +1454,40 @@ pub fn drawn_title(
     buttons: &[(crate::winui::caption::CaptionButton, bool)],
     hwnd: Option<isize>,
 ) -> Option<crate::winui::caption::CaptionButton> {
-    use crate::winui::caption::CAPTION_H;
+    use crate::winui::caption::{CAPTION_H, CaptionButton};
     let rect = egui::Rect::from_min_size(o, egui::vec2(width, CAPTION_H));
+    // A Maximize button is the frame's (Windows 11's Snap Layouts open over it): the system
+    // hovers and presses it, and the bar draws what it says (as the main window's).
+    let max_at = buttons
+        .iter()
+        .position(|(b, _)| *b == CaptionButton::Maximize);
+    #[cfg(windows)]
+    if let (Some(_), Some(h)) = (max_at, hwnd) {
+        let m = crate::win32::max_button_state(h);
+        crate::winui::caption::frame_maximize(m.hot, m.pressed);
+    }
+    // The faces its buttons show at rest stay clear of the window's border.
+    #[cfg(windows)]
+    if let Some(h) = hwnd {
+        crate::winui::caption::frame_border(crate::win32::border_over_client(h));
+        // The theme's frame and corners, as far as the system can (crate::chromeapply): a
+        // dialog with Maximize is one the user sizes.
+        let window = crate::chromeapply::Window {
+            handle: h,
+            ctx: ui.ctx(),
+        };
+        let caps = crate::chromeapply::capabilities(window);
+        let frame = crate::chromeapply::FrameApply::new(
+            crate::chromespec::current(),
+            crate::theme::colors(),
+            &caps,
+            ui.ctx().pixels_per_point(),
+            true,
+            max_at.is_some(),
+        );
+        crate::chromeapply::apply(window, &frame);
+        crate::winui::caption::frame_capabilities(caps);
+    }
     let bar = crate::winui::caption::title_bar(ui, rect, title, buttons);
     #[cfg(windows)]
     if let Some(hwnd) = hwnd {
@@ -976,13 +1507,157 @@ pub fn drawn_title(
                 strip_h: (CAPTION_H * ppp).round() as i32,
                 icon: px(bar.icon),
                 buttons: bar.buttons.iter().map(|r| px(*r)).collect(),
-                max_button: None,
+                max_button: max_at,
             },
         );
     }
     #[cfg(not(windows))]
-    let _ = hwnd;
+    let _ = (hwnd, max_at);
     bar.pressed
+}
+
+/// Maximize the window (`hwnd` once its frame is applied), or restore it while it is: the
+/// system's command, as the frame's own Maximize sends it (#874).
+fn toggle_maximized(ctx: &egui::Context, hwnd: Option<isize>) {
+    #[cfg(windows)]
+    if let Some(h) = hwnd {
+        crate::win32::toggle_maximized(h);
+        return;
+    }
+    let _ = hwnd;
+    let max = ctx.input(|i| i.viewport().maximized) == Some(true);
+    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
+}
+
+/// What a press on a drawn window's frame (client-side decorations) leaves to its window:
+/// [`csd_input`]'s answer.
+#[cfg_attr(windows, allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FrameInput {
+    /// A right-click on the title bar: the window menu, at the pointer (`unix::csd` asks the
+    /// window manager for its own; else MDM shows one).
+    Menu(Pos2),
+}
+
+/// Whether the window is maximized or full screen: no frame, corners or shadow then.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn window_filled(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.viewport().maximized == Some(true) || i.viewport().fullscreen == Some(true))
+}
+
+/// A window whose title bar and frame MDM draws where the window manager doesn't frame it
+/// (client-side decorations: Linux; theme API step 8). On Windows the frame's hit test does all
+/// of this (win32::set_caption_hits). Through egui's portable viewport commands, so the window
+/// manager moves and sizes the window (its snapping and tiling keep working):
+/// - a drag on the bar `bar` moves the window (`StartDrag`: `_NET_WM_MOVERESIZE` on X11,
+///   `xdg_toplevel.move` on Wayland);
+/// - a double-click does what the platform says (`double_click`, `chromeapply::Capabilities`:
+///   maximize or restore it on Linux, as GTK does; Wayland's setting for it can't be read);
+/// - a press on an edge or a corner of `window` (the window inside its shadow's margin, which
+///   the edges reach into) resizes it (`BeginResize`), each edge `edge` points wide but at least
+///   6 pixels, the corners along twice that, the pointer's shape saying which ([`edge_at`]);
+///   none while it is maximized, or when it isn't `resizable`;
+/// - a right-click on the bar asks for the window menu.
+///
+/// Call it before the bar's buttons are made: they lie over the bar and keep their clicks.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn csd_input(
+    ui: &mut Ui,
+    window: egui::Rect,
+    bar: egui::Rect,
+    edge: f32,
+    resizable: bool,
+    double_click: crate::chromeapply::DoubleClick,
+) -> Option<FrameInput> {
+    use egui::{PointerButton, Sense, ViewportCommand};
+    let ctx = ui.ctx().clone();
+    let filled = window_filled(&ctx);
+    let mut out = None;
+    let moved = ui.interact(bar, ui.scope_id().with("csd-bar"), Sense::click_and_drag());
+    if moved.drag_started_by(PointerButton::Primary) {
+        ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+    }
+    if moved.double_clicked() {
+        use crate::chromeapply::DoubleClick;
+        match double_click {
+            DoubleClick::Maximize => ctx.send_viewport_cmd(ViewportCommand::Maximized(!filled)),
+            DoubleClick::Minimize => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
+            DoubleClick::Nothing => {}
+        }
+    }
+    if moved.secondary_clicked() {
+        let at = moved.interact_pointer_pos().unwrap_or(bar.left_center());
+        out = Some(FrameInput::Menu(at));
+    }
+    if !resizable || filled {
+        return out;
+    }
+    let ppp = ctx.pixels_per_point().max(0.1);
+    let e = edge.max(6.0 / ppp);
+    let c = 2.0 * e;
+    // Where a shadow's margin is round the window (the area beyond `window`), the band in it
+    // sizes the window and inside only the frame does, as GTK's windows have it: the list,
+    // the panels and the status bar keep their presses up to the frame. Without one, the band
+    // lies inside the window.
+    let margin = (window.left() - ui.max_rect().left()).max(0.0);
+    let inside = if margin > 0.0 { edge.max(1.0 / ppp) } else { e };
+    let full = ui.max_rect().intersect(window.expand(e.min(margin)));
+    // Read from the pointer itself, before any widget: the window's panels, lists and the status
+    // bar's grip reach its edges, and egui's hit test gave them the press at some edges and not
+    // at others (a widget under the pointer that takes clicks wins over a thin drag area). A
+    // press on an edge sizes the window at once, as GTK's frames do; a menu or a popup open
+    // over the edge keeps its clicks.
+    let (hover, pressed) = ctx.input(|i| {
+        (
+            i.pointer.hover_pos(),
+            i.pointer.button_pressed(PointerButton::Primary),
+        )
+    });
+    let Some(at) = hover.filter(|p| full.contains(*p)) else {
+        return out;
+    };
+    if ctx
+        .layer_id_at(at)
+        .is_some_and(|l| l.order > egui::Order::Middle)
+    {
+        return out;
+    }
+    if let Some((dir, cursor)) = edge_at(window, at, inside, c) {
+        ctx.set_cursor_icon(cursor);
+        if pressed {
+            ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
+        }
+    }
+    out
+}
+
+/// Which edge or corner of `window` sizes it from `at` ([`csd_input`]): within `e` of an edge
+/// (inside or out), a corner where that is within `c` of the next edge too, as GTK's frames
+/// and Windows' sizing borders do.
+#[cfg_attr(windows, allow(dead_code))]
+fn edge_at(
+    window: egui::Rect,
+    at: egui::Pos2,
+    e: f32,
+    c: f32,
+) -> Option<(egui::ResizeDirection, egui::CursorIcon)> {
+    use egui::{CursorIcon as C, ResizeDirection as D};
+    let (l, t, r, b) = (window.left(), window.top(), window.right(), window.bottom());
+    let (near_l, near_r) = (at.x < l + e, at.x > r - e);
+    let (near_t, near_b) = (at.y < t + e, at.y > b - e);
+    let (by_l, by_r) = (at.x < l + c, at.x > r - c);
+    let (by_t, by_b) = (at.y < t + c, at.y > b - c);
+    Some(match () {
+        _ if (near_t && by_l) || (near_l && by_t) => (D::NorthWest, C::ResizeNorthWest),
+        _ if (near_t && by_r) || (near_r && by_t) => (D::NorthEast, C::ResizeNorthEast),
+        _ if (near_b && by_l) || (near_l && by_b) => (D::SouthWest, C::ResizeSouthWest),
+        _ if (near_b && by_r) || (near_r && by_b) => (D::SouthEast, C::ResizeSouthEast),
+        _ if near_t => (D::North, C::ResizeNorth),
+        _ if near_b => (D::South, C::ResizeSouth),
+        _ if near_l => (D::West, C::ResizeWest),
+        _ if near_r => (D::East, C::ResizeEast),
+        _ => return None,
+    })
 }
 
 /// Whether the window manager asked this window to close (its title bar's ×, Alt+F4, a
@@ -991,7 +1666,12 @@ pub fn drawn_title(
 /// paints nothing leaves a black window on screen until the window is destroyed (#207: one to
 /// several seconds on Linux).
 pub(crate) fn close_requested(ui: &Ui) -> bool {
+    // macOS: Cmd+W closes it too (taken only when nothing else asked).
     ui.ctx().input(|i| i.viewport().close_requested())
+        || (cfg!(target_os = "macos")
+            && ui
+                .ctx()
+                .input_mut(|i| crate::app::consume_command_key(i, egui::Key::W)))
 }
 
 /// Bring dialog `id` to the front with the keyboard focus once it shows (a window that opens by
@@ -1026,6 +1706,17 @@ pub fn display_path(p: &Path) -> String {
     }
 }
 
+/// Formats `p` via `display_path` with a trailing platform separator (`/` on Unix, `\` on Windows)
+/// without doubling an existing separator on root paths.
+fn format_remembered_folder(p: &Path, sep: char) -> String {
+    let s = display_path(p);
+    if s.ends_with(sep) {
+        s
+    } else {
+        format!("{s}{sep}")
+    }
+}
+
 /// The inverse of `display_path`: relative paths are under the user profile.
 pub fn resolve_path(s: &str) -> PathBuf {
     let p = PathBuf::from(s.trim());
@@ -1045,7 +1736,7 @@ pub fn dialog_size(b: u64) -> String {
     model::size(b).replacen(' ', "  ", 1)
 }
 
-// ---- Enter new address to download (client 560 × 93) ---------------------------------------
+// ---- Enter new address to download (client 560 × 115) --------------------------------------
 
 #[derive(Default)]
 pub struct AddUrl {
@@ -1068,6 +1759,9 @@ pub struct AddUrl {
     /// A phone: the address box was given the keys once, as the sheet opened (the keyboard
     /// comes up for it); a tap elsewhere afterwards keeps it down.
     focused: bool,
+    /// "Add the page's files instead of the page" (`crate::pagefiles`): OK reads a web page's
+    /// address for its files, to pick from in Link grabber. As it was last left.
+    pub page_files: bool,
 }
 
 pub struct NewUrl {
@@ -1079,10 +1773,12 @@ impl AddUrl {
     /// Opens like IDM's: pre-filled with the clipboard's text when it is an http(s) URL (or a
     /// magnet link: OK then opens Add torrent). The clipboard is read off the window's thread,
     /// and the address put in the box on the frame it comes ([`AddUrl::fill_from_clipboard`]).
-    pub fn from_clipboard(history: &[String]) -> Self {
+    /// `page_files`: "Add the page's files instead of the page" as it was last left.
+    pub fn from_clipboard(history: &[String], page_files: bool) -> Self {
         AddUrl {
             history: history.to_vec(),
             clip: crate::clipboard::Prefill::ask(),
+            page_files,
             ..AddUrl::default()
         }
     }
@@ -1287,6 +1983,14 @@ impl AddUrl {
                     self.auth,
                     true,
                 );
+                // A web page's files to pick from, instead of the page (`crate::pagefiles`).
+                winui::checkbox(
+                    ui,
+                    o + at.page_files,
+                    &mut self.page_files,
+                    crate::pagefiles::TICK_LABEL,
+                    true,
+                );
 
                 let (ok, cancel) = {
                     (
@@ -1325,14 +2029,14 @@ impl AddUrl {
                         o.y + y + 3.0,
                         winui::BG(),
                     );
-                    winui::fit(
+                    winui::select_fit(
                         ui,
-                        &p,
                         o.x + x,
                         o.y + y,
                         e,
                         red,
                         o.x + right,
+                        false,
                         "add-url-error",
                     );
                 }
@@ -1391,7 +2095,14 @@ impl AddUrl {
         // The screen's own width: these sheets are built from the phone's parts (not zoomed).
         let width = ctx.content_rect().width();
         let (pad, w) = (16.0, width - 32.0);
-        let error_h = if self.error.is_some() { 26.0 } else { 0.0 };
+        // The error under the address, as tall as its lines were last frame: a long one (the
+        // Play edition's refusal of a YouTube address) is read whole, not cut (#2481).
+        let error_key = egui::Id::unique(("add-url", "phone-error-h"));
+        let error_h = if self.error.is_some() {
+            ctx.data(|d| d.get_temp::<f32>(error_key)).unwrap_or(26.0)
+        } else {
+            0.0
+        };
         let check_y = 88.0 + error_h;
         let row_h = (Type::BodyLarge.line() + 24.0).max(kit::dp::ROW_ONE);
         let file_y = check_y + row_h + if self.auth { 140.0 } else { 8.0 };
@@ -1436,7 +2147,12 @@ impl AddUrl {
                     return self.go_on();
                 }
                 if let Some(e) = &self.error {
-                    let g = kit::layout(ui, e, Type::BodySmall.font(), t.error, w - 16.0, 1);
+                    let g = kit::layout(ui, e, Type::BodySmall.font(), t.error, w - 16.0, 4);
+                    let need = (g.size().y + 10.0).max(26.0);
+                    if (need - error_h).abs() > 0.5 {
+                        ui.ctx().data_mut(|d| d.insert_temp(error_key, need));
+                        ui.ctx().request_repaint();
+                    }
                     let x = kit::start_x(winui::rect(at(0.0, 0.0, width, 0.0)), pad + 16.0);
                     kit::draw_from_start(ui, g, x, o.y + 88.0 + 2.0);
                 }
@@ -1454,40 +2170,50 @@ impl AddUrl {
                     self.auth = !self.auth;
                 }
                 if self.auth {
-                    let pal = crate::theme::colors();
                     let mut y = check_y + row_h + 8.0;
                     for (label, password) in [
                         // i18n: noun: the user name and password section
                         (crate::i18n::t("Login"), false),
                         (crate::i18n::t("Password"), true),
                     ] {
-                        crate::app::phone::lead_text(
-                            ui,
-                            o + vec2(pad, y),
-                            label,
-                            crate::app::phone::font(14.0),
-                            pal.phone_text,
-                        );
                         let text = if password {
                             &mut self.password
                         } else {
                             &mut self.login
                         };
-                        winui::edit(ui, at(pad, y + 10.0, w, 40.0), text, true, password);
+                        // The phone's one outlined field, its label on its top edge.
+                        let id = egui::Id::unique(("add-url-auth", password));
+                        kit::outlined(
+                            ui,
+                            winui::rect(at(pad, y + 8.0, w, 50.0)),
+                            id,
+                            id.with("edit"),
+                            Some(label),
+                            text,
+                            &kit::FieldLook {
+                                secret: password,
+                                rows: 1,
+                                ..Default::default()
+                            },
+                        );
                         y += 62.0;
                     }
                 }
-                // Where the file will show: its row's skeleton, and what to do, until the
-                // address is in. No OK or Cancel: a link pasted goes on at once, a typed one
-                // when the keyboard's Go is pressed or typing stops on a whole address; the
-                // sheet then goes on as the file's (its name, size, Save to, Start / Later).
-                // Back, or a tap above the sheet, closes it.
+                // Where the file will show: a link's outline in its icon's place (Lucide
+                // "link", in the hint's colour: a grey square there read as a broken icon), and
+                // what to do, until the address is in; the file's own icon takes its place then.
+                // No OK or Cancel: a link pasted goes on at once, a typed one when the
+                // keyboard's Go is pressed or typing stops on a whole address; the sheet then
+                // goes on as the file's (its name, size, Save to, Start / Later). Back, or a tap
+                // above the sheet, closes it.
                 let file_r = winui::rect(at(0.0, file_y, width, file_h));
                 let tile_c = egui::pos2(kit::start_x(file_r, pad + 20.0), file_r.center().y);
-                kit::skeleton(
+                winui::paint_icon(
                     ui,
-                    egui::Rect::from_center_size(tile_c, vec2(40.0, 40.0)),
-                    10.0,
+                    ui.painter(),
+                    crate::icons::EmptyIcon::Links
+                        .source(kit::dp::ICON as u32, t.on_surface_variant),
+                    egui::Rect::from_center_size(tile_c, vec2(kit::dp::ICON, kit::dp::ICON)),
                 );
                 let text_x = pad + 40.0 + 16.0;
                 let text_w = width - text_x - pad;
@@ -1567,8 +2293,8 @@ struct AddressEdit {
 }
 
 /// The phone's address box (Add a link, in the in-app Add link's sheet and Download File Info's):
-/// "Address" over a field at English `field` (from the page's origin) with the accent's line
-/// under it (the error's red when `bad`), the address in it, and Paste in it, which puts in the
+/// the outlined field at English `field` (from the page's origin), "Address" on its top edge (in
+/// the error's red when `bad`), the address in it, and Paste in it, which puts in the
 /// clipboard's first web, FTP or magnet address, else its whole text (Android lets an app read
 /// the clipboard only when the person asks, so it is read on the tap). `key` names its parts.
 fn phone_address_box(
@@ -1578,99 +2304,35 @@ fn phone_address_box(
     key: &str,
     bad: bool,
 ) -> AddressEdit {
-    use crate::phonekit::{self as kit, Type};
-    let t = kit::tones();
-    // Material's outlined text field: its label on its top edge, the outline in the accent
-    // (2 dp) while it has the keys, in the error colour when the address isn't one.
-    let fs = winui::rect(field);
-    let focused = ui
-        .ctx()
-        .memory(|m| m.has_focus(egui::Id::unique((format!("{key}-url"), "phone"))));
-    let outline = if bad {
-        t.error
-    } else if focused {
-        t.primary
-    } else {
-        t.outline
-    };
-    ui.painter().rect_stroke(
-        fs,
-        4.0,
-        egui::Stroke::new(if focused || bad { 2.0 } else { 1.0 }, outline),
-        egui::StrokeKind::Inside,
-    );
+    use crate::phonekit as kit;
+    // The phone's one outlined text field (`kit::outlined`): "Address" on its top edge, the
+    // outline in the accent (2 dp) while it has the keys, in the error colour when the address
+    // isn't one; Paste inside its end.
+    let edit_id = egui::Id::unique((format!("{key}-url"), "phone"));
     // i18n: noun: the web address (URL)
     let label = crate::i18n::t("Address");
-    let lg = kit::label_galley(
-        ui,
-        label,
-        Type::BodySmall.font(),
-        if bad {
-            t.error
-        } else if focused {
-            t.primary_text
-        } else {
-            t.on_surface_variant
-        },
-        field.width(),
-    );
-    let lw = lg.size().x;
-    let lh = lg.size().y;
-    let lx = kit::start_x(fs, 12.0);
-    let lx = if crate::i18n::rtl() {
-        lx - lw - 4.0
-    } else {
-        lx
-    };
-    // The label cuts the outline where it sits.
-    ui.painter().rect_filled(
-        egui::Rect::from_min_size(egui::pos2(lx, fs.min.y - lh / 2.0), vec2(lw + 8.0, lh)),
-        0.0,
-        t.container,
-    );
-    ui.painter().galley(
-        egui::pos2(lx + 4.0, fs.min.y - lh / 2.0),
-        lg,
-        t.on_surface_variant,
-    );
     // i18n: verb: a button that puts the clipboard's text in the box beside it
     let paste_label = crate::i18n::t("Paste");
-    let paste_w = kit::button_width(ui, paste_label) - 16.0;
-    let h = field.height();
-    let paste_at = egui::Rect::from_min_size(
-        egui::pos2(field.max.x - 4.0 - paste_w, field.min.y + (h - 40.0) / 2.0),
-        vec2(paste_w, 40.0),
+    let out = kit::outlined(
+        ui,
+        winui::rect(field),
+        egui::Id::unique((format!("{key}-paste"), "field")),
+        edit_id,
+        Some(label),
+        text,
+        &kit::FieldLook {
+            keyboard: kit::Keyboard::Url,
+            error: bad,
+            rows: 1,
+            action: Some(paste_label),
+            ..Default::default()
+        },
     );
-    let text_at = winui::rect(egui::Rect::from_min_max(
-        egui::pos2(field.min.x + 16.0, field.min.y),
-        egui::pos2(paste_at.min.x - 4.0, field.max.y),
-    ));
-    let edit = ui.put(
-        text_at,
-        egui::TextEdit::singleline(text)
-            .font(Type::BodyLarge.font())
-            .text_color(t.on_surface)
-            .frame(egui::Frame::NONE)
-            .align(egui::Align2::LEFT_CENTER)
-            .id(egui::Id::unique((format!("{key}-url"), "phone"))),
-    );
-    if edit.has_focus() {
-        kit::want_keyboard(kit::Keyboard::Url);
-    }
+    let edit = out.response;
     let mut changed = edit.changed();
     let mut pasted = false;
     let paste_key = egui::Id::unique((format!("{key}-paste"), "ask"));
-    if kit::button(
-        ui,
-        winui::rect(paste_at),
-        egui::Id::unique((format!("{key}-paste"), "button")),
-        paste_label,
-        kit::Style::Text,
-        true,
-        false,
-    )
-    .clicked()
-    {
+    if out.action {
         let ask = crate::clipboard::ask();
         ui.ctx().data_mut(|d| d.insert_temp(paste_key, ask));
     }
@@ -1720,6 +2382,8 @@ struct AddUrlLayout {
     login: egui::Rect,
     password_label: Pos2,
     password: egui::Rect,
+    /// "Add the page's files instead of the page", under the sign-in.
+    page_files: egui::Vec2,
     ok: egui::Rect,
     cancel: egui::Rect,
     /// The error's baseline start and where it must end.
@@ -1730,7 +2394,7 @@ impl AddUrlLayout {
     fn for_window() -> Self {
         let o = Pos2::ZERO;
         AddUrlLayout {
-            client: [560.0, 93.0],
+            client: [560.0, 115.0],
             address_label: egui::pos2(12.0, 25.0),
             address: r(o, 68.0, 11.0, 396.0, 21.0),
             group: Some(r(o, 11.0, 45.0, 453.0, 40.0)),
@@ -1739,6 +2403,7 @@ impl AddUrlLayout {
             login: r(o, 116.0, 55.0, 117.0, 23.0),
             password_label: egui::pos2(289.0, 69.0),
             password: r(o, 342.0, 55.0, 113.0, 23.0),
+            page_files: vec2(20.0, 94.0),
             ok: r(o, 475.0, 12.0, 79.0, 19.0),
             cancel: r(o, 475.0, 40.0, 79.0, 21.0),
             error: (140.0, 49.0, 465.0),
@@ -1930,7 +2595,9 @@ pub struct FileInfo {
     /// requests carry (app::RequestParts).
     rt: tokio::runtime::Handle,
     request: crate::app::RequestParts,
-    probe: Arc<Mutex<Option<Probed>>>,
+    probe: Probe,
+    /// The phone's edited address waits briefly for typing to stop before a new look.
+    phone_url_edited_at: Option<f64>,
     info: Option<Result<ProbeInfo, ProbeError>>,
     /// The look's open answer, for the download to read instead of asking again (#28).
     kept: Option<mdm_engine::KeptAnswer>,
@@ -1938,10 +2605,17 @@ pub struct FileInfo {
     downloads: PathBuf,
     /// Options → Save to folders per category (label, folder).
     dirs: Vec<(String, String)>,
+    /// The folder the command line's `/p` gave (#2633): Save
+    /// As starts there, and keeps it when the look-up names the file, instead of the
+    /// category's folder. A category picked in the window takes Save As to its own folder.
+    given_dir: Option<PathBuf>,
     /// Options → Save to → one folder for every download (#1973): General's folder whatever
     /// the category, and "Remember this path" is General's.
     one_folder: bool,
     category_open: bool,
+    /// The phone's pencil: the file's new name typed in a dialog (Android's pickers give a
+    /// folder, never a name, #2474), over this window while open.
+    renaming: Option<crate::phonekit::Dialog>,
     /// Browser request context for the download this dialog adds.
     pub context: mdm_ipc::Command,
     /// Start or Later held while the folder is looked at, and asked to be created when missing.
@@ -2020,6 +2694,102 @@ pub struct FileInfo {
     /// window's estimate at its foot. The app sets them each frame.
     pub connections: u32,
     pub speed: Option<f64>,
+    /// The free space in Save As's folder (its volume's, through the nearest folder above it
+    /// that is there), looked up off the window's thread: a network share can be slow to answer.
+    free: crate::launch::Asked<PathBuf, Option<u64>>,
+    /// The "not enough free space" notice's text while it is up (Start Download pressed for a
+    /// download that won't fit where it goes).
+    space_ask: Option<String>,
+    /// Its client's size (#2488): the app gives the one the last window was left at (for this
+    /// display scale), and reads back the one the user gives this one (`resized`). None: its
+    /// least size.
+    pub size: Option<[f32; 2]>,
+    /// The size it opened with, as first laid out: until the user changes it, nothing is kept.
+    opened_size: Option<[f32; 2]>,
+    /// The display scale its window has (pixels per point), for the size kept.
+    pub scale: f32,
+    /// Save As as two boxes, the folder and the file name (#2488).
+    split: SplitSaveAs,
+}
+
+/// Save As shown in two boxes (#2488), its folder and its file name, kept in step with the
+/// whole path (`FileInfo::save_as`), which everything else in the dialog reads and sets as
+/// before: the look-up's name, a category's folder, the folders saved to before, the Save
+/// dialog and a name numbered in its folder show in the boxes as they come.
+#[derive(Default)]
+struct SplitSaveAs {
+    folder: String,
+    name: String,
+    /// The whole path the boxes were last in step with. None: shown again from it.
+    of: Option<String>,
+}
+
+impl SplitSaveAs {
+    /// The boxes show `whole` when something other than them changed it.
+    fn follow(&mut self, whole: &str) {
+        if self.of.as_deref() == Some(whole) {
+            return;
+        }
+        let (folder, name) = split_save_as(whole);
+        self.folder = folder;
+        self.name = name;
+        self.of = Some(whole.to_owned());
+    }
+
+    /// A box was typed in: the whole path they make now. The boxes keep what was typed (a
+    /// folder's last separator, a whole path typed in the name's box) until one is left.
+    fn joined(&mut self) -> String {
+        let whole = join_save_as(&self.folder, &self.name);
+        self.of = Some(whole.clone());
+        whole
+    }
+
+    /// A box was left: both show the whole path again, split where it splits (a whole path
+    /// typed in the name's box goes to the two boxes).
+    fn settle(&mut self) {
+        self.of = None;
+    }
+}
+
+/// The separators a path typed in Save As is split at: either slash on Windows, `/` elsewhere
+/// (where `\` is a file name's own character).
+fn save_as_separators() -> &'static [char] {
+    if cfg!(windows) { &['\\', '/'] } else { &['/'] }
+}
+
+/// A Save As path (`Downloads\Video\a.mp4`, `C:\a.zip`, `/home/me/a.zip`) as its folder and its
+/// file name, at its last separator; a root keeps its own (`C:\`, `/`). No separator: a name
+/// alone, no folder.
+fn split_save_as(whole: &str) -> (String, String) {
+    match whole.rfind(save_as_separators()) {
+        Some(i) => {
+            let folder = &whole[..i];
+            let folder = if folder.is_empty() || folder.ends_with(':') {
+                &whole[..=i]
+            } else {
+                folder
+            };
+            (folder.to_owned(), whole[i + 1..].to_owned())
+        }
+        None => (String::new(), whole.to_owned()),
+    }
+}
+
+/// The Save As path the two boxes make: the name in the folder. A whole path typed in the
+/// name's box (`C:\Films\a.mp4`, `/tmp/a.mp4`, or with no folder given) is taken as it is, as
+/// Save As takes it; a relative one (`Extras\a.mp4`) goes under the folder.
+fn join_save_as(folder: &str, name: &str) -> String {
+    let seps = save_as_separators();
+    let whole = std::path::Path::new(name).is_absolute()
+        || name.starts_with(seps)
+        || (cfg!(windows) && name.as_bytes().get(1) == Some(&b':'));
+    if whole || folder.is_empty() {
+        name.to_owned()
+    } else if folder.ends_with(seps) {
+        format!("{folder}{name}")
+    } else {
+        format!("{folder}{}{name}", std::path::MAIN_SEPARATOR)
+    }
 }
 
 /// How `FileInfo`'s background probe failed (#1964).
@@ -2072,13 +2842,21 @@ impl FileInfo {
         let name = from_browser
             .clone()
             .unwrap_or_else(|| crate::model::browser_guess(&new.url, &context));
-        let category = Category::of(&name);
-        let folder = crate::model::category_folder(category, &downloads, &dirs);
+        let category = Category::of_download(&name, new.url.as_str(), &context);
+        // `/p` (#2633): the folder given, as the silent `/n` path saves to.
+        let given_dir = context
+            .dir
+            .as_deref()
+            .filter(|d| !d.trim().is_empty())
+            .map(PathBuf::from);
+        let folder = given_dir
+            .clone()
+            .unwrap_or_else(|| crate::model::category_folder(category, &downloads, &dirs));
         let mut place = SaveAsPlace::new(Some(ctx));
         let save_as = place.name_in(&folder, &name);
         let (probe, info) = match from_browser {
             Some(file_name) => (
-                Arc::new(Mutex::new(None)),
+                Probe::default(),
                 Some(Ok(ProbeInfo {
                     final_url: context
                         .final_url
@@ -2109,13 +2887,16 @@ impl FileInfo {
             description: String::new(),
             remember: false,
             probe,
+            phone_url_edited_at: None,
             info,
             kept: None,
             edited: false,
             downloads,
             dirs,
+            given_dir,
             one_folder: false,
             category_open: false,
+            renaming: None,
             context,
             asking: FolderGate::default(),
             typed: false,
@@ -2135,6 +2916,10 @@ impl FileInfo {
             replace: None,
             picked_replaces: Default::default(),
             nth: Nth::FIRST,
+            size: None,
+            opened_size: None,
+            scale: 0.0,
+            split: SplitSaveAs::default(),
             zip_look: None,
             zip_preview: None,
             zip_pick: None,
@@ -2145,6 +2930,8 @@ impl FileInfo {
             when: 0,
             connections: 8,
             speed: None,
+            free: Default::default(),
+            space_ask: None,
         }
     }
 
@@ -2199,8 +2986,8 @@ impl FileInfo {
                 let from_browser = crate::debrid::browser_started(&self.context);
                 if !self.edited {
                     let name = mdm_engine::naming::file_name(None, &url);
-                    self.category = Category::of(&name);
-                    let dir = self.folder_of(self.category);
+                    self.category = Category::of_download(&name, url.as_str(), &self.context);
+                    let dir = self.start_folder(self.category);
                     self.save_as = self.place.name_in(&dir, &name);
                 }
                 // Another address: the browser's name, size and form are not its own, and on
@@ -2235,6 +3022,34 @@ impl FileInfo {
         }
     }
 
+    /// Cancel the old look immediately, but leave the address unjudged while typing.
+    fn phone_url_changed(&mut self, now: f64) {
+        self.phone_url_edited_at = Some(now);
+        self.probe = Probe::default();
+        self.kept = None;
+        self.url_bad = false;
+    }
+
+    /// Look up only the address that remains after typing stops.
+    fn phone_url_settled(&mut self, ctx: &egui::Context, now: f64) {
+        let Some(at) = self.phone_url_edited_at else {
+            return;
+        };
+        let remaining = 1.0 - (now - at);
+        if remaining > 0.0 {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(remaining));
+            return;
+        }
+        self.phone_url_edited_at = None;
+        let previous = self.url.clone();
+        self.url_edited(ctx);
+        if self.url_bad {
+            self.info = None;
+        } else if self.url == previous && self.info.is_none() && self.request.opts.post.is_none() {
+            self.look_again(ctx);
+        }
+    }
+
     /// Save As keeps its file name in `folder`.
     fn set_folder(&mut self, folder: &Path) {
         let name = Path::new(&self.save_as)
@@ -2246,6 +3061,21 @@ impl FileInfo {
         self.edited = true;
         // MDM's name in that folder now: numbered there when taken.
         self.typed = false;
+    }
+
+    /// The phone's Rename (#2474): Save As takes `name` in its own folder, as a name typed in
+    /// Save As is taken (#1447): a file already there under it is asked about at Start or Later.
+    /// The folder, and so the category's folder, stays as it is.
+    fn rename_to(&mut self, name: &str) {
+        let dir = self
+            .dest()
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        self.save_as = display_path(&dir.join(name));
+        self.place.forget();
+        self.replace = None;
+        self.typed();
     }
 
     /// Save As was typed in (#1447): the name is the user's, and a file already there under it
@@ -2275,6 +3105,18 @@ impl FileInfo {
     /// dialog was told to replace, while Save As still names it.
     pub fn replaces(&self) -> Option<PathBuf> {
         self.replace.clone().filter(|p| *p == self.dest())
+    }
+
+    /// The size the user gave its window (#2488), once it differs from the one it opened with,
+    /// with its display scale in percent: kept for the next one at that scale.
+    pub fn resized(&self) -> Option<(u32, [u32; 2])> {
+        let size = self.size?;
+        (self.opened_size.is_some_and(|o| o != size) && self.scale > 0.0).then(|| {
+            (
+                (self.scale * 100.0).round() as u32,
+                size.map(|v| v.round() as u32),
+            )
+        })
     }
 
     /// "Remember this path for … category": the category and the folder to keep for it.
@@ -2437,6 +3279,75 @@ impl FileInfo {
         resolve_path(&self.save_as)
     }
 
+    /// The free space in Save As's folder as last looked up (off the window's thread, again
+    /// every few seconds and for another folder): None until it has answered, or when the
+    /// system can't tell.
+    fn free_space(&self, ctx: &egui::Context) -> Option<u64> {
+        let folder = self
+            .dest()
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        self.free
+            .get(
+                &folder,
+                std::time::Duration::from_secs(5),
+                std::time::Duration::ZERO,
+                Some(ctx),
+                |d| free_space_at(d),
+            )
+            .flatten()
+    }
+
+    /// What Start would download: the files picked in Zip preview, else the whole file.
+    fn start_size(&self) -> Option<u64> {
+        match &self.zip_pick {
+            Some(c) => Some(c.size),
+            None => self.size(),
+        }
+    }
+
+    /// The download won't fit in Save As's folder: (the bytes the download's own check needs
+    /// there, the file and the room kept free beyond it; the free space there). None when it
+    /// fits, or either isn't known. A download already running behind the dialog (#597) was
+    /// checked as it started, and its file already takes some of the space; one sent to another
+    /// device (Send to) isn't saved here: neither is warned about.
+    fn wont_fit(&self, ctx: &egui::Context) -> Option<(u64, u64)> {
+        if self.early.is_some() || self.send_to.is_some() {
+            return None;
+        }
+        let (size, free) = (self.start_size()?, self.free_space(ctx)?);
+        wont_fit(size, free).then_some((needed_space(size), free))
+    }
+
+    /// Start Download (`out`) for a download that won't fit in Save As's folder: the download's
+    /// own check would refuse it as it starts, so it isn't started; a notice says why, and OK
+    /// goes back to the dialog, to pick another folder (or Download Later, to start it once
+    /// there is room). Download Later isn't held: the space is checked when it starts.
+    fn ask_space(&mut self, ctx: &egui::Context, out: Outcome<Start>) -> Outcome<Start> {
+        if matches!(out, Outcome::Closed) {
+            self.space_ask = None;
+            return out;
+        }
+        if let Outcome::Done(Start::Now) = out
+            && self.space_ask.is_none()
+        {
+            let Some((needed, free)) = self.wont_fit(ctx) else {
+                return out;
+            };
+            self.space_ask = Some(not_enough_space_text(needed, free));
+        } else if self.space_ask.is_none() {
+            return out;
+        }
+        let Some(text) = self.space_ask.take() else {
+            return Outcome::Open;
+        };
+        if let Outcome::Open = not_enough_space(ctx, &text, self.nth) {
+            self.space_ask = Some(text);
+        }
+        Outcome::Open
+    }
+
     /// The place the download this dialog started early already has (#597): Save As's look
     /// keeps its own part and state files from counting its name as taken.
     pub fn set_early_place(&mut self, dest: Option<PathBuf>) {
@@ -2445,6 +3356,8 @@ impl FileInfo {
 
     pub(crate) fn set_category(&mut self, c: Category) {
         self.category = c;
+        // Picked in the window: its folder, not the one the command line gave (#2633).
+        self.given_dir = None;
         let name = Path::new(&self.save_as)
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -2459,7 +3372,8 @@ impl FileInfo {
     pub fn with_one_folder(mut self, on: bool) -> Self {
         if self.one_folder != on {
             self.one_folder = on;
-            if !self.edited {
+            // A folder the command line gave stays (#2633).
+            if !self.edited && self.given_dir.is_none() {
                 self.set_category(self.category);
             }
         }
@@ -2469,6 +3383,19 @@ impl FileInfo {
     /// The folder a download of `c` goes to (its category's, or General's with one folder).
     fn folder_of(&self, c: Category) -> PathBuf {
         crate::model::save_folder(c, self.one_folder, &self.downloads, &self.dirs)
+    }
+
+    /// The command line gave Save As's folder (`/p`, #2633), and no category was picked since:
+    /// "Remember this path" starts unticked, as a script's folder isn't the user's choice of the
+    /// category's folder (the silent `/n` never changes it either).
+    pub fn folder_given(&self) -> bool {
+        self.given_dir.is_some()
+    }
+
+    /// The folder Save As puts a name MDM gives in: the command line's `/p` folder (#2633),
+    /// else `c`'s ([`Self::folder_of`]).
+    fn start_folder(&self, c: Category) -> PathBuf {
+        self.given_dir.clone().unwrap_or_else(|| self.folder_of(c))
     }
 
     /// The category whose folder Save As starts in and "Remember this path" changes.
@@ -2516,8 +3443,9 @@ impl FileInfo {
         }
     }
 
-    /// The dialog; Start (or Download Later) waits for a missing folder to be created, and for
-    /// the question about a file already there under a typed name (#1447).
+    /// The dialog; Start (or Download Later) waits for a missing folder to be created, for
+    /// the question about a file already there under a typed name (#1447), and for the one
+    /// about a download that won't fit in the free space there.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
@@ -2531,6 +3459,7 @@ impl FileInfo {
         let out = self.dialog(ctx, icons);
         let out = ensure_folder_for(ctx, &mut self.asking, out, &folder, self.nth);
         let out = self.ask_replace(ctx, out, |d| d.is_file(), Duplicate::show);
+        let out = self.ask_space(ctx, out);
         // #394: more downloads wait their turn behind this one (the browser's selected links):
         // Cancel (the button, Escape, the window's ×) asks whether they are cancelled too.
         if matches!(out, Outcome::Closed) && self.waiting > 0 && !self.cancel_ask {
@@ -2556,32 +3485,44 @@ impl FileInfo {
         out
     }
 
+    /// The look-up's answer, once it came: Save As takes the name it gives, in the folder it
+    /// starts in (`/p`'s or the category's, [`Self::start_folder`]), unless Save As was edited.
+    fn take_probe(&mut self) {
+        if self.info.is_some() {
+            return;
+        }
+        let Some(res) = self.probe.slot.lock().unwrap().take() else {
+            return;
+        };
+        let res = res.map(|(pi, kept)| {
+            self.kept = kept;
+            pi
+        });
+        if let (Ok(pi), false) = (&res, self.edited) {
+            // The site is still the page it came from; without one, where the file is.
+            self.category =
+                Category::of_download(&pi.file_name, pi.final_url.as_str(), &self.context);
+            let dir = self.start_folder(self.category);
+            self.save_as = self.place.name_in(&dir, &pi.file_name);
+        }
+        if let Err(ProbeError::Cert(reason, info)) = &res {
+            self.cert_ask = Some((reason.clone(), info.clone()));
+        }
+        self.info = Some(res);
+    }
+
     fn dialog(
         &mut self,
         ctx: &egui::Context,
         icons: &mut crate::chrome::ShellIcons,
     ) -> Outcome<Start> {
-        if self.info.is_none()
-            && let Some(res) = self.probe.lock().unwrap().take()
-        {
-            let res = res.map(|(pi, kept)| {
-                self.kept = kept;
-                pi
-            });
-            if let (Ok(pi), false) = (&res, self.edited) {
-                self.category = Category::of(&pi.file_name);
-                let dir = self.folder_of(self.category);
-                self.save_as = self.place.name_in(&dir, &pi.file_name);
-            }
-            if let Err(ProbeError::Cert(reason, info)) = &res {
-                self.cert_ask = Some((reason.clone(), info.clone()));
-            }
-            self.info = Some(res);
-        }
+        self.take_probe();
         // The name numbered in its folder, once the disk has answered (#743).
         self.place.follow(&mut self.save_as);
-        self.follow_route(ctx);
-        self.follow_zip();
+        if self.phone_url_edited_at.is_none() {
+            self.follow_route(ctx);
+            self.follow_zip();
+        }
         if let Some(z) = &mut self.zip_preview {
             match z.show(ctx) {
                 Outcome::Open => {}
@@ -2604,31 +3545,58 @@ impl FileInfo {
         // Preview has 92 px for its label in this language (#192), from 8 px after the group box
         // (it ends at 462) to the window's edge (562): where it needs more, the window grows by it
         // and the right column (icon, size, Preview) widens, its centre moving by half of it.
-        let preview_w = winui::button_fit_width(
-            &ctx.layer_painter(egui::LayerId::background()),
-            "Preview",
-            73.0,
-            f32::INFINITY,
-        );
-        let wide = (preview_w - 92.0).max(0.0);
+        let measure = ctx.layer_painter(egui::LayerId::background());
+        let preview_w = winui::button_fit_width(&measure, "Preview", 73.0, f32::INFINITY);
+        // The free space line under the size needs its whole width too (#2734: Arabic's was cut
+        // at the window's edge), measured with a free space of thousands of gigabytes so the
+        // window doesn't change as the disk answers, or with the real one when it is longer.
+        let free_w = [Some(9_999u64 << 30), self.free_space(ctx)]
+            .into_iter()
+            .flatten()
+            .map(|free| winui::text_width(&measure, &free_line(free)).ceil())
+            .fold(0.0, f32::max);
+        let wide = (preview_w.max(free_w) - 92.0).max(0.0);
         let cx = (wide / 2.0).floor();
         // Its own names for what opens from it (drop lists, the Save dialog): several may be
         // open at once (#1741), each with its own.
         let nth = self.nth;
         let own = |base: &str| nth.id(base);
-        let lay = FileInfoLayout::desktop(wide, cx, dy);
+        let lay = FileInfoLayout::desktop(wide, cx, dy, 0.0, 0.0);
+        // As large as the user last left it (#2488), never under its least (nor larger than
+        // the screen: `sizable_window_nth`).
+        let kept = self.size.unwrap_or([0.0; 2]);
+        let start = [kept[0].max(lay.client[0]), kept[1].max(lay.client[1])];
+        // The boxes show Save As as it is now (#2488).
+        self.split.follow(&self.save_as);
         let out = if crate::app::phone::active(ctx) {
             self.phone_window(ctx, nth, &mut open_zip)
         } else {
-            window_nth(
+            sizable_window_nth(
                 ctx,
                 FILE_INFO,
                 "Download File Info",
                 lay.client,
+                start,
                 true,
                 winui::BG(),
                 nth,
-                |ui, o| {
+                |ui, o, size| {
+                    // Widened by the user (#2488): the boxes widen by what it gained, and the
+                    // right column (icon, size, Preview) moves with the edge, as wide as before.
+                    let g = (size[0] - lay.client[0]).max(0.0);
+                    // Made taller: the last rows stay at its bottom.
+                    let h = (size[1] - lay.client[1]).max(0.0);
+                    // Its size kept for the next one, at this display scale; not while
+                    // maximized (the size it is restored to is the one kept).
+                    let maximized = ui.ctx().input(|i| i.viewport().maximized) == Some(true);
+                    if !maximized {
+                        self.opened_size.get_or_insert(size);
+                        self.size = Some(size);
+                        self.scale = ui.ctx().pixels_per_point();
+                    }
+                    let col_w = 92.0 + wide;
+                    let (wide, cx) = (wide + g, cx + g);
+                    let lay = FileInfoLayout::desktop(wide, cx, dy, g, h);
                     let p = ui.painter().clone();
                     let v = o.to_vec2();
                     lay.url_label.draw(&p, o, crate::i18n::t("URL"));
@@ -2663,20 +3631,34 @@ impl FileInfo {
                         self.new_category = true;
                     }
 
-                    lay.save_label.draw(&p, o, crate::i18n::t("Save As"));
+                    // Save As in two boxes (#2488): Save to, its folder (the folders saved to
+                    // before, "..."), and File name under it. Each typed in makes Save As anew.
+                    let whole = self.dest().display().to_string();
+                    // i18n: Download File Info: label before the folder the file is saved in (its name has a box of its own under it)
+                    lay.save_label.draw(&p, o, crate::i18n::t("Save to"));
                     let save_rc = lay.save.translate(v);
-                    let save = winui::combo_edit(ui, save_rc, &mut self.save_as);
-                    // Opened, the keys are in Save As (its name is what one changes here). Not on a
-                    // phone, where its keyboard would cover the page and Start Download (a tap on the
-                    // box brings it).
+                    let save = winui::combo_edit(ui, save_rc, &mut self.split.folder);
+                    // The whole path, the folder and the name, on hover (#2488).
+                    let save = save.on_hover_text(whole.as_str());
+                    // i18n: Download File Info: label before the file's name (its folder is in Save to, above)
+                    lay.name_label.draw(&p, o, crate::i18n::t("File name"));
+                    let name_rc = lay.name.translate(v);
+                    let name_box = winui::edit(ui, name_rc, &mut self.split.name, true, false);
+                    let name_box = name_box.on_hover_text(whole.as_str());
+                    // Opened, the keys are in File name (the name is what one changes here).
                     if !self.focused {
-                        if !crate::app::phone::active(ui.ctx()) {
-                            save.request_focus();
-                        }
+                        name_box.request_focus();
                         self.focused = true;
                     }
-                    if save.changed() {
+                    if save.changed() || name_box.changed() {
+                        self.save_as = self.split.joined();
                         self.typed();
+                    }
+                    if save.lost_focus() || name_box.lost_focus() {
+                        self.split.settle();
+                    }
+                    if self.name_too_long() {
+                        winui::error_frame(&p, name_rc);
                     }
                     // The arrow: the folders saved to before.
                     if winui::combo_arrow(ui, save_rc, "save-as", self.folders_open).clicked()
@@ -2757,17 +3739,15 @@ impl FileInfo {
                         winui::group_box(&p, group.translate(v), Some((o.x + 104.0, gap_end)));
                     }
                     winui::checkbox(ui, o + lay.remember, &mut self.remember, &caption, true);
-                    let mut folder = format!(
-                        "{}\\",
-                        display_path(&self.folder_of(self.category)).trim_end_matches('\\')
+                    let folder = format_remembered_folder(
+                        &self.folder_of(self.category),
+                        std::path::MAIN_SEPARATOR,
                     );
                     let folder_rc = lay.folder.translate(v);
-                    // Read-only, and not a password box: bool::default() for both flags.
+                    // Greyed as IDM shows it, and still selected and copied (D2527).
                     let folder_resp =
-                        winui::edit(ui, folder_rc, &mut folder, bool::default(), bool::default());
+                        winui::readonly_greyed(ui, folder_rc, &folder, "remembered-folder");
                     winui::name(&folder_resp, crate::i18n::t("Category folder"));
-                    // Greyed as IDM shows it, and still copyable.
-                    winui::copyable(ui, folder_rc, "remembered-folder", &folder, false);
 
                     // i18n: noun: label before a free-text box describing the file
                     lay.description_label
@@ -2828,9 +3808,16 @@ impl FileInfo {
                         }
                         Some(Err(reason)) => {
                             let text = reason.text();
-                            let (rect, cut) =
-                                winui::text_fit(&p, sx, sy, text, winui::ERROR(), o.x + lay.right);
-                            winui::copyable(ui, rect, own("file-info-failed"), text, cut);
+                            winui::select_fit(
+                                ui,
+                                sx,
+                                sy,
+                                text,
+                                winui::ERROR(),
+                                o.x + lay.right,
+                                false,
+                                own("file-info-failed"),
+                            );
                         }
                     }
 
@@ -2861,7 +3848,7 @@ impl FileInfo {
                                 unreachable!("three buttons")
                             };
                             [later_at, start_at, cancel_at]
-                                .map(|(x, w)| r(o, x, 206.0 + dy, w, 21.0))
+                                .map(|(x, w)| r(o, x, 206.0 + NAME_ROW + dy + h, w, 21.0))
                         }
                     };
                     let later =
@@ -2908,6 +3895,28 @@ impl FileInfo {
                     if let Some(reason) = reason {
                         winui::copyable(ui, size_at, own("file-info-error"), &reason, true);
                     }
+                    // The free space in Save As's folder, under the size, once the disk has
+                    // answered: red when the download won't fit there.
+                    // The column is as wide as the line (above): it shows whole.
+                    if let Some(free) = self.free_space(ui.ctx()) {
+                        let line = free_line(free);
+                        let color = if self.wont_fit(ui.ctx()).is_some() {
+                            winui::ERROR()
+                        } else {
+                            winui::TEXT()
+                        };
+                        let w = winui::text_width(&p, &line).min(col_w);
+                        winui::select_fit(
+                            ui,
+                            o.x + lay.size.x - w / 2.0,
+                            o.y + lay.size.y + 15.0,
+                            &line,
+                            color,
+                            o.x + 562.0 + wide,
+                            false,
+                            own("file-info-free"),
+                        );
+                    }
                     // As wide as its label in this language (#192), around the column's centre, from
                     // 8 px after the group box (it ends at 462) to the window's edge.
                     let preview_rc = lay.preview.map_or_else(
@@ -2917,7 +3926,7 @@ impl FileInfo {
                                 "Preview",
                                 480.0 + cx,
                                 73.0,
-                                470.0,
+                                470.0 + g,
                                 562.0 + wide,
                             );
                             r(o, px, 128.0, pw, 21.0)
@@ -2958,13 +3967,8 @@ impl FileInfo {
                         let label = crate::i18n::mark("Send to");
                         // As wide as its label in this language, around the column's centre,
                         // as Preview is.
-                        let w = winui::menu_button_width(
-                            &p,
-                            label,
-                            preview_rc.width(),
-                            562.0 + wide - 470.0,
-                        );
-                        let x = (515.0 + cx - w / 2.0).clamp(470.0, 562.0 + wide - w);
+                        let w = winui::menu_button_width(&p, label, preview_rc.width(), col_w);
+                        let x = (515.0 + cx - w / 2.0).clamp(470.0 + g, 562.0 + wide - w);
                         send_pick = winui::menu_button(
                             ui,
                             r(o, x, 178.0, w, 21.0),
@@ -2977,7 +3981,7 @@ impl FileInfo {
                     // hover.
                     if let Some(c) = &self.zip_pick {
                         let n = crate::i18n::tn(c.files.len() as u64, "{n} file", "{n} files");
-                        let w = winui::text_width(&p, &n).min(92.0 + wide);
+                        let w = winui::text_width(&p, &n).min(col_w);
                         let (at, _) = winui::text_fit(
                             &p,
                             o.x + 515.0 + cx - w / 2.0,
@@ -3102,7 +4106,7 @@ impl FileInfo {
 
     /// Why Start Download and Download Later are held back now: an address MDM doesn't download,
     /// or a Save As that names no file (empty, a folder, or the profile folder it made).
-    fn start_blocked(&self, ctx: &egui::Context) -> Option<&'static str> {
+    pub(crate) fn start_blocked(&self, ctx: &egui::Context) -> Option<&'static str> {
         let name_bad = {
             let typed = self.save_as.trim();
             let dest = self.dest();
@@ -3127,16 +4131,29 @@ impl FileInfo {
         if self.url_bad {
             Some("Invalid address")
         } else if name_bad {
-            // i18n: why Start Download is greyed in Download File Info
-            Some(crate::i18n::mark("Type the file's name in Save As"))
+            // i18n: why Start Download is greyed in Download File Info: the File name box is empty, or names a folder
+            Some(crate::i18n::mark("Type the file's name"))
+        } else if self.name_too_long() {
+            // i18n: why Start Download is greyed in Download File Info (and Save As is red): the name typed, with the temporary files saved beside it while it downloads, is longer than the system allows in that folder
+            Some(crate::i18n::mark(
+                "The file name is too long for this folder: shorten it",
+            ))
         } else {
             None
         }
     }
 
+    /// Save As names a file whose path, with the part and state files saved beside it while it
+    /// downloads, is past the system's limits (#1102): checked as it is typed, since its
+    /// download would fail at 0%. A name MDM gives is already fitted (`naming::guess`).
+    fn name_too_long(&self) -> bool {
+        let dest = self.dest();
+        dest.file_name().is_some() && !mdm_engine::naming::path_fits(&dest)
+    }
+
     /// Download File Info on a phone: the phone design's "Add a link" sheet, rising from the
     /// bottom. The address with Paste; the file's card (its type, name and size; the pencil
-    /// renames it in the system's Save dialog); Save to (its category's folder, a tap picks
+    /// renames it in a dialog, in its folder); Save to (its category's folder, a tap picks
     /// another category); ZIP preview when it can be had; then Download later and MDM's green
     /// Start download. A tap above the sheet or Back cancels, as Cancel does.
     fn phone_window(
@@ -3157,7 +4174,6 @@ impl FileInfo {
         // Built from the phone's parts, whose text follows the font size itself.
         crate::app::phone::sheet_native(ctx);
         let own = |base: &str| nth.id(base);
-        let blocked = self.start_blocked(ctx);
         window_nth(
             ctx,
             FILE_INFO,
@@ -3181,9 +4197,14 @@ impl FileInfo {
                     &own("file-info"),
                     self.url_bad,
                 );
+                let now = ui.ctx().input(|i| i.time);
                 if edited.changed {
-                    self.url_edited(ui.ctx());
+                    self.phone_url_changed(if edited.pasted { now - 1.0 } else { now });
                 }
+                if self.phone_url_edited_at.is_some() && winui::enter_pressed(ui) {
+                    self.phone_url_edited_at = Some(now - 1.0);
+                }
+                self.phone_url_settled(ui.ctx(), now);
 
                 // The file: its type's tile, its name (two lines at most) and its size; a
                 // skeleton of that row while the address is being looked at (nothing made up).
@@ -3202,7 +4223,11 @@ impl FileInfo {
                 let mut y = 22.0 + 56.0 + 16.0;
                 let text_x = pad + 40.0 + 16.0;
                 let text_w = width - text_x - 4.0 - 48.0 - 4.0;
-                let probing = self.info.is_none();
+                let shown_info = self
+                    .info
+                    .as_ref()
+                    .filter(|_| self.phone_url_edited_at.is_none());
+                let probing = shown_info.is_none();
                 let name_g = kit::layout(
                     ui,
                     &crate::i18n::isolate(&name),
@@ -3211,7 +4236,7 @@ impl FileInfo {
                     text_w,
                     2,
                 );
-                let (size, failed) = match &self.info {
+                let (size, failed) = match shown_info {
                     None => (String::new(), None),
                     Some(Ok(pi)) => (
                         // i18n: a download's size is not known (the server didn't say)
@@ -3293,7 +4318,8 @@ impl FileInfo {
                     kit::draw_from_start(ui, name_g, kit::start_x(file_r, text_x), top);
                     kit::draw_from_start(ui, line_g, kit::start_x(file_r, text_x), top + nh);
                 }
-                // Rename: Android's Save dialog, its folder and file name (#1088).
+                // Rename: the file's name typed in a dialog, in the same folder (#2474).
+                // Android's pickers give a folder, never a name, and the folder is Save to's.
                 let pencil_c = egui::pos2(kit::end_x(file_r, 4.0 + 24.0), file_r.center().y);
                 // i18n: a button on the phone's Add a link sheet: renames the file to download
                 let rename_label = crate::i18n::t("Rename the file");
@@ -3305,27 +4331,36 @@ impl FileInfo {
                     rename_label,
                     t.on_surface_variant,
                 );
-                if pr.clicked() && !probing {
-                    let dest = self.dest();
-                    let dir = dest.parent().map(Path::to_path_buf).unwrap_or_default();
-                    let title = crate::i18n::t("Save As").to_owned();
-                    let replaces = self.picked_replaces.clone();
-                    let name = name.clone();
-                    winui::start_pick(ui.ctx(), &own("file-info-save-as"), move || {
-                        let picked = winui::save_dialog(&title, &dir, &name).save_file()?;
-                        let saved = winui::saved_name(&name, &picked);
-                        replaces.store(
-                            winui::replaces_picked(&picked, &saved),
-                            std::sync::atomic::Ordering::Relaxed,
-                        );
-                        Some(saved)
-                    });
+                if pr.clicked() && !probing && self.renaming.is_none() {
+                    self.renaming = Some(kit::Dialog::text(
+                        rename_label,
+                        // i18n: Move/Rename on a phone: the label over the file's new name
+                        crate::i18n::t("File name"),
+                        &name,
+                        false,
+                        None,
+                    ));
                 }
-                if let Some(path) = winui::picked(ui.ctx(), &own("file-info-save-as")) {
-                    let replace = self
-                        .picked_replaces
-                        .load(std::sync::atomic::Ordering::Relaxed);
-                    self.set_saved(&path, replace);
+                if let Some(d) = &mut self.renaming {
+                    match kit::dialog(
+                        ui.ctx(),
+                        egui::Id::unique((own("file-info-rename-dialog"), "phone")),
+                        d,
+                    ) {
+                        kit::DialogOut::Open => {}
+                        kit::DialogOut::Text(typed) => {
+                            match crate::app::phoneforms::name_ok(&typed) {
+                                Ok(new) => {
+                                    self.renaming = None;
+                                    if new != name {
+                                        self.rename_to(&new);
+                                    }
+                                }
+                                Err(why) => d.set_error(Some(why)),
+                            }
+                        }
+                        _ => self.renaming = None,
+                    }
                 }
                 y += row_h;
 
@@ -3373,7 +4408,7 @@ impl FileInfo {
 
                 // A ZIP on a server that sends parts: its files to pick (#1775, Zip preview).
                 y += 8.0;
-                if zip {
+                if zip && self.phone_url_edited_at.is_none() {
                     let b = winui::rect(at(pad, y, w, 40.0));
                     // i18n: verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
                     if kit::button(
@@ -3392,6 +4427,8 @@ impl FileInfo {
                     y += 56.0;
                 }
 
+                let blocked = self.start_blocked(ui.ctx());
+                let ready = blocked.is_none() && self.phone_url_edited_at.is_none();
                 // Why Start is held back, over the buttons.
                 if let Some(why) = blocked {
                     let g = kit::layout(
@@ -3414,7 +4451,9 @@ impl FileInfo {
                 // A look-up that failed (a 404, no such server): Try again is the primary, and
                 // Start download, still there for a server that only refuses the look-up, is
                 // outlined under it.
-                let retry = if self.info.as_ref().is_some_and(|i| i.is_err()) {
+                let retry = if self.phone_url_edited_at.is_none()
+                    && self.info.as_ref().is_some_and(|i| i.is_err())
+                {
                     let r = winui::rect(at(pad, y, w, 48.0));
                     let tapped = kit::button(
                         ui,
@@ -3423,7 +4462,7 @@ impl FileInfo {
                         // i18n: the phone's Add a link sheet: looks at the address again after it failed
                         crate::i18n::t("Try again"),
                         kit::Style::Go,
-                        true,
+                        self.phone_url_edited_at.is_none() && !self.url_bad,
                         false,
                     )
                     .clicked();
@@ -3445,7 +4484,7 @@ impl FileInfo {
                     } else {
                         kit::Style::Go
                     },
-                    blocked.is_none(),
+                    ready,
                     false,
                 );
                 if retry == Some(true) {
@@ -3458,8 +4497,9 @@ impl FileInfo {
                     egui::Id::unique((own("file-info-later"), "phone")),
                     // i18n: the phone's Add a link sheet: adds the download to the main queue without starting it
                     crate::i18n::t("Download later"),
-                    kit::Style::Outlined,
-                    blocked.is_none(),
+                    // The sheet's second action under the green one: tonal (#2466).
+                    kit::Style::Tonal,
+                    ready,
                     false,
                 );
                 if start.clicked() {
@@ -3475,7 +4515,7 @@ impl FileInfo {
                 let category_was_open = self.category_open;
                 if !category_was_open && winui::escape_pressed(ui) {
                     Outcome::Closed
-                } else if blocked.is_some() {
+                } else if !ready {
                     Outcome::Open
                 } else if start.clicked() {
                     Outcome::Done(Start::Now)
@@ -3518,9 +4558,13 @@ struct FileInfoLayout {
     category_label: LabelAt,
     category: egui::Rect,
     new_category: egui::Rect,
+    /// Save to: Save As's folder, with the folders saved to before and "..." (#2488).
     save_label: LabelAt,
     save: egui::Rect,
     browse: egui::Rect,
+    /// File name: Save As's name, in a row of its own under its folder (#2488).
+    name_label: LabelAt,
+    name: egui::Rect,
     /// The "Remember this path" box (none on a phone).
     group: Option<egui::Rect>,
     remember: egui::Vec2,
@@ -3542,29 +4586,55 @@ struct FileInfoLayout {
     preview: Option<egui::Rect>,
 }
 
+/// The File name row's height in Download File Info (#2488): what is under Save to moves down
+/// by it, and the window is as much taller than IDM's.
+const NAME_ROW: f32 = 27.0;
+
 impl FileInfoLayout {
-    fn desktop(wide: f32, cx: f32, dy: f32) -> Self {
+    /// `g`: what the user widened the window by (#2488): the boxes widen by it (`cx` and `wide`
+    /// already move the right column with the edge). `h`: what the user made it taller by: the
+    /// last rows (Download through, Server, the buttons) stay at its bottom.
+    fn desktop(wide: f32, cx: f32, dy: f32, g: f32, h: f32) -> Self {
         let o = Pos2::ZERO;
-        let label = |x, y| LabelAt { x, y, right: true };
+        // A label beside its box shares the box's text baseline (winui::label_beside).
+        let label = |x, beside: egui::Rect| LabelAt {
+            x,
+            y: winui::label_beside(beside),
+            right: true,
+        };
+        // Everything under Save to is a File name row lower than IDM has it.
+        let n = NAME_ROW;
+        let url = r(o, 96.0, 5.0, 366.0 + g, 23.0);
+        let category = r(o, 96.0, 36.0, 174.0, 21.0);
+        let save = r(o, 96.0, 63.0, 335.0 + g, 21.0);
+        let name = r(o, 96.0, 63.0 + n, 366.0 + g, 21.0);
+        let description = r(o, 96.0, 148.0 + n, 366.0 + g, 23.0);
         FileInfoLayout {
-            client: [570.0 + wide, 234.0 + dy],
-            url_label: label(88.0, 18.0),
-            url: r(o, 96.0, 5.0, 366.0, 23.0),
-            category_label: label(88.0, 46.0),
-            category: r(o, 96.0, 36.0, 174.0, 21.0),
+            client: [570.0 + wide, 234.0 + n + dy],
+            url_label: label(88.0, url),
+            url,
+            category_label: label(88.0, category),
+            category,
             new_category: r(o, 276.0, 35.0, 22.0, 21.0),
-            save_label: label(88.0, 77.0),
-            save: r(o, 96.0, 63.0, 335.0, 21.0),
-            browse: r(o, 439.0, 64.0, 22.0, 21.0),
-            group: Some(r(o, 96.0, 97.0, 366.0, 45.0)),
-            remember: vec2(104.0, 90.0),
-            folder: r(o, 104.0, 112.0, 348.0, 23.0),
-            description_label: label(87.0, 161.0),
-            description: r(o, 96.0, 148.0, 366.0, 23.0),
-            through: vec2(96.0, 186.0),
-            server_label: label(88.0, 193.0 + dy),
-            server: egui::pos2(96.0, 193.0 + dy),
-            right: 462.0,
+            save_label: label(88.0, save),
+            save,
+            browse: r(o, 439.0 + g, 64.0, 22.0, 21.0),
+            name_label: label(88.0, name),
+            name,
+            group: Some(r(o, 96.0, 97.0 + n, 366.0 + g, 45.0)),
+            remember: vec2(104.0, 90.0 + n),
+            folder: r(o, 104.0, 112.0 + n, 348.0 + g, 23.0),
+            description_label: label(88.0, description),
+            description,
+            through: vec2(96.0, 186.0 + n + h),
+            // Beside a line of text (whereis::line), on its baseline.
+            server_label: LabelAt {
+                x: 88.0,
+                y: 193.0 + n + dy + h,
+                right: true,
+            },
+            server: egui::pos2(96.0, 193.0 + n + dy + h),
+            right: 462.0 + g,
             buttons: None,
             icon: vec2(500.0 + cx, 45.0),
             size: egui::pos2(515.0 + cx, 103.0),
@@ -3639,21 +4709,123 @@ fn cancel_waiting(ctx: &egui::Context, n: usize, nth: Nth) -> Outcome<bool> {
     )
 }
 
+/// Download File Info's line under the file's size: the free space where it is saved.
+fn free_line(free: u64) -> String {
+    crate::i18n::fmt(
+        // i18n: Download File Info, under the file's size: the free space in the folder it is saved to; {size} a size ("12.3 GB")
+        crate::i18n::t("Free: {size}"),
+        &[("size", &crate::i18n::ltr(&dialog_size(free)))],
+    )
+}
+
+/// The bytes a new file may take in `folder`, or in the nearest folder above it that is there
+/// (as the download's own check counts them, [`mdm_engine::disk::volume_of`]); None when the
+/// system can't tell. It may wait on a slow drive: never on the window's thread.
+fn free_space_at(folder: &Path) -> Option<u64> {
+    mdm_engine::disk::volume_of(folder).map(|v| v.free)
+}
+
+/// The bytes a download of `size` bytes needs where it goes, as the download's own check counts
+/// them as it starts ([`mdm_engine::disk::check`]): the file and [`mdm_engine::disk::MARGIN`]
+/// kept free beyond it.
+fn needed_space(size: u64) -> u64 {
+    size.saturating_add(mdm_engine::disk::MARGIN)
+}
+
+/// A download of `size` bytes won't fit in `free`: the download's own check would refuse it.
+fn wont_fit(size: u64, free: u64) -> bool {
+    needed_space(size) > free
+}
+
+/// The notice's text where `needed` bytes are needed ([`needed_space`]) and `free` are free.
+fn not_enough_space_text(needed: u64, free: u64) -> String {
+    crate::i18n::fmt(
+        // i18n: Download File Info's notice as Start Download is pressed, when the file won't fit in the folder it is saved to; {needed} the space the download needs there (the file and some room kept free) and {free} the free space there, sizes ("1.2 GB"). OK goes back to the dialog
+        crate::i18n::t(
+            "There isn't enough free space there: {needed} needed, {free} free. Choose another folder, or use Download Later and start it once there is room.",
+        ),
+        &[
+            ("needed", &crate::i18n::ltr(&dialog_size(needed))),
+            ("free", &crate::i18n::ltr(&dialog_size(free))),
+        ],
+    )
+}
+
+/// Download File Info's notice for a download that won't fit where it goes: `Done` (OK, Enter,
+/// Escape or ×) goes back to the dialog.
+fn not_enough_space(ctx: &egui::Context, text: &str, nth: Nth) -> Outcome<()> {
+    // Its growth kept for its own window (#1741: each Download File Info may ask).
+    let grow = nth.id("not-enough-space");
+    let extra = grow_extra(ctx, &grow);
+    question_nth(
+        ctx,
+        "not-enough-space",
+        "Mister Download Manager",
+        [374.0, 100.0 + extra],
+        false,
+        winui::BG(),
+        nth,
+        |ui, o| {
+            let p = ui.painter().clone();
+            let lines = winui::paragraph(
+                &p,
+                o.x + 11.0,
+                o.y + 21.0,
+                text,
+                winui::TEXT(),
+                o.x + 362.0,
+                13.0,
+            );
+            grow_to(ui.ctx(), &grow, lines, 2);
+            let o = o + vec2(0.0, extra);
+            let ok = winui::button(
+                ui,
+                r(o, 150.0, 63.0, 73.0, 21.0),
+                "OK",
+                ButtonKind::Default,
+                false,
+                None,
+            )
+            .clicked();
+            if ok || winui::escape_pressed(ui) || winui::enter_pressed(ui) {
+                Outcome::Done(())
+            } else {
+                Outcome::Open
+            }
+        },
+    )
+}
+
 /// Look `url` up in the background (name, size) as the download will ask it (`request`), the
 /// answer landing in the slot returned.
 /// A look's result: what it learned, and its open answer when the download can read it.
 type Probed = Result<(ProbeInfo, Option<mdm_engine::KeptAnswer>), ProbeError>;
+
+/// Dropping a superseded look also cancels its network request.
+#[derive(Default)]
+struct Probe {
+    slot: Arc<Mutex<Option<Probed>>>,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl Drop for Probe {
+    fn drop(&mut self) {
+        if let Some(task) = &self.task {
+            task.abort();
+        }
+    }
+}
 
 fn start_probe(
     rt: &tokio::runtime::Handle,
     ctx: &egui::Context,
     url: &Url,
     request: &crate::app::RequestParts,
-) -> Arc<Mutex<Option<Probed>>> {
+) -> Probe {
     let probe = Arc::new(Mutex::new(None));
     let (slot, url, ctx) = (probe.clone(), url.clone(), ctx.clone());
     let (headers, opts) = (request.headers.clone(), request.opts.clone());
-    rt.spawn(async move {
+    let task = rt.spawn(async move {
         // In the interface language (the engine's own words are English).
         let res = mdm_engine::probe_kept(url, headers, &opts)
             .await
@@ -3671,7 +4843,10 @@ fn start_probe(
         *slot.lock().unwrap() = Some(res);
         ctx.request_repaint();
     });
-    probe
+    Probe {
+        slot: probe,
+        task: Some(task),
+    }
 }
 
 /// User's decision when a server's certificate is refused (#1964).
@@ -3997,6 +5172,30 @@ pub struct Complete {
     pub moved_away: bool,
     /// Drawn in the Calm design (the app sets it before each frame).
     pub calm: bool,
+    /// How long it downloaded (#2433), milliseconds of active time; None for a download from
+    /// before the time was kept (no line then).
+    pub active_ms: Option<u64>,
+    /// Its average speed over that time, bytes/s.
+    pub average: Option<f64>,
+}
+
+/// Download complete's and Properties' line of how long a download took and how fast it went
+/// on average (#2433): None when its time isn't known. Written as it's shown, so the speed
+/// follows the bits-or-bytes setting.
+pub fn taken_line(active_ms: Option<u64>, average: Option<f64>) -> Option<String> {
+    let time = model::time(active_ms? as f64 / 1000.0);
+    Some(match average {
+        Some(bps) => crate::i18n::fmt(
+            // i18n: Download complete, under the size: how long the download took (only the time it was receiving data: pauses, queues and waits to retry don't count) and its average speed over that time. {duration} like "6 min 12 sec", {rate} like "11.300 MB/sec"
+            crate::i18n::t("Time taken: {duration}, average speed: {rate}"),
+            &[("duration", &time), ("rate", &model::rate(bps))],
+        ),
+        None => crate::i18n::fmt(
+            // i18n: Download complete, under the size: how long the download took (only the time it was receiving data), when no average speed can be given. {duration} like "6 min 12 sec"
+            crate::i18n::t("Time taken: {duration}"),
+            &[("duration", &time)],
+        ),
+    })
 }
 
 impl Complete {
@@ -4016,6 +5215,8 @@ impl Complete {
             snooze: None,
             moved_away: i.moved_away,
             calm: false,
+            active_ms: i.active_ms(),
+            average: i.average_rate(),
         }
     }
 
@@ -4028,6 +5229,8 @@ impl Complete {
         }
         let id = format!("complete-{}", self.id);
         self.seen |= notice_seen(ctx, &id);
+        // In its progress window's place in the stack, when that one is still there (#3020).
+        stack_after(ctx, &id, crate::progress::place_key(self.id));
         // A phone (phone.rs): the page's width, the buttons two by two and finger-sized.
         let phone = crate::app::phone::active(ctx);
         let wide = if phone {
@@ -4044,6 +5247,7 @@ impl Complete {
             true,
             winui::BG(),
             !self.seen,
+            true,
             |ui, o| {
                 let p = ui.painter().clone();
                 // The system's open folder (IDM shows one here): the shared file icons'.
@@ -4069,30 +5273,46 @@ impl Complete {
                     ],
                 );
                 winui::text(&p, o.x + 51.0, o.y + 34.0, &line, winui::TEXT());
+                // How long it took and how fast (#2433), under the size; what follows moves down a
+                // line for it.
+                let taken = taken_line(self.active_ms, self.average);
+                if let Some(taken) = &taken {
+                    winui::select_fit(
+                        ui,
+                        o.x + 51.0,
+                        o.y + 47.0,
+                        taken,
+                        winui::TEXT(),
+                        o.x + 444.0,
+                        false,
+                        ("complete-taken", self.id),
+                    );
+                }
+                let note_y = if taken.is_some() { 60.0 } else { 52.0 };
                 // What didn't come with it (a video's subtitles the site refused), shortened to
                 // the window and whole on hover.
                 if let Some(warning) = &self.warning {
                     let mark = crate::icons::Mark::Warn;
-                    let x = winui::note_mark(ui, &p, o.x + 51.0, o.y + 52.0, Some(mark));
-                    winui::fit(
+                    let x = winui::note_mark(ui, &p, o.x + 51.0, o.y + note_y, Some(mark));
+                    winui::select_fit(
                         ui,
-                        &p,
                         x,
-                        o.y + 52.0,
+                        o.y + note_y,
                         warning,
                         mark.ink(),
                         o.x + 444.0,
+                        false,
                         ("complete-warning", self.id),
                     );
                 } else if !self.notices.is_empty() {
-                    winui::fit(
+                    winui::select_fit(
                         ui,
-                        &p,
                         o.x + 51.0,
-                        o.y + 52.0,
+                        o.y + note_y,
                         &self.notices.join(" "),
                         winui::ERROR(),
                         o.x + wide - 11.0,
+                        false,
                         ("complete-notice", self.id),
                     );
                 }
@@ -4417,6 +5637,7 @@ impl GroupDone {
             true,
             winui::BG(),
             !self.seen,
+            true,
             |ui, o| {
                 let p = ui.painter().clone();
                 crate::fileicons::paint_at(
@@ -4494,14 +5715,14 @@ impl GroupDone {
                             baseline,
                             Some(crate::icons::Mark::Fail),
                         );
-                        winui::fit(
+                        winui::select_fit(
                             ui,
-                            &p,
                             x,
                             baseline,
                             &line,
                             winui::ERROR(),
                             o.x + 444.0,
+                            false,
                             ("group-failed", k),
                         );
                     }
@@ -4702,7 +5923,7 @@ impl SpeedSettings {
                 winui::text(
                     &p,
                     o.x + 264.0,
-                    o.y + 131.0,
+                    o.y + 130.0,
                     crate::i18n::t("KBytes/sec"),
                     c,
                 );
@@ -4811,7 +6032,7 @@ pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcom
             crate::i18n::t(title),
             &[(text, t.on_surface)],
             &rows,
-            &[(crate::i18n::t("OK"), kit::Style::Filled, true)],
+            &[(crate::i18n::t("OK"), kit::Style::Primary, true)],
         );
         if let (AskOut::Row(k), Some(p)) = (out, &failed) {
             if k == 0 {
@@ -4871,6 +6092,151 @@ pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcom
             }
         },
     )
+}
+
+// ---- An offer: a text, its own buttons, "Don't show this again" -----------------------------
+
+/// A notice that offers what can be done about it (the start's check, #2544): its text wrapped
+/// (the window grows with it), a row of buttons of its own to the right, the first the default
+/// (Enter), and "Don't show this again" under the text when [`Offer::dont_show`] offers it.
+/// The title and the buttons' labels are English, marked for the catalog where they are written
+/// (`i18n::mark`) and translated here; the text is in the interface's language already. A phone:
+/// a sheet, the first button its footer's main action, the last its other one, those between as
+/// rows, and the checkbox a switch.
+pub struct Offer {
+    pub id: String,
+    pub title: &'static str,
+    pub text: String,
+    pub buttons: Vec<&'static str>,
+    /// "Don't show this again", ticked or not; `None`: not offered.
+    pub dont_show: Option<bool>,
+}
+
+impl Offer {
+    /// Its width (client, English px).
+    const W: f32 = 460.0;
+
+    /// `Done(k)`: button `k` pressed (it stays open: the caller closes it, or keeps it for a
+    /// button that acts and waits); `Closed`: Escape, Back or its title bar's close.
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<usize> {
+        if crate::app::phone::active(ctx) {
+            return self.phone(ctx);
+        }
+        let w = Self::W;
+        let id = self.id.as_str();
+        let extra = grow_extra(ctx, id);
+        let check = if self.dont_show.is_some() { 24.0 } else { 0.0 };
+        let (text, buttons) = (self.text.as_str(), &self.buttons);
+        let dont_show = &mut self.dont_show;
+        let mut pressed = None;
+        let out: Outcome<()> = question(
+            ctx,
+            id,
+            self.title,
+            [w, 96.0 + check + extra],
+            false,
+            winui::BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let lines = winui::paragraph(
+                    &p,
+                    o.x + 12.0,
+                    o.y + 22.0,
+                    text,
+                    winui::TEXT(),
+                    o.x + w - 12.0,
+                    13.0,
+                );
+                grow_to(ui.ctx(), id, lines, 3);
+                let o = o + vec2(0.0, extra);
+                if let Some(ticked) = dont_show.as_mut() {
+                    winui::checkbox(
+                        ui,
+                        o + vec2(12.0, 64.0),
+                        ticked,
+                        "Don't show this again",
+                        true,
+                    );
+                }
+                let y = 64.0 + check;
+                let row: Vec<(&str, f32)> = buttons.iter().map(|b| (*b, 80.0)).collect();
+                let at = winui::buttons_to_right(&p, w - 12.0, 8.0, &row, 200.0);
+                for (k, (label, (x, bw))) in buttons.iter().zip(at).enumerate() {
+                    let kind = if k == 0 {
+                        ButtonKind::Default
+                    } else {
+                        ButtonKind::Normal
+                    };
+                    if winui::button(ui, r(o, x, y, bw, 23.0), label, kind, false, None).clicked() {
+                        pressed = Some(k);
+                    }
+                }
+                if pressed.is_none() && !buttons.is_empty() && winui::enter_pressed(ui) {
+                    pressed = Some(0);
+                }
+                if winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else {
+                    Outcome::Open
+                }
+            },
+        );
+        match (out, pressed) {
+            (Outcome::Open, Some(k)) => Outcome::Done(k),
+            (Outcome::Open, None) => Outcome::Open,
+            _ => Outcome::Closed,
+        }
+    }
+
+    fn phone(&mut self, ctx: &egui::Context) -> Outcome<usize> {
+        use crate::phonekit::{self as kit, AskOut, Row, Trailing};
+        let t = kit::tones();
+        let n = self.buttons.len();
+        // The footer: the last button, then the first (Android's main action at the end).
+        let footer: Vec<(&str, kit::Style, bool)> = match n {
+            0 => Vec::new(),
+            1 => vec![(crate::i18n::t(self.buttons[0]), kit::Style::Primary, true)],
+            _ => vec![
+                (crate::i18n::t(self.buttons[n - 1]), kit::Style::Tonal, true),
+                (crate::i18n::t(self.buttons[0]), kit::Style::Primary, true),
+            ],
+        };
+        let between = if n > 2 {
+            &self.buttons[1..n - 1]
+        } else {
+            &[][..]
+        };
+        let mut rows: Vec<Row> = between
+            .iter()
+            .map(|b| Row::new(crate::i18n::t(b)))
+            .collect();
+        if let Some(ticked) = self.dont_show {
+            rows.push(
+                Row::new(crate::i18n::t("Don't show this again"))
+                    .trailing(Trailing::Switch(ticked)),
+            );
+        }
+        match kit::ask_sheet(
+            ctx,
+            egui::Id::unique(("offer-phone", self.id.as_str())),
+            crate::i18n::t(self.title),
+            &[(self.text.as_str(), t.on_surface)],
+            &rows,
+            &footer,
+        ) {
+            AskOut::Open => Outcome::Open,
+            AskOut::Closed => Outcome::Closed,
+            AskOut::Row(k) if k < between.len() => Outcome::Done(k + 1),
+            AskOut::Row(_) => {
+                if let Some(ticked) = &mut self.dont_show {
+                    *ticked = !*ticked;
+                }
+                Outcome::Open
+            }
+            AskOut::Button(0) if n > 1 => Outcome::Done(n - 1),
+            AskOut::Button(_) => Outcome::Done(0),
+        }
+    }
 }
 
 // ---- Download limit reached (light) ---------------------------------------------------------
@@ -4961,183 +6327,387 @@ impl LimitNotice {
     }
 }
 
-// ---- Turn off computer countdown (light) ---------------------------------------------------
+// ---- When done: the wait for the downloads, then the countdown (light) ---------------------
 
-/// After a queue with "Turn off computer when done": a 30 s countdown that can be cancelled
-/// (or skipped) before the computer shuts down, sleeps or hibernates. IDM's own prompt is
-/// [unknown] (lab); turning a computer off unannounced is not acceptable.
-pub struct TurnOffCountdown {
-    mode: crate::queue::TurnOff,
-    force: bool,
-    deadline: std::time::Instant,
+/// A queue's or a download's "when done" (hang up, exit, turn the computer off), from the moment
+/// it is asked for until it acts. It waits while any download still runs or finishes (#2535: a
+/// download's own "Turn off computer when done" turned the computer off 30 s after that one
+/// finished, and the others still running were cut off), saying how many; then, for Turn off, a
+/// 30 s countdown that can be cancelled (or skipped) before the computer shuts down, sleeps or
+/// hibernates, and a 10 s one before MDM exits (#2487: Options → Downloads' "Exit MDM when all
+/// downloads finish" would otherwise end MDM the moment the last download finished, with no
+/// way out). Hang up acts once the wait is over, without a countdown, as before. IDM's own
+/// prompt is [unknown] (lab); turning a computer off unannounced is not acceptable.
+pub struct WhenDoneCountdown {
+    w: crate::queue::WhenDone,
+    /// When the countdown ends: none while downloads run or finish (it hasn't started).
+    deadline: Option<std::time::Instant>,
 }
 
-impl TurnOffCountdown {
-    pub const SECONDS: u64 = 30;
+/// Where a "when done" is ([`WhenDoneCountdown::step`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WhenDoneStep {
+    /// Waiting for this many downloads, still running or finishing.
+    Waiting(usize),
+    /// Counting down to Turn off: this long left.
+    Counting(std::time::Duration),
+    /// To be done now.
+    Act,
+}
 
-    pub fn new(mode: crate::queue::TurnOff, force: bool) -> Self {
-        TurnOffCountdown {
-            mode,
-            force,
-            deadline: std::time::Instant::now() + std::time::Duration::from_secs(Self::SECONDS),
+impl WhenDoneCountdown {
+    pub const SECONDS: u64 = 30;
+    /// The countdown before MDM exits (#2487): long enough to see it and press Cancel.
+    pub const EXIT_SECONDS: u64 = 10;
+
+    pub fn new(w: crate::queue::WhenDone) -> Self {
+        WhenDoneCountdown { w, deadline: None }
+    }
+
+    /// What it does once its wait (and countdown) is over.
+    pub fn when_done(&self) -> crate::queue::WhenDone {
+        self.w
+    }
+
+    /// Another "when done" while this one waits or counts down (a queue's and a download's):
+    /// one wait for both, each action once. A Turn off already chosen keeps its mode.
+    pub fn join(&mut self, w: crate::queue::WhenDone) {
+        self.w.hang_up |= w.hang_up;
+        self.w.exit |= w.exit;
+        if self.w.turn_off.is_none() {
+            self.w.turn_off = w.turn_off;
+            self.w.force = w.force;
         }
     }
 
-    /// `Done` when the time is up or "Turn off now" was pressed; `Closed` on Cancel.
-    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
-        use crate::queue::TurnOff;
-        let left = self
-            .deadline
-            .saturating_duration_since(std::time::Instant::now());
-        ctx.request_repaint_after(std::time::Duration::from_millis(250));
-        // Whole sentences: the verb's form and place differ between languages.
-        let sentence = match self.mode {
-            TurnOff::ShutDown => crate::i18n::t("The computer will shut down in {n} seconds."),
-            TurnOff::Sleep => crate::i18n::t("The computer will go to sleep in {n} seconds."),
-            TurnOff::Hibernate => crate::i18n::t("The computer will hibernate in {n} seconds."),
+    /// Where it is now, with `busy` downloads still running or finishing
+    /// (`App::busy_downloads`). The countdown starts once none is; one starting meanwhile (a
+    /// queue's next file) holds it again, and it starts over after that one.
+    pub fn step(&mut self, busy: usize, now: std::time::Instant) -> WhenDoneStep {
+        if busy > 0 {
+            self.deadline = None;
+            return WhenDoneStep::Waiting(busy);
+        }
+        let seconds = match (self.w.turn_off, self.w.exit) {
+            (Some(_), _) => Self::SECONDS,
+            (None, true) => Self::EXIT_SECONDS,
+            (None, false) => return WhenDoneStep::Act,
         };
-        if calm() {
-            let line = crate::i18n::fmt(
-                sentence,
-                &[(
-                    "n",
-                    &crate::i18n::integer(left.as_secs() + u64::from(left.subsec_millis() > 0)),
-                )],
+        if self.deadline.is_none() {
+            tracing::info!(
+                "when done: nothing is running any more; {seconds} s to Cancel before it acts"
             );
-            return self.calm(ctx, &line, left.is_zero());
+        }
+        let end = *self
+            .deadline
+            .get_or_insert(now + std::time::Duration::from_secs(seconds));
+        let left = end.saturating_duration_since(now);
+        if left.is_zero() {
+            WhenDoneStep::Act
+        } else {
+            WhenDoneStep::Counting(left)
+        }
+    }
+
+    /// The window's two lines at `step`: whole sentences, as the verb's form and place differ
+    /// between languages.
+    pub fn lines(&self, step: WhenDoneStep) -> [String; 2] {
+        use crate::queue::TurnOff;
+        let seconds = |left: std::time::Duration| {
+            crate::i18n::integer(left.as_secs() + u64::from(left.subsec_millis() > 0))
+        };
+        let shuts = |template: &str, n: &str| crate::i18n::fmt(template, &[("n", n)]);
+        match step {
+            WhenDoneStep::Waiting(n) => {
+                let first = crate::i18n::tn(
+                    n as u64,
+                    // i18n: the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+                    "Waiting for {n} download to finish.",
+                    "Waiting for {n} downloads to finish.",
+                );
+                let all = crate::i18n::integer(Self::SECONDS);
+                let then = match (self.w.turn_off, self.w.exit) {
+                    (Some(TurnOff::ShutDown), _) => shuts(
+                        // i18n: the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+                        crate::i18n::t("After that, the computer will shut down in {n} seconds."),
+                        &all,
+                    ),
+                    (Some(TurnOff::Sleep), _) => shuts(
+                        // i18n: the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+                        crate::i18n::t("After that, the computer will go to sleep in {n} seconds."),
+                        &all,
+                    ),
+                    (Some(TurnOff::Hibernate), _) => shuts(
+                        // i18n: the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+                        crate::i18n::t("After that, the computer will hibernate in {n} seconds."),
+                        &all,
+                    ),
+                    (None, true) => {
+                        // i18n: the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+                        crate::i18n::t("After that, Mister Download Manager will exit.").to_owned()
+                    }
+                    (None, false) => {
+                        // i18n: the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+                        crate::i18n::t("After that, the dial-up connection will be ended.")
+                            .to_owned()
+                    }
+                };
+                [first, then]
+            }
+            WhenDoneStep::Counting(_) | WhenDoneStep::Act => {
+                let n = seconds(left_of(step));
+                let sentence = match self.w.turn_off {
+                    None => {
+                        // i18n: the Exit when done window (#2487), once every download has finished: a countdown, Cancel keeps MDM open
+                        crate::i18n::t("Mister Download Manager will exit in {n} seconds.")
+                    }
+                    Some(TurnOff::Sleep) => {
+                        crate::i18n::t("The computer will go to sleep in {n} seconds.")
+                    }
+                    Some(TurnOff::Hibernate) => {
+                        crate::i18n::t("The computer will hibernate in {n} seconds.")
+                    }
+                    _ => crate::i18n::t("The computer will shut down in {n} seconds."),
+                };
+                [
+                    // i18n: the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+                    crate::i18n::t("No download is running any more.").to_owned(),
+                    shuts(sentence, &n),
+                ]
+            }
+        }
+    }
+
+    /// `Done` once its wait and countdown are over, or "Turn off now" was pressed; `Closed` on
+    /// Cancel (while it waits too). `busy`: the downloads still running or finishing.
+    pub fn show(&mut self, ctx: &egui::Context, busy: usize) -> Outcome<()> {
+        let step = self.step(busy, std::time::Instant::now());
+        if step == WhenDoneStep::Act {
+            return Outcome::Done(());
+        }
+        // A phone's "Close the app" (only a queue's) closes it once its downloads are done, as
+        // before: a desktop window isn't drawn there.
+        if crate::app::phone::active(ctx)
+            && self.w.turn_off.is_none()
+            && matches!(step, WhenDoneStep::Counting(_))
+        {
+            return Outcome::Done(());
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        // A phone keeps its queue's "Close the app" (its only one) waiting without a window:
+        // a desktop window isn't drawn there.
+        if crate::app::phone::active(ctx) && matches!(step, WhenDoneStep::Waiting(_)) {
+            return Outcome::Open;
+        }
+        let waiting = matches!(step, WhenDoneStep::Waiting(_));
+        let [first, second] = self.lines(step);
+        if calm() {
+            return self.calm(ctx, &first, &second, waiting);
         }
         calm_msg::leave("Mister Download Manager", Nth::FIRST);
+        // Tahoma −11 averages about 5.5 px a character: as wide as the longer line needs, a
+        // longer one still wraps (and the window grows).
+        let longest = first.chars().count().max(second.chars().count());
+        let width = (longest as f32 * 5.6 + 30.0).clamp(374.0, 520.0);
+        let extra = grow_extra(ctx, "turn-off");
+        // The buttons' English places (in 374), centred in a wider window.
+        let shift = (width - 374.0) / 2.0;
         question(
             ctx,
             "turn-off",
             "Mister Download Manager",
-            [374.0, 100.0],
+            [width, 100.0 + extra],
             false,
             winui::LIGHT_BG(),
             |ui, o| {
                 let p = ui.painter().clone();
                 let black = winui::LIGHT_TEXT();
-                winui::text(
+                let right = o.x + width - 11.0;
+                let a = winui::paragraph(&p, o.x + 11.0, o.y + 21.0, &first, black, right, 13.0);
+                let b = winui::paragraph(
                     &p,
                     o.x + 11.0,
-                    o.y + 21.0,
-                    crate::i18n::t("The download queue is done."),
+                    o.y + 21.0 + 13.0 * a as f32,
+                    &second,
                     black,
+                    right,
+                    13.0,
                 );
-                let line = crate::i18n::fmt(
-                    sentence,
-                    &[(
-                        "n",
-                        &crate::i18n::integer(left.as_secs() + u64::from(left.subsec_millis() > 0)),
-                    )],
-                );
-                winui::text(&p, o.x + 11.0, o.y + 34.0, &line, black);
-                // As wide as their labels in this language (#192): a longer one pushes Cancel
-                // right.
-                let [now_at, cancel_at] = winui::button_row_from_left(
-                    &p,
-                    &[("Turn off now", 94.0, 90.0), ("Cancel", 194.0, 73.0)],
-                    10.0,
-                    363.0,
-                    200.0,
-                )[..] else {
-                    unreachable!("two buttons")
+                grow_to(ui.ctx(), "turn-off", a + b, 2);
+                let y = 63.0 + grow_extra(ui.ctx(), "turn-off");
+                // While it waits, Cancel alone: nothing turns the computer off before the
+                // downloads are done. As wide as their labels in this language (#192): a longer
+                // one pushes Cancel right.
+                // Exit's countdown acts with "Exit now", Turn off's with "Turn off now".
+                let now_label = if self.w.turn_off.is_none() {
+                    // i18n: button, the Exit when done window's countdown (#2487): MDM exits at once
+                    crate::i18n::mark("Exit now")
+                } else {
+                    crate::i18n::mark("Turn off now")
                 };
-                let now = winui::button_light(
-                    ui,
-                    r(o, now_at.0, 63.0, now_at.1, 21.0),
-                    "Turn off now",
-                    ButtonKind::Normal,
-                    false,
-                )
-                .clicked();
+                let row = if waiting {
+                    winui::button_row_from_left(
+                        &p,
+                        &[("Cancel", (width - 73.0) / 2.0, 73.0)],
+                        10.0,
+                        width - 11.0,
+                        200.0,
+                    )
+                } else {
+                    winui::button_row_from_left(
+                        &p,
+                        &[
+                            (now_label, 94.0 + shift, 90.0),
+                            ("Cancel", 194.0 + shift, 73.0),
+                        ],
+                        10.0,
+                        width - 11.0,
+                        200.0,
+                    )
+                };
+                let now = !waiting
+                    && winui::button_light(
+                        ui,
+                        r(o, row[0].0, y, row[0].1, 21.0),
+                        now_label,
+                        ButtonKind::Normal,
+                        false,
+                    )
+                    .clicked();
+                let cancel_at = row[row.len() - 1];
                 let cancel = winui::button_light(
                     ui,
-                    r(o, cancel_at.0, 63.0, cancel_at.1, 21.0),
+                    r(o, cancel_at.0, y, cancel_at.1, 21.0),
                     "Cancel",
                     ButtonKind::Default,
                     false,
                 )
                 .clicked();
                 // Enter: Cancel, the default button.
-                if cancel || winui::escape_pressed(ui) || winui::enter_pressed(ui) {
-                    Outcome::Closed
-                } else if now || left.is_zero() {
-                    Outcome::Done(())
-                } else {
-                    Outcome::Open
-                }
+                let cancel = cancel || winui::escape_pressed(ui) || winui::enter_pressed(ui);
+                Self::answer(cancel, now)
             },
         )
     }
 
-    /// Shut down, sleep or hibernate now.
-    pub fn execute(&self) {
-        #[cfg(not(target_os = "android"))]
-        use crate::queue::TurnOff;
-        #[cfg(windows)]
+    /// The window's answer to its buttons: Cancel closes it (nothing is done), "Turn off now"
+    /// acts at once; the time running out comes from [`Self::step`].
+    pub fn answer(cancel: bool, now: bool) -> Outcome<()> {
+        if cancel {
+            Outcome::Closed
+        } else if now {
+            Outcome::Done(())
+        } else {
+            Outcome::Open
+        }
+    }
+}
+
+/// [`WhenDoneStep::Counting`]'s time left (none once it acts).
+fn left_of(step: WhenDoneStep) -> std::time::Duration {
+    match step {
+        WhenDoneStep::Counting(left) => left,
+        _ => std::time::Duration::ZERO,
+    }
+}
+
+/// Tests only: MDM_TEST_TURN_OFF=<file>. Nothing is turned off, put to sleep, hibernated or
+/// hung up: what would have been done goes to the log and is added to that file, a line each.
+/// An off-screen copy (MDM_OFFSCREEN) and this crate's tests never do it either (they only log).
+/// Never set for users.
+const TEST_TURN_OFF: &str = "MDM_TEST_TURN_OFF";
+
+/// Whether a "when done" power action (`what`) stays undone, logged only: a test's copy of MDM
+/// ([`TEST_TURN_OFF`], [`crate::hands_off`]).
+pub fn power_held_for_test(what: &str) -> bool {
+    let file = std::env::var_os(TEST_TURN_OFF).filter(|v| !v.is_empty());
+    if file.is_none() && !crate::hands_off() {
+        return false;
+    }
+    tracing::warn!("when done (a test's copy: nothing done): {what}");
+    if let Some(file) = file {
+        use std::io::Write;
+        let at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(file)
         {
-            use std::os::windows::process::CommandExt;
-            let mut cmd = std::process::Command::new("shutdown");
-            match self.mode {
-                TurnOff::ShutDown => cmd.args(["/s", "/t", "0"]),
-                TurnOff::Hibernate => cmd.arg("/h"),
-                TurnOff::Sleep => {
-                    if !crate::win32::sleep(self.force) {
-                        // i18n: why the computer could not be put to sleep (fills {error})
-                        tell_turn_off_failed(crate::i18n::t("Windows refused").to_owned());
-                    }
-                    return;
+            let _ = writeln!(f, "{at} {what}");
+        }
+    }
+    true
+}
+
+/// Shut down, sleep or hibernate now (`force`: don't let other programs hold it up).
+pub fn turn_off(mode: crate::queue::TurnOff, force: bool) {
+    #[cfg(not(target_os = "android"))]
+    use crate::queue::TurnOff;
+    if power_held_for_test(&format!("turn off: {mode:?}, force {force}")) {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = std::process::Command::new("shutdown");
+        match mode {
+            TurnOff::ShutDown => cmd.args(["/s", "/t", "0"]),
+            TurnOff::Hibernate => cmd.arg("/h"),
+            TurnOff::Sleep => {
+                if !crate::win32::sleep(force) {
+                    // i18n: why the computer could not be put to sleep (fills {error})
+                    tell_turn_off_failed(crate::i18n::t("Windows refused").to_owned());
                 }
-            };
-            // "Force processes to terminate": don't wait for programs that hold it up.
-            if self.force {
-                cmd.arg("/f");
+                return;
             }
-            // No console window flashing up (CREATE_NO_WINDOW).
-            cmd.creation_flags(0x0800_0000);
-            run_or_tell(cmd);
+        };
+        // "Force processes to terminate": don't wait for programs that hold it up.
+        if force {
+            cmd.arg("/f");
         }
-        // Linux: systemd, as the desktop's own menu does; forcing ignores the programs that ask
-        // to delay it (inhibitors).
-        #[cfg(target_os = "linux")]
-        {
-            let verb = match self.mode {
-                TurnOff::ShutDown => "poweroff",
-                TurnOff::Hibernate => "hibernate",
-                TurnOff::Sleep => "suspend",
-            };
-            let mut cmd = std::process::Command::new("systemctl");
-            cmd.arg(verb);
-            if self.force {
-                cmd.arg("--ignore-inhibitors");
-            }
-            run_or_tell(cmd);
+        // No console window flashing up (CREATE_NO_WINDOW).
+        cmd.creation_flags(0x0800_0000);
+        run_or_tell(cmd);
+    }
+    // Linux: systemd, as the desktop's own menu does; forcing ignores the programs that ask
+    // to delay it (inhibitors).
+    #[cfg(target_os = "linux")]
+    {
+        let verb = match mode {
+            TurnOff::ShutDown => "poweroff",
+            TurnOff::Hibernate => "hibernate",
+            TurnOff::Sleep => "suspend",
+        };
+        let mut cmd = std::process::Command::new("systemctl");
+        cmd.arg(verb);
+        if force {
+            cmd.arg("--ignore-inhibitors");
         }
-        // macOS: through System Events, as the Apple menu does (macOS has no separate
-        // hibernate: its sleep writes memory to disk as set up); apps can still object.
-        #[cfg(target_os = "macos")]
-        {
-            let script = match self.mode {
-                TurnOff::ShutDown => "tell application \"System Events\" to shut down",
-                TurnOff::Hibernate | TurnOff::Sleep => {
-                    "tell application \"System Events\" to sleep"
-                }
-            };
-            let mut cmd = std::process::Command::new("osascript");
-            cmd.args(["-e", script]);
-            run_or_tell(cmd);
-            let _ = self.force;
-        }
-        // Android: no app may shut the phone down or put it to sleep.
-        #[cfg(target_os = "android")]
-        {
-            let _ = (self.mode, self.force);
-            tell_turn_off_failed(
-                // i18n: why the phone could not be turned off after the queue (fills {error}, Android)
-                crate::i18n::t("Android doesn't let apps turn the phone off").to_owned(),
-            );
-        }
+        run_or_tell(cmd);
+    }
+    // macOS: through System Events, as the Apple menu does (macOS has no separate
+    // hibernate: its sleep writes memory to disk as set up); apps can still object.
+    #[cfg(target_os = "macos")]
+    {
+        let script = match mode {
+            TurnOff::ShutDown => "tell application \"System Events\" to shut down",
+            TurnOff::Hibernate | TurnOff::Sleep => "tell application \"System Events\" to sleep",
+        };
+        let mut cmd = std::process::Command::new("osascript");
+        cmd.args(["-e", script]);
+        run_or_tell(cmd);
+        let _ = force;
+    }
+    // Android: no app may shut the phone down or put it to sleep.
+    #[cfg(target_os = "android")]
+    {
+        let _ = (mode, force);
+        tell_turn_off_failed(
+            // i18n: why the phone could not be turned off after the queue (fills {error}, Android)
+            crate::i18n::t("Android doesn't let apps turn the phone off").to_owned(),
+        );
     }
 }
 
@@ -5145,31 +6715,52 @@ impl TurnOffCountdown {
 
 /// "Confirm deletion of downloads": Delete / Remove / Delete All Completed. Asks whether the
 /// files go too (user, 2026-10-29: IDM's checkbox; for an unfinished download its data so far),
-/// for one download or several. `Done((files, dont_show_again))` on Yes. The box is never
-/// remembered (#1563): unticked, or ticked by Shift+Delete for this once; ticked, the window
-/// says how many finished files go with it.
+/// for one download or several. `Done((files, dont_show_again))` on Yes. A selection containing
+/// finished downloads starts unticked unless opened with Shift+Delete (#1563).
 pub struct ConfirmDelete {
     pub ids: Vec<u64>,
     /// The file name when there is one download.
     name: String,
-    /// One download, not complete (IDM's wording).
+    /// All selected downloads were unfinished when the question opened.
     unfinished: bool,
+    /// An ordinary Delete of only unfinished downloads can remember the answer.
+    pub remember_unfinished: bool,
     /// "Also delete the files from disk".
     pub files: bool,
     /// How many of the downloads are finished: their files go too when `files` is ticked.
     pub finished: u64,
+    /// Of those, how many go to the system's bin (#2661, `crate::trash`); the rest for good.
+    pub binned: u64,
+    /// The downloads whose finished files the question promises to the bin: the delete sends
+    /// exactly these there, and deletes no other for good instead (#2946).
+    pub to_bin: std::collections::HashSet<u64>,
+    /// The finished downloads it weighed for that (one that finishes while it is open isn't).
+    pub weighed: std::collections::HashSet<u64>,
+    /// Options → General → "Delete files for good" is ticked (#2661): the files that don't go
+    /// to the bin go by the user's choice, not because the bin can't take them.
+    pub for_good: bool,
     dont_show: bool,
 }
 
 impl ConfirmDelete {
-    /// `files`: the checkbox's first state (ticked only by Shift+Delete / Remove with files).
-    pub fn new(ids: Vec<u64>, name: String, unfinished: bool, files: bool, finished: u64) -> Self {
+    pub fn new(
+        ids: Vec<u64>,
+        name: String,
+        unfinished_choice: Option<bool>,
+        with_files: bool,
+        finished: u64,
+    ) -> Self {
         ConfirmDelete {
             ids,
             name,
-            unfinished,
-            files,
+            unfinished: unfinished_choice.is_some(),
+            remember_unfinished: unfinished_choice.is_some() && !with_files,
+            files: with_files || unfinished_choice.unwrap_or(false),
             finished,
+            binned: 0,
+            to_bin: Default::default(),
+            weighed: Default::default(),
+            for_good: false,
             dont_show: false,
         }
     }
@@ -5226,19 +6817,11 @@ it from Mister Download Manager list of downloads?",
         }
     }
 
-    /// Under the box while it is ticked: how many finished files go too (#1563).
+    /// Under the box while it is ticked: how many finished files go too (#1563), and whether
+    /// they go to the bin or for good (#2661).
     fn finished_line(&self) -> Option<String> {
-        (self.files && self.finished > 0).then(|| {
-            crate::i18n::fmt(
-                // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
-                &crate::i18n::tn(
-                    self.finished,
-                    "This also deletes {n} finished file.",
-                    "This also deletes {n} finished files.",
-                ),
-                &[("n", &crate::i18n::integer(self.finished))],
-            )
-        })
+        (self.files && self.finished > 0)
+            .then(|| delete_warning(self.finished, self.binned, self.for_good))
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<(bool, bool)> {
@@ -5325,6 +6908,174 @@ it from Mister Download Manager list of downloads?",
                     Outcome::Closed
                 } else if yes || winui::enter_pressed(ui) {
                     Outcome::Done((self.files, self.dont_show))
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
+}
+
+/// What the delete question says of the finished files going with their downloads (#1563): how
+/// many go to the system's bin (#2661: the Recycle Bin, the Trash), and how many for good (a
+/// drive with no bin, a Recycle Bin turned off or too small for the file), and why: the bin
+/// can't take them, or `for_good`, the user chose it in Options.
+fn delete_warning(finished: u64, binned: u64, for_good: bool) -> String {
+    let binned = binned.min(finished);
+    let good = finished - binned;
+    let mut lines = Vec::new();
+    if binned > 0 {
+        let text = if cfg!(windows) {
+            // i18n: under "Also delete the files from disk", while it is ticked (Windows): how many finished files go to the Recycle Bin, where they can be restored from
+            crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the Recycle Bin.",
+                "This also moves {n} finished files to the Recycle Bin.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files go to the Trash, where they can be restored from
+            crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the Trash.",
+                "This also moves {n} finished files to the Trash.",
+            )
+        };
+        lines.push(crate::i18n::fmt(
+            &text,
+            &[("n", &crate::i18n::integer(binned))],
+        ));
+    }
+    if good > 0 {
+        // These can't be restored: said, with why, before anything is deleted (#2661).
+        let text = if for_good {
+            // i18n: under "Also delete the files from disk", while it is ticked: how many finished files are deleted for good, with no way to restore them (Options → General → "Delete files for good" is ticked)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good.",
+                "This also deletes {n} finished files for good.",
+            )
+        } else if cfg!(target_os = "android") {
+            // A phone has no bin at all.
+            // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file.",
+                "This also deletes {n} finished files.",
+            )
+        } else if cfg!(windows) {
+            // i18n: under "Also delete the files from disk", while it is ticked (Windows): how many finished files are deleted for good, with no way to restore them, because the Recycle Bin can't take them (their drive has none, such as a network share or a USB stick, or the bin is turned off or too small for them)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good: the Recycle Bin can't take it.",
+                "This also deletes {n} finished files for good: the Recycle Bin can't take them.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files are deleted for good, with no way to restore them, because the Trash can't take them (their drive has none, such as a network drive or one other than the home folder's)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good: the Trash can't take it.",
+                "This also deletes {n} finished files for good: the Trash can't take them.",
+            )
+        };
+        lines.push(crate::i18n::fmt(
+            &text,
+            &[("n", &crate::i18n::integer(good))],
+        ));
+    }
+    lines.join(" ")
+}
+
+// ---- Confirm deletion of missing downloads (light) ---------------------------------------------
+
+/// "Confirm deletion of missing downloads": Delete Missing (#2574). Always asks before removing
+/// missing completed entries from the list (never bypassed by `confirm_delete`), with no disk
+/// deletion option and no "Don't show again". **No** is the default (Enter, Esc): nothing goes
+/// on one key. `Done(())` on Yes.
+pub struct ConfirmDeleteMissing {
+    pub ids: Vec<u64>,
+}
+
+impl ConfirmDeleteMissing {
+    pub fn new(ids: Vec<u64>) -> Self {
+        Self { ids }
+    }
+
+    pub fn prompt(&self) -> String {
+        let n = self.ids.len() as u64;
+        crate::i18n::fmt(
+            // i18n: confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+            &crate::i18n::tn(
+                n,
+                "Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.",
+                "Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.",
+            ),
+            &[("n", &crate::i18n::integer(n))],
+        )
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+        if crate::app::phone::active(ctx) {
+            let mut d = crate::phonekit::Dialog::confirm(
+                crate::i18n::t("Confirm deletion of missing downloads"),
+                &self.prompt(),
+                crate::i18n::t("Remove"),
+                true,
+            );
+            return match crate::phonekit::dialog(
+                ctx,
+                egui::Id::unique("confirm-delete-missing-phone"),
+                &mut d,
+            ) {
+                crate::phonekit::DialogOut::Confirmed => Outcome::Done(()),
+                crate::phonekit::DialogOut::Cancelled => Outcome::Closed,
+                _ => Outcome::Open,
+            };
+        }
+        let text = self.prompt();
+        let extra = grow_extra(ctx, "confirm-delete-missing");
+        let wide = 390.0;
+        let tall = 112.0;
+        question(
+            ctx,
+            "confirm-delete-missing",
+            "Confirm deletion of missing downloads",
+            [wide, tall + extra],
+            false,
+            winui::LIGHT_BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let lines = winui::paragraph(
+                    &p,
+                    o.x + 11.0,
+                    o.y + 21.0,
+                    &text,
+                    winui::LIGHT_TEXT(),
+                    o.x + wide - 12.0,
+                    13.0,
+                );
+                grow_to(ui.ctx(), "confirm-delete-missing", lines, 3);
+                let o = o + vec2(0.0, extra);
+                let yes = winui::button_light(
+                    ui,
+                    r(o, 102.0, 74.0, 73.0, 21.0),
+                    "Yes",
+                    ButtonKind::Normal,
+                    false,
+                )
+                .clicked();
+                // No is the default: Enter keeps every entry; only Yes removes.
+                let no = winui::button_light(
+                    ui,
+                    r(o, 215.0, 74.0, 73.0, 21.0),
+                    "No",
+                    ButtonKind::Default,
+                    false,
+                )
+                .clicked();
+                if yes {
+                    Outcome::Done(())
+                } else if no || winui::escape_pressed(ui) || winui::enter_pressed(ui) {
+                    Outcome::Closed
                 } else {
                     Outcome::Open
                 }
@@ -5636,7 +7387,20 @@ pub fn raise(ctx: &egui::Context, viewport: ViewportId) {
     // Off-screen test runs never take the focus (lib.rs `offscreen`), as the other paths here.
     if !crate::offscreen() {
         #[cfg(target_os = "macos")]
-        crate::unix::macos_activate_app();
+        {
+            // macOS: the window alone, as when it opened (`unix::macos_bring_window_forward`).
+            // Activating MDM and winit's focus brought every window of MDM forward with it: the
+            // browser's same address again put the main window in front of the browser, behind
+            // its Download File Info (#1825). A window not on screen as it is (minimized, its
+            // title not known yet) comes back as before.
+            let title = (viewport != ViewportId::ROOT)
+                .then(|| ctx.input(|i| i.raw.viewports.get(&viewport)?.title.clone()))
+                .flatten();
+            if title.is_some_and(|t| crate::unix::macos_bring_window_forward(&t).is_some()) {
+                return;
+            }
+            crate::unix::macos_activate_app();
+        }
         focus(ctx, viewport);
     }
 }
@@ -5813,9 +7577,14 @@ pub fn dragged_out() -> Vec<Followed> {
 /// interface language), as Explorer drags files: Download complete's grip and the list's rows
 /// share it. The files are looked for beside the window, with the drag (#743): those not there
 /// are left out. Where a move took each one comes back to the app (`dragged_out`), however late.
-/// Windows only: dragging files out to another program goes through OLE there; Linux and macOS
-/// have no such drag yet (their window library has no drag source), so nothing starts one there.
-#[cfg(windows)]
+///
+/// Windows: OLE's drag, which offers a move too ([`crate::win32::drag_files_out`]). Linux (X11
+/// and XWayland: XDND) and macOS (AppKit's dragging session): the files' addresses
+/// ([`file_urls`]) as a copy, so the download keeps its file and nothing is followed
+/// ([`crate::unix::drag_files_out`]); MDM's own Wayland windows have none (winit gives no drag
+/// source there, the function says why). Android has no drag of files between apps from a list:
+/// Share is the way there.
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 pub fn drag_downloads_out(
     ctx: &egui::Context,
     title: &str,
@@ -5829,6 +7598,25 @@ pub fn drag_downloads_out(
             paths.push(f.clone());
         }
     }
+    #[cfg(not(windows))]
+    {
+        // A copy only: the window isn't looked for by its title, and nothing comes back.
+        let _ = (title, dragged_from);
+        crate::unix::drag_files_out(ctx, paths);
+    }
+    #[cfg(windows)]
+    drag_downloads_out_ole(ctx, title, files, paths, dragged_from);
+}
+
+/// Windows' side of [`drag_downloads_out`]: OLE's drag, and the moves it tells followed.
+#[cfg(windows)]
+fn drag_downloads_out_ole(
+    ctx: &egui::Context,
+    title: &str,
+    files: Vec<(u64, PathBuf)>,
+    paths: Vec<PathBuf>,
+    dragged_from: DraggedFrom,
+) {
     let wake = ctx.clone();
     let followed = move |from: PathBuf, out: DraggedOut| {
         let mut told = DRAGGED_OUT.lock().unwrap_or_else(|e| e.into_inner());
@@ -5845,6 +7633,25 @@ pub fn drag_downloads_out(
     if let Err(e) = crate::win32::drag_files_out(title, paths, followed) {
         tracing::warn!("drag out: {e}");
     }
+}
+
+/// The files of a drag out of MDM as file addresses (`file:///home/me/Downloads/a%20b.zip`), one
+/// for each file, in the order given: what XDND's `text/uri-list` and AppKit's pasteboard carry
+/// (Windows' drag carries the paths themselves). A path that can't be one (not absolute) is left
+/// out.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn file_urls(paths: &[PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .filter_map(|p| url::Url::from_file_path(p).ok())
+        .map(String::from)
+        .collect()
+}
+
+/// `text/uri-list` (RFC 2483) for [`file_urls`]: each address on its own line, ended by CR LF.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn uri_list(urls: &[String]) -> String {
+    urls.iter().map(|u| format!("{u}\r\n")).collect()
 }
 
 /// Something that failed, to tell the user (the app shows it in its notice): from any window,
@@ -6078,6 +7885,15 @@ pub fn show_download_in_folder(path: &Path, moved_away: bool) {
 
 /// [`show_in_folder`], on the thread it runs on.
 fn show_in_folder_now(path: &Path) {
+    // An off-screen copy (screenshots, tests) opens no file manager on the screens: Explorer's
+    // `/select` below didn't go through `launch::open`, which keeps its hands off.
+    if crate::hands_off() {
+        tracing::info!(
+            "show in folder (off-screen or a test, not opened): {}",
+            path.display()
+        );
+        return;
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -6166,6 +7982,196 @@ pub fn share_download(path: &Path, moved_away: bool) {
 pub const DUPLICATE_NUMBERED: usize = 1;
 /// [`Duplicate`]'s answer "Add the duplicate and overwrite the existing file".
 pub const DUPLICATE_OVERWRITE: usize = 2;
+
+/// "Preview": open the unfinished download of `file` — its part file — with the program that
+/// opens `file`'s type (a video player for an .mkv), as qBittorrent's Preview does. Returns at once.
+/// `link`: the preview link's name is Preview's to use for this download (free, or made by it
+/// before: `Item::preview_made`); else the part file opens as it is.
+pub fn preview_download(file: &Path, link: bool) {
+    preview_part(mdm_engine::naming::part_path(file), file, link);
+}
+
+/// "Preview" of a video whose stream comes in pieces (#2541): `part`, its pieces joined so far
+/// from the start, opened as [`preview_download`] opens a part file, as `file` (the video's
+/// name with the extension of what the pieces hold: `.ts` for MPEG-TS).
+pub fn preview_stream(part: &Path, file: &Path, link: bool) {
+    preview_part(part.to_owned(), file, link);
+}
+
+/// Why Preview has nothing to play of running video `file` (#2541), said in a message.
+pub fn cannot_preview_video(file: &str, why: &mdm_tools::video::NoPreview) {
+    use mdm_tools::streams::Helper;
+    use mdm_tools::video::NoPreview;
+    let name = crate::i18n::isolate(file);
+    let reason = match why {
+        NoPreview::NotYet => crate::i18n::fmt(
+            crate::i18n::t("{file} isn't there: nothing of it is on the disk yet."),
+            &[("file", &name)],
+        ),
+        NoPreview::Helper(Helper::Live) => crate::i18n::fmt(
+            // i18n: Preview of a live stream being recorded: the video tool records it, and its file can't be opened before the recording ends
+            crate::i18n::t(
+                "{file} is a live stream being recorded: it can be played once the recording ends.",
+            ),
+            &[("file", &name)],
+        ),
+        NoPreview::Helper(_) => crate::i18n::fmt(
+            // i18n: Preview of a video the video tool (yt-dlp) downloads by itself (a protected stream, another protocol): its file can't be opened before it ends
+            crate::i18n::t(
+                "{file} is downloaded by the video tool itself: it can be played once it is done.",
+            ),
+            &[("file", &name)],
+        ),
+        NoPreview::OneFile => crate::i18n::fmt(
+            // i18n: Preview of a video that comes as one file rather than in pieces (HLS, DASH): only a stream in pieces is put together from its start as it downloads
+            crate::i18n::t(
+                "{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes.",
+            ),
+            &[("file", &name)],
+        ),
+        NoPreview::Unknown => crate::i18n::fmt(
+            // i18n: Preview of a video whose pieces are of a kind no player opens before they are made into a file
+            crate::i18n::t(
+                "{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file.",
+            ),
+            &[("file", &name)],
+        ),
+        NoPreview::Finishing => crate::i18n::fmt(
+            // i18n: Preview of a video whose every byte is in, while its file is being made (joined, remade)
+            crate::i18n::t("{file} is being finished: it can be played once it is done."),
+            &[("file", &name)],
+        ),
+    };
+    crate::launch::spawn("preview", move || {
+        tell(crate::i18n::mark("Preview"), reason);
+    });
+}
+
+/// [`preview_download`] of `part`, opened as `file`.
+fn preview_part(part: PathBuf, file: &Path, link: bool) {
+    // Only a video or a sound file is ever opened unfinished (#1682), whatever asked.
+    if !previewable_name(file) {
+        return;
+    }
+    let ext = file
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    let file = file.to_owned();
+    crate::launch::spawn("preview", move || {
+        let name = crate::i18n::isolate(&part.file_name().unwrap_or_default().to_string_lossy());
+        let failed = if !part.exists() {
+            crate::i18n::fmt(
+                // i18n: Preview of a download with no data on the disk yet (or already finished)
+                crate::i18n::t("{file} isn't there: nothing of it is on the disk yet."),
+                &[("file", &name)],
+            )
+        } else if let Some(link) = link.then(|| preview_link(&part, &file)).flatten() {
+            // An off-screen test run makes the link but starts no player (one would show, and
+            // play, on the screens of whoever runs it): its log says what would have opened.
+            if crate::offscreen() {
+                tracing::info!("preview: off-screen, not opening {}", link.display());
+                return;
+            }
+            // The player shows the file's own name, and finds the program by its extension.
+            match open_file_platform(&link) {
+                Ok(()) => return,
+                Err(e) => crate::i18n::fmt(
+                    crate::i18n::t("{file} could not be opened: {error}"),
+                    &[("file", &name), ("error", &e.to_string())],
+                ),
+            }
+        } else {
+            // Windows asks for the program of the file's own type (a video player), never one
+            // chosen by what is in the file.
+            #[cfg(windows)]
+            match crate::win32::open_file_as(&part, &ext) {
+                Ok(()) => return,
+                Err(e) => crate::i18n::fmt(
+                    crate::i18n::t("{file} could not be opened: {error}"),
+                    &[("file", &name), ("error", &e.to_string())],
+                ),
+            }
+            // Linux and macOS: no program can be asked for by type, and the desktop's opener
+            // would choose one by what is in the unfinished file, so without the link (a drive
+            // with no hard links: FAT32, exFAT) there is no Preview.
+            #[cfg(not(windows))]
+            {
+                let _ = &ext;
+                crate::i18n::fmt(
+                    // i18n: Preview of an unfinished download on a drive (FAT32, exFAT) where it can't be opened under its own name
+                    crate::i18n::t("{file} can't be previewed on this drive."),
+                    &[("file", &name)],
+                )
+            }
+        };
+        // i18n: title of the message when an unfinished download can't be previewed
+        tell(crate::i18n::mark("Preview"), failed);
+    });
+}
+
+/// "Preview" of a torrent: its video or sound file (`torrents::preview_file`, from the
+/// torrent's own list) opens with its program. Returns at once.
+pub fn preview_torrent(file: PathBuf) {
+    if !previewable_name(&file) {
+        return;
+    }
+    crate::launch::spawn("preview", move || {
+        open_download_now(&file, false);
+    });
+}
+
+/// Whether `file`'s own name is a video's or a sound file's (#1682).
+fn previewable_name(file: &Path) -> bool {
+    file.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(crate::model::Category::playable)
+}
+
+/// A second name for the part file, the finished file's own (`<folder>\.mdm-preview\<name>`): the
+/// same data, growing with it, that a player shows by its real name. None where the drive has no
+/// hard links (FAT32, exFAT) or the name is taken by a link a player still holds. Only made at
+/// a name Preview may use ([`preview_download`]); the app removes it, by its name, as the
+/// download ends or goes ([`clear_preview_leftover`]), and at start-up.
+fn preview_link(part: &Path, file: &Path) -> Option<PathBuf> {
+    let link = preview_link_of(file)?;
+    std::fs::create_dir_all(link.parent()?).ok()?;
+    // This download's own link from an earlier Preview.
+    let _ = std::fs::remove_file(&link);
+    std::fs::hard_link(part, &link).ok()?;
+    Some(link)
+}
+
+/// The hidden folder of Preview's links, beside the downloads.
+const PREVIEW_DIR: &str = ".mdm-preview";
+
+/// The preview link made for `file`: `<folder>\.mdm-preview\<name>`.
+pub fn preview_link_of(file: &Path) -> Option<PathBuf> {
+    Some(file.parent()?.join(PREVIEW_DIR).join(file.file_name()?))
+}
+
+/// Remove `file`, a preview's leftover (its link, or a part file a player kept from being
+/// renamed), and the preview folder once it is empty (only an empty one goes). True while it
+/// is still there: a program holds it open (Windows), and it is tried again later. Only a name
+/// Preview makes is ever removed (a file in a `.mdm-preview` folder, or a `.mdm.part`), whatever
+/// the list says.
+pub fn clear_preview_leftover(file: &Path) -> bool {
+    let preview_dir = file
+        .parent()
+        .filter(|d| d.file_name().is_some_and(|n| n == PREVIEW_DIR));
+    let part = file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.ends_with(".mdm.part"));
+    if preview_dir.is_none() && !part {
+        return false;
+    }
+    let held = std::fs::remove_file(file).is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound);
+    if let Some(dir) = preview_dir {
+        let _ = std::fs::remove_dir(dir);
+    }
+    held
+}
 
 /// "Duplicate download link": the address is already in the list (Options → Downloads → "If a
 /// duplicate download link is added: Show a dialog and ask what to do"). `Done` with the
@@ -6304,25 +8310,63 @@ impl Duplicate {
 /// Download Later" / "on closing batch download dialogs"): which queue the downloads join, and
 /// whether it starts now. `Done((queue, start))`; Cancel leaves them in the list, in no queue.
 pub struct QueuePick {
-    names: Vec<String>,
-    /// Each queue's icon, the Scheduler's (#2008).
-    icons: Vec<winui::ItemIcon>,
+    queues: QueueChoices,
     chosen: usize,
     start: bool,
     /// The Calm layout merged the window's title bar into its page (macOS).
     merged: bool,
 }
 
-impl QueuePick {
+/// The queues a download can go to, as every queue picker lists them (#2678: the queue
+/// selection panel and Link grabber's Queue row share it): each one's name and the Scheduler's
+/// icon for it (#2008).
+#[derive(Clone, Default)]
+pub struct QueueChoices {
+    names: Vec<String>,
+    icons: Vec<winui::ItemIcon>,
+}
+
+impl QueueChoices {
     /// The queues: each one's name, and whether it is a synchronization queue.
     pub fn new(queues: Vec<(String, bool)>) -> Self {
         let icons = queues
             .iter()
             .map(|(_, sync)| winui::ItemIcon::Shell(crate::scheduler::queue_icon(*sync)))
             .collect();
-        QueuePick {
+        QueueChoices {
             names: queues.into_iter().map(|(name, _)| name).collect(),
             icons,
+        }
+    }
+
+    /// How many queues there are.
+    pub fn count(&self) -> usize {
+        self.names.len()
+    }
+
+    pub fn name(&self, k: usize) -> Option<&str> {
+        self.names.get(k).map(String::as_str)
+    }
+
+    /// The drop-down of the queues in `rc`, `chosen` on its face: the one picked this frame.
+    pub fn combo(
+        &self,
+        ui: &mut egui::Ui,
+        rc: egui::Rect,
+        chosen: usize,
+        id: &str,
+    ) -> Option<usize> {
+        let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
+        let chosen = chosen.min(names.len().saturating_sub(1));
+        winui::combo_light_icons(ui, rc, &names, &self.icons, chosen, true, id)
+    }
+}
+
+impl QueuePick {
+    /// The queues: each one's name, and whether it is a synchronization queue.
+    pub fn new(queues: Vec<(String, bool)>) -> Self {
+        QueuePick {
+            queues: QueueChoices::new(queues),
             chosen: 0,
             start: false,
             merged: false,
@@ -6353,18 +8397,14 @@ impl QueuePick {
                 winui::text_right(
                     &p,
                     o.x + 92.0,
-                    o.y + 26.0,
+                    o.y + 25.0,
                     crate::i18n::t("Add to queue:"),
                     winui::LIGHT_TEXT(),
                 );
-                let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
-                if let Some(i) = winui::combo_light_icons(
+                if let Some(i) = self.queues.combo(
                     ui,
                     r(o, 100.0, 12.0, 228.0, 21.0),
-                    &names,
-                    &self.icons,
                     self.chosen,
-                    true,
                     "queue-pick",
                 ) {
                     self.chosen = i;
@@ -6404,7 +8444,7 @@ impl QueuePick {
     fn phone(&mut self, ctx: &egui::Context) -> Outcome<(usize, bool)> {
         use crate::app::phone::Ico;
         use crate::phonekit::{self as kit, Row, Trailing};
-        let names = self.names.clone();
+        let names = self.queues.names.clone();
         let (chosen, start) = (self.chosen, self.start);
         let mut pick = None;
         let mut flip = false;
@@ -6445,7 +8485,7 @@ impl QueuePick {
                     egui::Id::unique("phone-queue-pick-go"),
                     // i18n: the phone's Download later sheet: add the downloads to the queue chosen
                     crate::i18n::t("Add to queue"),
-                    kit::Style::Go,
+                    kit::Style::Primary,
                     true,
                     false,
                 )
@@ -6479,6 +8519,12 @@ pub struct Confirm {
 impl Confirm {
     pub fn new(title: &'static str, text: String) -> Self {
         Confirm { title, text }
+    }
+
+    /// The question asked (the tests read it).
+    #[cfg(test)]
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
@@ -6554,6 +8600,217 @@ impl Confirm {
     }
 }
 
+/// A question a novice answers once, knowing what each answer does (#2577's "Keep sharing?"):
+/// a headline, what it means in a short paragraph and a few plain points, and two big buttons
+/// that say what they do, the recommended one first. `Done(true)` on Yes, `Done(false)` on No,
+/// `Closed` when it is closed unanswered (Escape, the window's X, Back on a phone): the caller
+/// takes that as no for now and asks again another time. On a phone: a sheet, its two buttons
+/// across its foot.
+pub struct Choice {
+    /// The window's id and title (English, marked: translated where shown).
+    pub id: &'static str,
+    pub title: &'static str,
+    /// The headline, the paragraph under it and its points, translated.
+    pub heading: String,
+    pub body: String,
+    pub points: Vec<String>,
+    /// The buttons' labels (English, marked: `winui::button` translates them).
+    pub yes: &'static str,
+    pub no: &'static str,
+    /// Clicked or activated once: it no longer stays above other programs' windows. It comes
+    /// up as a notice (above them, never taking the keyboard from the one being typed in), as
+    /// Download complete: nothing waits on the answer but the torrent.
+    pub seen: bool,
+}
+
+/// [`Choice`]'s client width.
+const CHOICE_W: f32 = 470.0;
+/// [`Choice`]'s client height before its texts are measured (the window grows to them).
+const CHOICE_H: f32 = 236.0;
+
+impl Choice {
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<bool> {
+        if crate::app::phone::active(ctx) {
+            return self.phone(ctx);
+        }
+        let key = format!("choice-{}", self.id);
+        let extra = grow_extra(ctx, &key);
+        self.seen |= notice_seen(ctx, self.id);
+        notice(
+            ctx,
+            self.id,
+            self.title,
+            [CHOICE_W, CHOICE_H + extra],
+            false,
+            winui::BG(),
+            !self.seen,
+            false,
+            |ui, o| {
+                let p = ui.painter().clone();
+                let right = o.x + CHOICE_W - 20.0;
+                // The headline, bold and larger, wrapped.
+                let mut y = 34.0;
+                let heads = winui::wrap_lines_font(
+                    &p,
+                    winui::tahoma_title(),
+                    &self.heading,
+                    right - (o.x + 20.0),
+                );
+                for line in &heads {
+                    winui::text_font(
+                        &p,
+                        winui::tahoma_title(),
+                        o.x + 20.0,
+                        o.y + y,
+                        line,
+                        winui::TEXT(),
+                    );
+                    y += 22.0;
+                }
+                winui::readable(
+                    ui,
+                    r(o, 20.0, 14.0, CHOICE_W - 40.0, y - 14.0),
+                    (self.id, "heading"),
+                    &self.heading,
+                );
+                y += 4.0;
+                let n = winui::readable_paragraph(
+                    ui,
+                    &p,
+                    o.x + 20.0,
+                    o.y + y,
+                    &self.body,
+                    winui::TEXT(),
+                    right,
+                    16.0,
+                    (self.id, "body"),
+                );
+                y += 16.0 * n as f32 + 8.0;
+                for (k, point) in self.points.iter().enumerate() {
+                    winui::separator_dot(&p, o.x + 25.0, o.y + y, winui::TEXT());
+                    let n = winui::readable_paragraph(
+                        ui,
+                        &p,
+                        o.x + 36.0,
+                        o.y + y,
+                        point,
+                        winui::TEXT(),
+                        right,
+                        16.0,
+                        (self.id, "point", k),
+                    );
+                    y += 16.0 * n as f32 + 4.0;
+                }
+                // The buttons under the texts, two big ones across the window.
+                let top = (y + 10.0).max(CHOICE_H - 52.0 + extra.min(0.0));
+                grow_px(ui.ctx(), &key, top - (CHOICE_H - 52.0));
+                let bw = (CHOICE_W - 40.0 - 12.0) / 2.0;
+                let yes = winui::button(
+                    ui,
+                    r(o, 20.0, top, bw, 32.0),
+                    self.yes,
+                    ButtonKind::Accent,
+                    false,
+                    None,
+                )
+                .clicked();
+                let no = winui::button(
+                    ui,
+                    r(o, 20.0 + bw + 12.0, top, bw, 32.0),
+                    self.no,
+                    ButtonKind::Normal,
+                    false,
+                    None,
+                )
+                .clicked();
+                if yes {
+                    Outcome::Done(true)
+                } else if no {
+                    Outcome::Done(false)
+                } else if winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
+
+    /// On a phone: a sheet with the headline, the paragraph and its points, and the two
+    /// answers as full-width buttons at its foot; Back or a tap above it closes it unanswered.
+    fn phone(&mut self, ctx: &egui::Context) -> Outcome<bool> {
+        use crate::phonekit as kit;
+        let id = egui::Id::unique(("choice-phone", self.id));
+        let (yes_label, no_label) = (crate::i18n::t(self.yes), crate::i18n::t(self.no));
+        let ((), (yes, no), closed) = kit::sheet_with_footer(
+            ctx,
+            id,
+            Some(&self.heading),
+            |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let t = kit::tones();
+                let w = ui.available_width();
+                let room = w - 2.0 * kit::dp::MARGIN;
+                let mut texts = vec![(self.body.clone(), 8.0)];
+                texts.extend(self.points.iter().map(|p| (format!("\u{2022}  {p}"), 4.0)));
+                for (text, gap) in texts {
+                    let g = kit::layout(
+                        ui,
+                        &text,
+                        kit::Type::BodyMedium.font(),
+                        t.on_surface_variant,
+                        room,
+                        0,
+                    );
+                    let (r, _) = ui.allocate_exact_size(
+                        egui::vec2(w, g.size().y + 2.0 * gap),
+                        egui::Sense::hover(),
+                    );
+                    kit::draw_from_start(ui, g, kit::start_x(r, kit::dp::MARGIN), r.min.y + gap);
+                }
+            },
+            16.0 + 48.0 + 12.0 + 48.0 + 16.0,
+            |ui, foot| {
+                let b = |k: f32| {
+                    egui::Rect::from_min_size(
+                        foot.min + egui::vec2(kit::dp::MARGIN, 16.0 + k * 60.0),
+                        egui::vec2(foot.width() - 2.0 * kit::dp::MARGIN, 48.0),
+                    )
+                };
+                let yes = kit::button(
+                    ui,
+                    b(0.0),
+                    id.with("yes"),
+                    yes_label,
+                    kit::Style::Primary,
+                    true,
+                    false,
+                )
+                .clicked();
+                let no = kit::button(
+                    ui,
+                    b(1.0),
+                    id.with("no"),
+                    no_label,
+                    kit::Style::Outlined,
+                    true,
+                    false,
+                )
+                .clicked();
+                (yes, no)
+            },
+        );
+        if yes || no {
+            kit::haptic();
+            return Outcome::Done(yes);
+        }
+        if closed {
+            return Outcome::Closed;
+        }
+        Outcome::Open
+    }
+}
+
 impl DeleteCategory {
     /// On a phone: a sheet with the question, its two choices as radio rows (moving the
     /// downloads to General chosen to begin with) and Delete in the error colour's place at its
@@ -6604,7 +8861,7 @@ impl DeleteCategory {
                     b,
                     egui::Id::unique("delete-category-go"),
                     crate::i18n::t("Delete"),
-                    kit::Style::Filled,
+                    kit::Style::Danger,
                     true,
                     false,
                 )
@@ -7505,7 +9762,7 @@ impl ExistingFiles {
             &[],
             &[
                 (crate::i18n::t("No"), kit::Style::Outlined, true),
-                (crate::i18n::t("Yes"), kit::Style::Filled, true),
+                (crate::i18n::t("Yes"), kit::Style::Primary, true),
             ],
         ) {
             AskOut::Button(1) => Outcome::Done(()),
@@ -7542,7 +9799,7 @@ impl CreateFolder {
                 // i18n: the phone's Create folder question: the button that makes the folder
                 (
                     crate::i18n::t("Create"),
-                    kit::Style::Filled,
+                    kit::Style::Primary,
                     self.making.is_none(),
                 ),
             ],
@@ -7597,7 +9854,7 @@ impl LimitNotice {
                 (self.lines[1].as_str(), muted),
             ],
             &[],
-            &[(crate::i18n::t("OK"), kit::Style::Filled, true)],
+            &[(crate::i18n::t("OK"), kit::Style::Primary, true)],
         ) {
             AskOut::Button(_) | AskOut::Closed => Outcome::Closed,
             _ => Outcome::Open,
@@ -7623,13 +9880,14 @@ impl Complete {
             .map(|d| crate::i18n::ltr(&display_path(d)))
             .unwrap_or_default();
         let size = crate::i18n::ltr(&model::size(self.size));
+        let taken = taken_line(self.active_ms, self.average).unwrap_or_default();
         let warning = self.warning.clone().unwrap_or_default();
         let notes = self.notices.join(" ");
-        let mut lines = vec![
-            (name.as_str(), ink),
-            (size.as_str(), muted),
-            (folder.as_str(), muted),
-        ];
+        let mut lines = vec![(name.as_str(), ink), (size.as_str(), muted)];
+        if !taken.is_empty() {
+            lines.push((taken.as_str(), muted));
+        }
+        lines.push((folder.as_str(), muted));
         if !warning.is_empty() {
             lines.push((warning.as_str(), error));
         } else if !notes.is_empty() {
@@ -7719,6 +9977,488 @@ impl GroupDone {
 mod tests {
     use super::*;
 
+    /// Download complete's time line (#2433): none for a download whose time isn't known, the
+    /// time alone without a speed, both when both are known, in the dialogs' own formats.
+    #[test]
+    fn the_time_taken_line_shows_only_what_is_known() {
+        assert_eq!(taken_line(None, Some(2_097_152.0)), None);
+        let alone = taken_line(Some(372_000), None).unwrap();
+        assert!(alone.contains(&model::time(372.0)), "{alone}");
+        let both = taken_line(Some(372_000), Some(2_097_152.0)).unwrap();
+        assert!(both.contains(&model::time(372.0)), "{both}");
+        assert!(both.contains(&model::rate(2_097_152.0)), "{both}");
+    }
+
+    /// A drawn frame's edges and corners (csd_input): within 6 points of an edge, inside or
+    /// out, a corner along twice that; the window's inside and the far outside size nothing.
+    #[test]
+    fn a_drawn_frame_sizes_from_its_edges_and_corners() {
+        use egui::{ResizeDirection as D, pos2};
+        let w = egui::Rect::from_min_max(pos2(100.0, 100.0), pos2(500.0, 400.0));
+        let at = |x: f32, y: f32| edge_at(w, pos2(x, y), 6.0, 12.0).map(|(d, _)| d);
+        assert_eq!(at(300.0, 98.0), Some(D::North));
+        assert_eq!(at(300.0, 103.0), Some(D::North));
+        assert_eq!(at(300.0, 397.0), Some(D::South));
+        assert_eq!(at(102.0, 250.0), Some(D::West));
+        assert_eq!(at(497.0, 250.0), Some(D::East));
+        assert_eq!(at(503.0, 250.0), Some(D::East));
+        assert_eq!(at(98.0, 98.0), Some(D::NorthWest));
+        assert_eq!(at(110.0, 102.0), Some(D::NorthWest));
+        assert_eq!(at(498.0, 108.0), Some(D::NorthEast));
+        assert_eq!(at(497.0, 397.0), Some(D::SouthEast));
+        assert_eq!(at(102.0, 390.0), Some(D::SouthWest));
+        // Inside the window, and an edge's corner beyond twice its width along it.
+        assert_eq!(at(300.0, 250.0), None);
+        assert_eq!(at(120.0, 120.0), None);
+        assert_eq!(at(300.0, 110.0), None);
+        // With a shadow's margin round the window, inside only its frame (1 px here) sizes it.
+        let framed = |x: f32, y: f32| edge_at(w, pos2(x, y), 1.0, 12.0).map(|(d, _)| d);
+        assert_eq!(framed(300.0, 100.5), Some(D::North));
+        assert_eq!(framed(300.0, 98.0), Some(D::North));
+        assert_eq!(framed(300.0, 103.0), None);
+        assert_eq!(framed(497.0, 250.0), None);
+    }
+
+    /// #3020: two download windows opened together each get a place of their own (the stack, or
+    /// where the screen isn't known a cascade step apart); with the stack turned off in Options,
+    /// both open as before, at the same place centred over the main window.
+    #[test]
+    fn download_windows_stack_unless_turned_off() {
+        let main = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), vec2(800.0, 600.0));
+        let open_two = |on: Option<bool>| {
+            let ctx = egui::Context::default();
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MAIN_RECT), (main, 1.0_f32)));
+            if let Some(on) = on {
+                publish_stacking(&ctx, on);
+            }
+            let a = place(
+                &ctx,
+                egui::Id::unique("stack-test-a"),
+                [548.0, 412.0],
+                Some(0.0),
+            );
+            let b = place(
+                &ctx,
+                egui::Id::unique("stack-test-b"),
+                [548.0, 412.0],
+                Some(0.0),
+            );
+            (a.unwrap(), b.unwrap())
+        };
+        let (a, b) = open_two(None);
+        assert_ne!(a, b, "on until said otherwise");
+        let (a, b) = open_two(Some(true));
+        assert_ne!(a, b, "on");
+        let (a, b) = open_two(Some(false));
+        let centred = (main.center() - vec2(548.0 + 6.0, 412.0 + 29.0) / 2.0).round();
+        assert_eq!(
+            (a, b),
+            (centred, centred),
+            "off: over the main window, as before"
+        );
+    }
+
+    /// #2848: a window the user resized follows its least size both ways, what the user added
+    /// kept, and is never made smaller than it.
+    #[test]
+    fn a_resized_window_follows_its_least_size() {
+        // Made 100 px taller by the user; a row of 31 px comes, then goes.
+        let grown = follow_least(
+            [500.0, 622.0],
+            [500.0, 522.0],
+            [500.0, 553.0],
+            [500.0, 553.0],
+            None,
+        );
+        assert_eq!(grown, [500.0, 653.0]);
+        assert_eq!(
+            follow_least(grown, [500.0, 553.0], [500.0, 522.0], [500.0, 522.0], None),
+            [500.0, 622.0]
+        );
+        // At its least: it grows with it, the title bar drawn above the layout counted.
+        assert_eq!(
+            follow_least(
+                [500.0, 552.0],
+                [500.0, 522.0],
+                [500.0, 553.0],
+                least_window([500.0, 553.0], 30.0, None),
+                None
+            ),
+            [500.0, 583.0]
+        );
+        // Smaller than its least (a size from before): never under it.
+        assert_eq!(
+            follow_least(
+                [400.0, 300.0],
+                [500.0, 553.0],
+                [500.0, 522.0],
+                [500.0, 522.0],
+                None
+            ),
+            [500.0, 522.0]
+        );
+    }
+
+    /// #2888: on a screen smaller than a resizable window's least size (1366 x 768 at 150 %),
+    /// the window can still be made as small as the screen, as a fixed window is (#262): its
+    /// least size is the screen's, its least layout scrolls in it, and a row that comes (the
+    /// Sound row) doesn't make it larger than the screen. It had a least size larger than the
+    /// screen, its bottom rows out of reach.
+    #[test]
+    fn a_resizable_window_fits_a_small_screen() {
+        use crate::scrollbar::THICK;
+        // The room scale::room gives on 1366 x 768 at 150 % (the taskbar and the frame off).
+        let room = vec2(1366.0, 728.0) / 1.5 - vec2(16.0, 40.0) / 1.5;
+        // Download video's least layout with its Sound row, under Metro's drawn title bar.
+        let least = [500.0, 545.0];
+        let win = least_window(least, 30.0, Some(room));
+        assert!(
+            win[1] <= room.y,
+            "the least window {win:?} is taller than the screen's room {room:?}"
+        );
+        // Its width keeps the vertical scroll bar's room, as a fixed window's does.
+        assert_eq!(win[0], least[0] + THICK);
+        // Laid out there: the least layout as it is, scrolled up and down only.
+        let laid =
+            crate::scale::laid_out(vec2(least[0], least[1]), vec2(win[0], win[1] - 30.0), 1.5);
+        assert_eq!(laid, vec2(least[0], least[1]));
+        // A row of 31 points comes while it is at that size: it stays inside the screen.
+        let grown = follow_least(win, least, [least[0], least[1] + 31.0], win, Some(room));
+        assert!(
+            grown[1] <= room.y,
+            "{grown:?} is taller than the screen's room {room:?}"
+        );
+        // A screen with room for it: its least as it was, laid out at the size it has.
+        assert_eq!(
+            least_window(least, 30.0, Some(vec2(1904.0, 1000.0))),
+            [500.0, 575.0]
+        );
+        assert_eq!(
+            crate::scale::laid_out(vec2(500.0, 545.0), vec2(700.0, 800.0), 1.0),
+            vec2(700.0, 800.0)
+        );
+    }
+
+    /// #2488: widened by the user, Download File Info's boxes widen by as much and what sits on
+    /// their right moves with them; Category keeps its width.
+    #[test]
+    fn file_info_boxes_widen_with_its_window() {
+        let at = FileInfoLayout::desktop(0.0, 0.0, 0.0, 0.0, 0.0);
+        let wider = FileInfoLayout::desktop(0.0, 0.0, 0.0, 120.0, 0.0);
+        for (a, b) in [
+            (at.url, wider.url),
+            (at.save, wider.save),
+            (at.name, wider.name),
+            (at.description, wider.description),
+            (at.folder, wider.folder),
+        ] {
+            assert_eq!(b.width(), a.width() + 120.0);
+            assert_eq!(b.left(), a.left());
+        }
+        assert_eq!(wider.browse.left(), at.browse.left() + 120.0);
+        assert_eq!(wider.right, at.right + 120.0);
+        assert_eq!(wider.category, at.category);
+        assert_eq!(wider.client, at.client, "its least size stays");
+    }
+
+    /// #2488: File name has a row of its own under Save to, the same width as URL, and the
+    /// window is as much taller; made taller by the user, only the last rows move, to its bottom.
+    #[test]
+    fn file_info_has_a_file_name_row_and_its_last_rows_follow_its_height() {
+        let at = FileInfoLayout::desktop(0.0, 0.0, 0.0, 0.0, 0.0);
+        assert_eq!(at.client, [570.0, 234.0 + NAME_ROW]);
+        assert_eq!(at.name.top() - at.save.top(), NAME_ROW);
+        assert_eq!(at.name.left(), at.save.left());
+        assert_eq!(at.name.right(), at.url.right());
+        assert!(at.name.bottom() < at.group.unwrap().top());
+        let taller = FileInfoLayout::desktop(0.0, 0.0, 0.0, 0.0, 80.0);
+        assert_eq!(taller.server.y, at.server.y + 80.0);
+        assert_eq!(taller.through.y, at.through.y + 80.0);
+        for (a, b) in [
+            (at.url, taller.url),
+            (at.save, taller.save),
+            (at.name, taller.name),
+            (at.description, taller.description),
+            (at.folder, taller.folder),
+        ] {
+            assert_eq!(a, b);
+        }
+        assert_eq!(taller.client, at.client, "its least size stays");
+    }
+
+    /// #2488: Save As in two boxes and back: split at the last separator (a root keeps its
+    /// own), a name alone has no folder, and a whole path typed in the name's box is taken
+    /// as it is.
+    #[test]
+    fn save_as_splits_into_folder_and_name_and_joins_back() {
+        let sep = std::path::MAIN_SEPARATOR;
+        let path = format!("Downloads{sep}Video{sep}a b.mp4");
+        assert_eq!(
+            split_save_as(&path),
+            (format!("Downloads{sep}Video"), "a b.mp4".to_owned())
+        );
+        assert_eq!(
+            join_save_as(&format!("Downloads{sep}Video"), "a b.mp4"),
+            path
+        );
+        assert_eq!(split_save_as("a.zip"), (String::new(), "a.zip".to_owned()));
+        assert_eq!(join_save_as("", "a.zip"), "a.zip");
+        assert_eq!(
+            split_save_as("/a.zip"),
+            ("/".to_owned(), "a.zip".to_owned())
+        );
+        assert_eq!(join_save_as("/", "a.zip"), "/a.zip");
+        // A folder typed with its last separator: not doubled.
+        assert_eq!(
+            join_save_as(&format!("x{sep}"), "a.zip"),
+            format!("x{sep}a.zip")
+        );
+        // An empty name: the folder alone, which Start refuses ("Type the file's name").
+        assert_eq!(
+            split_save_as(&format!("x{sep}")),
+            ("x".to_owned(), String::new())
+        );
+        // A whole path typed in File name.
+        assert_eq!(join_save_as("x", "/tmp/b.zip"), "/tmp/b.zip");
+        // A relative one goes under the folder.
+        assert_eq!(
+            join_save_as("x", &format!("Extras{sep}b.zip")),
+            format!("x{sep}Extras{sep}b.zip")
+        );
+        if cfg!(windows) {
+            assert_eq!(
+                split_save_as(r"C:\a.zip"),
+                (r"C:\".to_owned(), "a.zip".to_owned())
+            );
+            assert_eq!(join_save_as(r"C:\", "a.zip"), r"C:\a.zip");
+            assert_eq!(join_save_as("x", r"D:\Films\b.mkv"), r"D:\Films\b.mkv");
+            assert_eq!(
+                split_save_as("Downloads/Video/a.mp4"),
+                ("Downloads/Video".to_owned(), "a.mp4".to_owned())
+            );
+        } else {
+            // A backslash is a name's own character there.
+            assert_eq!(
+                split_save_as(r"a\b.zip"),
+                (String::new(), r"a\b.zip".to_owned())
+            );
+        }
+    }
+
+    /// #2488: in Download File Info, the two boxes show what the Save dialog ("..."), a category
+    /// and the folders saved to before give Save As, and what is typed in them is the file the
+    /// download is saved as: a name, a folder, and a whole path typed in File name.
+    #[test]
+    fn download_file_infos_two_boxes_follow_and_make_save_as() {
+        let d = tempfile::tempdir().unwrap();
+        let (mut fi, _rt) = file_info(d.path(), "report.pdf");
+        fi.split.follow(&fi.save_as);
+        let shown = |fi: &FileInfo| (resolve_path(&fi.split.folder), fi.split.name.clone());
+        assert_eq!(
+            shown(&fi),
+            (d.path().join("Documents"), "report.pdf".to_owned())
+        );
+        // The Save dialog's answer.
+        let picked = d.path().join("Picked").join("final.pdf");
+        fi.set_saved(&picked, false);
+        fi.split.follow(&fi.save_as);
+        assert_eq!(
+            shown(&fi),
+            (d.path().join("Picked"), "final.pdf".to_owned())
+        );
+        // A category's folder.
+        fi.set_category(Category::Music);
+        fi.split.follow(&fi.save_as);
+        assert_eq!(shown(&fi).0, d.path().join("Music"));
+        assert_eq!(fi.split.name, "final.pdf");
+        // A folder saved to before.
+        fi.set_folder(&d.path().join("Old"));
+        fi.split.follow(&fi.save_as);
+        assert_eq!(shown(&fi).0, d.path().join("Old"));
+        // Typed: a name, then a folder.
+        fi.split.name = "typed.pdf".into();
+        fi.save_as = fi.split.joined();
+        assert_eq!(fi.dest(), d.path().join("Old").join("typed.pdf"));
+        fi.split.folder = d.path().join("New").display().to_string();
+        fi.save_as = fi.split.joined();
+        assert_eq!(fi.dest(), d.path().join("New").join("typed.pdf"));
+        // A whole path typed in File name, then the box left: both boxes show it.
+        let whole = d.path().join("Elsewhere").join("whole.pdf");
+        fi.split.name = whole.display().to_string();
+        fi.save_as = fi.split.joined();
+        assert_eq!(fi.dest(), whole);
+        fi.split.settle();
+        fi.split.follow(&fi.save_as);
+        assert_eq!(
+            shown(&fi),
+            (d.path().join("Elsewhere"), "whole.pdf".to_owned())
+        );
+    }
+
+    /// #2488: the boxes follow Save As when something else changes it, keep what is typed in
+    /// them while it is, and split again once a box is left.
+    #[test]
+    fn the_save_as_boxes_follow_and_settle() {
+        let sep = std::path::MAIN_SEPARATOR;
+        let mut split = SplitSaveAs::default();
+        split.follow(&format!("d{sep}a.zip"));
+        assert_eq!((split.folder.as_str(), split.name.as_str()), ("d", "a.zip"));
+        // A whole path typed in the name: Save As is it, the boxes stay as typed.
+        split.name = format!("e{sep}f{sep}b.zip");
+        let whole = split.joined();
+        assert_eq!(whole, format!("d{sep}e{sep}f{sep}b.zip"));
+        split.follow(&whole);
+        assert_eq!(split.name, format!("e{sep}f{sep}b.zip"));
+        // Left: split where it splits.
+        split.settle();
+        split.follow(&whole);
+        assert_eq!(split.folder, format!("d{sep}e{sep}f"));
+        assert_eq!(split.name, "b.zip");
+        // Another folder from elsewhere (a category, the folders list): shown at once.
+        split.follow(&format!("g{sep}b (1).zip"));
+        assert_eq!(
+            (split.folder.as_str(), split.name.as_str()),
+            ("g", "b (1).zip")
+        );
+    }
+
+    /// #2661: the delete question says how many finished files go to the system's bin and how many
+    /// go for good, and why: the bin can't take them (a drive with none), or the user chose it in
+    /// Options.
+    #[test]
+    fn the_delete_question_says_where_finished_files_go() {
+        let bin = if cfg!(windows) {
+            "Recycle Bin"
+        } else {
+            "Trash"
+        };
+        assert_eq!(
+            delete_warning(2, 2, false),
+            format!("This also moves 2 finished files to the {bin}.")
+        );
+        assert_eq!(
+            delete_warning(1, 0, false),
+            format!("This also deletes 1 finished file for good: the {bin} can't take it.")
+        );
+        assert_eq!(
+            delete_warning(3, 1, false),
+            format!(
+                "This also moves 1 finished file to the {bin}. This also deletes 2 finished files for good: the {bin} can't take them."
+            )
+        );
+        assert_eq!(
+            delete_warning(2, 0, true),
+            "This also deletes 2 finished files for good."
+        );
+    }
+
+    /// Download File Info's labels sit on their boxes' text baselines (the owner saw Category
+    /// 3 px above its drop-down's text), and end at one x, a gap before their boxes.
+    #[test]
+    fn file_info_labels_line_up_with_their_boxes() {
+        for (wide, cx, dy) in [(0.0, 0.0, 0.0), (120.0, 60.0, 24.0)] {
+            let lay = FileInfoLayout::desktop(wide, cx, dy, 0.0, 0.0);
+            for (label, rc) in [
+                (lay.url_label, lay.url),
+                (lay.category_label, lay.category),
+                (lay.save_label, lay.save),
+                (lay.name_label, lay.name),
+                (lay.description_label, lay.description),
+            ] {
+                assert_eq!(label.y, winui::baseline_in(rc.top(), rc.height()));
+                assert!(label.right);
+                assert_eq!(label.x, lay.url_label.x);
+                assert_eq!(rc.left() - label.x, 8.0);
+            }
+            assert_eq!(lay.server_label.y, lay.server.y);
+        }
+    }
+
+    /// Download File Info's free space: the temporary folder's volume answers, and a folder not
+    /// made yet is read through the nearest one above it.
+    #[test]
+    fn free_space_is_read_for_a_folder_and_one_not_made_yet() {
+        let tmp = std::env::temp_dir();
+        let free = free_space_at(&tmp).expect("the temporary folder's free space");
+        assert!(free > 0);
+        let missing = tmp.join("mdm-free-space-not-made").join("deeper");
+        assert!(!missing.exists());
+        assert!(free_space_at(&missing).is_some());
+    }
+
+    /// Download File Info warns as the download's own check would refuse: the file and the
+    /// margin kept free beyond it must fit.
+    #[test]
+    fn a_download_wont_fit_when_it_and_the_margin_are_more_than_the_free_space() {
+        let margin = mdm_engine::disk::MARGIN;
+        let gb = 1 << 30;
+        assert!(!wont_fit(gb, 10 * gb));
+        assert!(!wont_fit(gb, gb + margin));
+        assert!(wont_fit(gb, gb + margin - 1));
+        assert!(wont_fit(4 * gb, gb));
+        assert!(wont_fit(u64::MAX, u64::MAX - 1));
+        // The engine's check agrees, both ways.
+        for (size, free) in [(gb, gb + margin), (gb, gb + margin - 1), (4 * gb, gb)] {
+            let volume = mdm_engine::disk::Volume {
+                free,
+                file_system: String::new(),
+            };
+            assert_eq!(
+                wont_fit(size, free),
+                mdm_engine::disk::check(&volume, size).is_err(),
+                "{size} in {free}"
+            );
+        }
+    }
+
+    /// The notice says the space the download's own check needs (the file and the margin), not
+    /// the file's size alone, and the free space, as the dialog shows sizes.
+    #[test]
+    fn the_not_enough_space_notice_says_what_the_check_needs() {
+        let size = 4u64 << 30;
+        let needed = needed_space(size);
+        assert_eq!(needed, size + mdm_engine::disk::MARGIN);
+        let text = not_enough_space_text(needed, 1 << 30);
+        assert!(text.contains(&dialog_size(needed)), "{text}");
+        assert!(text.contains(&dialog_size(1 << 30)), "{text}");
+        // Just over the file but under the margin: refused, and the notice's number is more
+        // than what's free.
+        let free = size + mdm_engine::disk::MARGIN / 2;
+        assert!(wont_fit(size, free) && needed_space(size) > free);
+    }
+
+    /// #1682: Preview makes its link and removes it by its name; a file of the user's in a
+    /// `.mdm-preview` folder is never touched, and the folder goes only once empty.
+    #[test]
+    fn preview_removes_only_what_it_made() {
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("Film.mkv");
+        let part = mdm_engine::naming::part_path(&file);
+        std::fs::write(&part, b"part").unwrap();
+        let theirs = d.path().join(PREVIEW_DIR).join("Mine.txt");
+        std::fs::create_dir_all(theirs.parent().unwrap()).unwrap();
+        std::fs::write(&theirs, b"keep").unwrap();
+        let link = preview_link(&part, &file).unwrap();
+        assert_eq!(Some(link.clone()), preview_link_of(&file));
+        assert_eq!(std::fs::read(&link).unwrap(), b"part");
+        // Again (a second Preview): its own link made anew, the other file still there.
+        assert!(preview_link(&part, &file).is_some());
+        assert!(!clear_preview_leftover(&link));
+        assert!(!link.exists() && part.exists());
+        assert_eq!(std::fs::read(&theirs).unwrap(), b"keep");
+        std::fs::remove_file(&theirs).unwrap();
+        assert!(!clear_preview_leftover(&link));
+        assert!(
+            !d.path().join(PREVIEW_DIR).exists(),
+            "the empty folder goes"
+        );
+        // A name Preview never makes is never removed, whatever the list says.
+        let other = d.path().join("Notes.txt");
+        std::fs::write(&other, b"keep").unwrap();
+        assert!(!clear_preview_leftover(&other));
+        assert!(other.exists());
+    }
+
     /// #1964: certificate detail lines sanitize bidi override characters, C0/C1 controls,
     /// and cap long fields before showing them in the Security Alert dialog.
     #[test]
@@ -7805,9 +10545,9 @@ mod tests {
     #[test]
     fn each_queue_in_the_pick_has_the_schedulers_icon() {
         let q = QueuePick::new(vec![("Main".into(), false), ("Sync".into(), true)]);
-        assert_eq!(q.names, ["Main", "Sync"]);
+        assert_eq!(q.queues.names, ["Main", "Sync"]);
         let silk = |name| winui::ItemIcon::Shell(crate::chrome::IconKey::Silk(name));
-        assert!(q.icons == [silk("folder"), silk("folder_link")]);
+        assert!(q.queues.icons == [silk("folder"), silk("folder_link")]);
     }
 
     /// #1741: the first Download File Info is the window it always was; the others are
@@ -8540,6 +11280,7 @@ mod tests {
     /// `downloads`; the runtime it was given, kept alive with it.
     fn file_info(downloads: &Path, name: &str) -> (FileInfo, tokio::runtime::Runtime) {
         let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
             .build()
             .unwrap();
         let fi = FileInfo::new(
@@ -8562,6 +11303,143 @@ mod tests {
             &egui::Context::default(),
         );
         (fi, rt)
+    }
+
+    #[test]
+    fn phone_address_waits_until_typing_stops_before_probing() {
+        let d = tempfile::tempdir().unwrap();
+        let (mut fi, _rt) = file_info(d.path(), "old.zip");
+        let ctx = egui::Context::default();
+        fi.url_text = "http://127.0.0.1:9/new".into();
+        fi.phone_url_changed(1.0);
+        assert!(fi.phone_url_edited_at.is_some());
+        assert!(
+            fi.info.is_some(),
+            "the previous answer is kept while actions are blocked"
+        );
+        assert!(fi.probe.task.is_none());
+        fi.phone_url_settled(&ctx, 1.8);
+        assert!(fi.probe.task.is_none());
+        fi.url_text.push_str(".zip");
+        fi.phone_url_changed(1.8);
+        fi.phone_url_settled(&ctx, 2.1);
+        assert!(fi.probe.task.is_none());
+        fi.phone_url_settled(&ctx, 2.9);
+        assert_eq!(fi.url.path(), "/new.zip");
+        assert!(fi.probe.task.is_some());
+        assert!(fi.phone_url_edited_at.is_none());
+    }
+
+    #[test]
+    fn phone_address_can_return_to_the_original_without_reposting_a_form() {
+        let d = tempfile::tempdir().unwrap();
+        let (mut fi, _rt) = file_info(d.path(), "old.zip");
+        let ctx = egui::Context::default();
+        fi.request.opts.post = Some(b"form".to_vec().into());
+        fi.phone_url_changed(1.0);
+        fi.phone_url_settled(&ctx, 2.0);
+        assert!(!fi.url_bad);
+        assert!(fi.probe.task.is_none());
+        assert!(fi.info.is_some());
+        assert_eq!(fi.url.path(), "/old.zip");
+        fi.info = None;
+        fi.phone_url_changed(3.0);
+        fi.phone_url_settled(&ctx, 4.0);
+        assert!(
+            fi.probe.task.is_none(),
+            "an interrupted form is not posted a second time"
+        );
+    }
+
+    #[test]
+    fn phone_address_does_not_mark_partial_input_invalid_until_it_settles() {
+        let d = tempfile::tempdir().unwrap();
+        let (mut fi, _rt) = file_info(d.path(), "old.zip");
+        let ctx = egui::Context::default();
+        fi.url_text = "http://".into();
+        fi.phone_url_changed(1.0);
+        fi.phone_url_settled(&ctx, 1.5);
+        assert!(!fi.url_bad);
+        assert!(fi.phone_url_edited_at.is_some());
+        fi.phone_url_settled(&ctx, 2.0);
+        assert!(fi.url_bad);
+        assert!(fi.probe.task.is_none());
+    }
+
+    async fn read_request_headers(stream: &mut tokio::net::TcpStream) -> Vec<u8> {
+        use tokio::io::AsyncReadExt;
+        let mut bytes = Vec::new();
+        let mut buf = [0; 1024];
+        while !bytes.windows(4).any(|w| w == b"\r\n\r\n") {
+            let n = stream.read(&mut buf).await.unwrap();
+            assert!(n > 0, "connection closed before the request headers");
+            bytes.extend_from_slice(&buf[..n]);
+        }
+        bytes
+    }
+
+    #[test]
+    fn phone_address_looks_up_only_the_settled_edit() {
+        use std::time::Duration;
+        use tokio::io::AsyncWriteExt;
+
+        // The file's answer: one byte.
+        const ANSWER: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\
+            Content-Length: 1\r\nConnection: close\r\n\r\nx";
+        let d = tempfile::tempdir().unwrap();
+        let (mut fi, rt) = file_info(d.path(), "old.zip");
+        let ctx = egui::Context::default();
+        rt.block_on(async {
+            let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let base = format!("http://{}", server.local_addr().unwrap());
+            fi.url_text = format!("{base}/draft");
+            fi.phone_url_changed(1.0);
+            fi.phone_url_settled(&ctx, 1.5);
+            fi.url_text = format!("{base}/final.zip");
+            fi.phone_url_changed(1.5);
+            fi.phone_url_settled(&ctx, 2.0);
+            let early = tokio::time::timeout(Duration::from_millis(100), server.accept()).await;
+            assert!(early.is_err(), "nothing is asked while typing");
+            fi.phone_url_settled(&ctx, 2.6);
+            let (mut client, _) = tokio::time::timeout(Duration::from_secs(5), server.accept())
+                .await
+                .unwrap()
+                .unwrap();
+            let request = read_request_headers(&mut client).await;
+            assert!(String::from_utf8_lossy(&request).starts_with("GET /final.zip "));
+            client.write_all(ANSWER).await.unwrap();
+        });
+    }
+
+    #[test]
+    fn editing_the_phone_address_cancels_an_in_flight_probe() {
+        use tokio::io::AsyncReadExt;
+
+        let d = tempfile::tempdir().unwrap();
+        let (mut fi, rt) = file_info(d.path(), "old.zip");
+        let ctx = egui::Context::default();
+        rt.block_on(async {
+            let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            fi.url_text = format!("http://{}/first.zip", server.local_addr().unwrap());
+            fi.phone_url_changed(1.0);
+            fi.phone_url_settled(&ctx, 2.1);
+            let (mut client, _) =
+                tokio::time::timeout(std::time::Duration::from_secs(5), server.accept())
+                    .await
+                    .unwrap()
+                    .unwrap();
+            let mut buf = [0; 4096];
+            read_request_headers(&mut client).await;
+            fi.url_text.push('x');
+            fi.phone_url_changed(2.2);
+            let read =
+                tokio::time::timeout(std::time::Duration::from_secs(5), client.read(&mut buf))
+                    .await
+                    .unwrap()
+                    .unwrap();
+            assert_eq!(read, 0, "the old connection closed");
+            assert!(fi.probe.task.is_none());
+        });
     }
 
     /// #1973: with one folder for every download, Download File Info starts Save As in
@@ -8593,6 +11471,94 @@ mod tests {
         fi.save_as = own.display().to_string();
         assert_eq!(fi.dest(), own);
         assert_eq!(kept(&fi), Some((Category::General, d.path().join("Talks"))));
+    }
+
+    /// #2633: the command line's `/p` folder is Save As's folder in Download File Info, as it
+    /// is where `/n` saves: from the start, after the look-up names the file, and with one
+    /// folder for every download. A category picked in the window takes its own folder.
+    #[test]
+    fn the_command_lines_folder_is_save_as_folder() {
+        let d = tempfile::tempdir().unwrap();
+        let given = d.path().join("Given");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let open = |name: Option<&str>| {
+            FileInfo::new(
+                NewUrl {
+                    url: Url::parse("http://127.0.0.1:9/get?id=7").unwrap(),
+                    login: None,
+                },
+                mdm_ipc::Command {
+                    name: name.map(str::to_owned),
+                    dir: Some(given.display().to_string()),
+                    ..Default::default()
+                },
+                crate::app::RequestParts {
+                    headers: Default::default(),
+                    opts: Default::default(),
+                },
+                Default::default(),
+                d.path().to_owned(),
+                Vec::new(),
+                rt.handle(),
+                &egui::Context::default(),
+            )
+        };
+        // A name given with it (`/f`, the browser's): in the folder given.
+        let fi = open(Some("200MB.zip")).with_one_folder(true);
+        assert_eq!(fi.dest(), given.join("200MB.zip"));
+        assert!(fi.folder_given(), "Remember this path starts unticked");
+
+        // The look-up names the file: still in the folder given, not Compressed's.
+        let mut fi = open(None);
+        assert_eq!(fi.dest().parent(), Some(given.as_path()));
+        *fi.probe.slot.lock().unwrap() = Some(Ok((
+            ProbeInfo {
+                final_url: fi.url.clone(),
+                size: Some(200),
+                file_name: "200MB.zip".into(),
+                server: None,
+                web_page: false,
+            },
+            None,
+        )));
+        fi.take_probe();
+        assert_eq!(fi.category, Category::Compressed);
+        assert_eq!(fi.dest(), given.join("200MB.zip"));
+
+        // A category picked in the window: its folder.
+        fi.set_category(Category::Music);
+        assert_eq!(fi.dest(), d.path().join("Music").join("200MB.zip"));
+        assert!(!fi.folder_given());
+
+        // Without `/p`, the category's folder as before.
+        let (fi, _rt) = file_info(d.path(), "200MB.zip");
+        assert_eq!(fi.dest(), d.path().join("Compressed").join("200MB.zip"));
+    }
+
+    /// #2474: the phone's Rename changes the name only. The folder stays the category's, so
+    /// "Remember this path" keeps the category's folder as it was, and the name counts as typed
+    /// (a file there under it is asked about at Start).
+    #[test]
+    fn the_phones_rename_keeps_the_folder_and_the_categorys() {
+        let d = tempfile::tempdir().unwrap();
+        let (mut fi, _rt) = file_info(d.path(), "report.pdf");
+        let folder = fi.dest().parent().unwrap().to_owned();
+        let category = fi.category;
+        fi.remember = true;
+        let before = fi.remembered();
+        fi.rename_to("My report.pdf");
+        assert_eq!(fi.dest(), folder.join("My report.pdf"));
+        assert_eq!(fi.category, category);
+        assert_eq!(
+            fi.remembered(),
+            before,
+            "the category's folder is unchanged"
+        );
+        assert!(fi.typed && fi.edited);
+        assert_eq!(fi.replaces(), None);
     }
 
     /// #1088: a file the Save dialog asked "Replace?" about, answered Yes, is the one the
@@ -8871,7 +11837,64 @@ mod tests {
     fn passive_notices_never_activate_on_open() {
         assert!(dialog_activates_on_open(Kind::Plain));
         assert!(dialog_activates_on_open(Kind::Question));
-        assert!(!dialog_activates_on_open(Kind::Notice { on_top: true }));
-        assert!(!dialog_activates_on_open(Kind::Notice { on_top: false }));
+        assert!(!dialog_activates_on_open(Kind::Notice {
+            on_top: true,
+            stacked: true
+        }));
+        assert!(!dialog_activates_on_open(Kind::Notice {
+            on_top: false,
+            stacked: false
+        }));
+    }
+
+    #[test]
+    fn remembered_folder_uses_given_separator_without_doubling_trailing() {
+        assert_eq!(
+            format_remembered_folder(Path::new("/Users/alice/Downloads"), '/'),
+            "/Users/alice/Downloads/"
+        );
+        assert_eq!(format_remembered_folder(Path::new("/"), '/'), "/");
+        assert_eq!(
+            format_remembered_folder(Path::new("Downloads/"), '/'),
+            "Downloads/"
+        );
+        assert_eq!(
+            format_remembered_folder(Path::new("Downloads"), '\\'),
+            "Downloads\\"
+        );
+        assert_eq!(
+            format_remembered_folder(Path::new("C:\\Downloads\\"), '\\'),
+            "C:\\Downloads\\"
+        );
+        let d = tempfile::tempdir().unwrap();
+        let shown = format_remembered_folder(d.path(), std::path::MAIN_SEPARATOR);
+        assert!(shown.ends_with(std::path::MAIN_SEPARATOR));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn cmd_w_triggers_dialog_close_on_macos() {
+        let ctx = egui::Context::default();
+        let modifiers = egui::Modifiers {
+            mac_cmd: true,
+            command: true,
+            ..egui::Modifiers::NONE
+        };
+        let raw = egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::W,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }],
+            ..Default::default()
+        };
+        let mut closed = false;
+        let mut out = ctx.run_ui(raw, |ui| {
+            closed = close_requested(ui);
+        });
+        out.textures_delta.clear();
+        assert!(closed, "Cmd+W should close a dialog on macOS");
     }
 }

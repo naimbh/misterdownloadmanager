@@ -1,10 +1,10 @@
 ---
 name: Browser extension
-title: Browser extension that sends downloads to a download manager
+title: Browser extension for a download manager: Chrome, Edge, Brave, Opera, Vivaldi, Firefox
 headline: Click a download. MDM takes it from there.
 line: Downloads you click in Chrome, Edge, Brave, Opera, Vivaldi or Firefox go straight to MDM, sign-in included.
 lede: The free MDM extension hands each download you click over to MDM, with the page it came from and your sign-in for the site. A button over videos sends them to MDM too.
-description: The Mister Download Manager extension for Chrome, Edge, Brave, Opera, Vivaldi and Firefox: downloads you click go to MDM with their cookies.
+description: The Mister Download Manager extension for Chrome, Edge, Brave, Opera, Vivaldi and Firefox: downloads you click go to MDM with their cookies, a button over videos picks the quality, dead links come back.
 group: downloading
 order: 20
 since: 0.1.0
@@ -62,8 +62,9 @@ images located on this web page**. Untick it to pick them with the page's links.
 ## Installed from the store, kept up to date
 
 Install MDM with its setup and keep **Set up browser integration** ticked. Then add the
-extension: Firefox 140 or later takes it from addons.mozilla.org, and Chrome, Edge, Brave, Opera
-and Vivaldi from the Chrome Web Store. The browser keeps it updated.
+extension: Firefox 115 or later takes it from addons.mozilla.org, and Chrome and Edge 109 or
+later, Brave, Opera and Vivaldi from the Chrome Web Store, Windows 7's last browsers included. The
+browser keeps it updated.
 
 Some limits, plainly: the portable copy can't connect to a browser, since it writes nothing
 outside its folder.
@@ -86,3 +87,37 @@ outside its folder.
 - Browsers built on Firefox or Chromium, such as Zen, LibreWolf, Floorp, Waterfox and Helium,
   reach MDM. Flatpak browsers on Linux can't start MDM's helper.
 - **Test browser integration...** in **Options → General** checks MDM's side.
+
+<!--@coming 0.6.0-->
+
+## Pick a video's quality on the page
+
+The button over a video names its best quality. Click it and it downloads. Open its menu to pick
+another quality, with its size, and only a small progress window shows: MDM's main window stays
+where it is. On many sites it works before you press play, and it can be smaller, moved or
+switched off for chosen sites. See [The video button](/features/video-button.html).
+
+## A dead link, brought back
+
+When a download's link has expired, right-click it and choose **Refresh download address**. A
+small window waits while you start the download again on the page. The add-on hands MDM the new
+link, and the same download goes on from where it stopped.
+
+## Magnets, and the add-on's recent downloads
+
+A magnet link you click in a page reaches MDM and opens **Add torrent**. The add-on's popup lists
+MDM's newest downloads with their progress and a search, and remembers the servers you paired.
+
+## Pause one site, for now
+
+Some sites only let a browser download: a bot check, a one-time link. Switch on **Pause on**
+the site at the top of the add-on's popup, and that site's downloads go to the browser's own
+download manager straight away, without reloading the page. The toolbar button shows **II** on
+that site's tabs. Click again to resume; closing the browser ends the pause too, and the site
+never lands on MDM's excluded sites.
+
+## More browsers
+
+Cra, Dia and Helium are recognised, each with its own logo and set-up. Helium's delivery depends
+on that browser's own services. On macOS, they haven't been tried on a real Mac by
+me yet.

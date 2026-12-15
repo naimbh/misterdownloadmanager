@@ -5,7 +5,7 @@
 
 use egui::{Id, Rect, Stroke, Ui, pos2, vec2};
 
-use super::{Seeding, TorrentChoice, TorrentSettings, ratio_hundredths};
+use super::{TorrentChoice, TorrentSettings};
 use crate::app::calm::{Pal, ic, pal};
 use crate::calm_sheet::{self as sheet, Btn};
 use crate::calm_win;
@@ -452,7 +452,7 @@ impl TorrentSettings {
             pos2(x0, top),
             vec2(sheet::button_w(ui, own_l), sheet::BTN_H),
         );
-        let modal = self.own_trackers.is_some();
+        let modal = self.own_trackers.is_some() || self.banned_box.is_some();
         if sheet::button(
             ui,
             p,
@@ -466,25 +466,32 @@ impl TorrentSettings {
         {
             self.open_own_trackers();
         }
+        // The addresses torrents never connect to (Banned peers), beside it.
+        // i18n: Torrent settings: button opening the Banned peers window (the addresses torrents never connect to)
+        let banned_l = crate::i18n::t("Banned peers...");
+        let banned_rc = Rect::from_min_size(
+            pos2(own_rc.right() + 8.0, top),
+            vec2(sheet::button_w(ui, banned_l), sheet::BTN_H),
+        );
+        if sheet::button(
+            ui,
+            p,
+            banned_rc,
+            banned_l,
+            Btn::Ghost,
+            !modal,
+            Id::unique("torrent-banned-calm"),
+        )
+        .clicked()
+        {
+            self.open_banned();
+        }
         if modal {
             Outcome::Open
         } else if b[1].clicked() || winui::escape_pressed(ui) {
             Outcome::Closed
         } else if b[0].clicked() || winui::enter_pressed(ui) {
-            let mut net = self.net.clone();
-            net.port = self.port.parse().unwrap_or(0);
-            Outcome::Done(TorrentChoice {
-                share: self.share,
-                assoc: self.assoc,
-                net,
-                upload: (self.upload_on, self.upload_kb.parse().unwrap_or(0).max(1)),
-                seeding: Seeding {
-                    ratio_on: self.stop_ratio_on,
-                    ratio: ratio_hundredths(&self.stop_ratio).unwrap_or(200),
-                    minutes_on: self.stop_min_on,
-                    minutes: self.stop_min.parse().unwrap_or(0).max(1),
-                },
-            })
+            Outcome::Done(self.choice())
         } else {
             Outcome::Open
         }

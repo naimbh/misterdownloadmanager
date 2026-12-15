@@ -449,7 +449,7 @@ impl QueuePick {
                     &p,
                     Rect::from_min_max(pos2(x0 + lw, y), pos2(x1, y + 30.0)),
                     Id::unique("queue-pick-calm"),
-                    &self.names,
+                    &self.queues.names,
                     self.chosen,
                     true,
                     label.trim_end_matches([':', '：']),
@@ -553,6 +553,7 @@ impl GroupDone {
             true,
             p.bg,
             !self.seen,
+            true,
             |ui, o| self.calm_body(ui, o, size, &p),
         )
     }

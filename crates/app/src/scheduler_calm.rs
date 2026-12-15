@@ -62,7 +62,7 @@ impl Scheduler {
         modal: bool,
     ) -> Outcome<()> {
         let p = pal();
-        window(ctx, "scheduler", "Scheduler", SIZE, false, p.bg, |ui, o| {
+        crate::dialogs::window(ctx, "scheduler", "Scheduler", SIZE, false, p.bg, |ui, o| {
             self.calm_frame(ui, o, items, running, wake_error, actions, modal)
         })
     }

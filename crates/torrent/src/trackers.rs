@@ -144,10 +144,96 @@ pub fn in_magnet(magnet: &str) -> Vec<String> {
     out
 }
 
+/// A magnet link's info hash (`xt=urn:btih:`, 40 hex digits or 32 Base32 letters), as 40
+/// lowercase hex digits: the form the list keeps. None without one.
+pub fn magnet_hash(magnet: &str) -> Option<String> {
+    let url = magnet_url(magnet)?;
+    url.query_pairs().find_map(|(k, v)| {
+        let v = v.trim();
+        let id = v
+            .get(..9)
+            .filter(|p| k.eq_ignore_ascii_case("xt") && p.eq_ignore_ascii_case("urn:btih:"))
+            .map(|_| &v[9..])?;
+        match id.len() {
+            40 if id.bytes().all(|b| b.is_ascii_hexdigit()) => Some(id.to_ascii_lowercase()),
+            32 => base32_hex(id),
+            _ => None,
+        }
+    })
+}
+
+/// 32 RFC 4648 Base32 letters (either case) as the 20 bytes' 40 hex digits.
+fn base32_hex(id: &str) -> Option<String> {
+    let mut bits: u64 = 0;
+    let mut n = 0;
+    let mut out = String::with_capacity(40);
+    for b in id.bytes() {
+        let v = match b.to_ascii_uppercase() {
+            c @ b'A'..=b'Z' => c - b'A',
+            c @ b'2'..=b'7' => c - b'2' + 26,
+            _ => return None,
+        };
+        bits = (bits << 5) | u64::from(v);
+        n += 5;
+        if n >= 8 {
+            n -= 8;
+            out.push_str(&format!("{:02x}", (bits >> n) & 0xff));
+        }
+    }
+    (out.len() == 40).then_some(out)
+}
+
+/// The trackers of `offered` that `have` lacks and MDM may contact ([`allowed`]), each once, in
+/// their order: what a torrent added again brings to the list's copy.
+pub fn missing(have: &[String], offered: &[String], proxied: bool) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for u in offered.iter().map(|u| u.trim()) {
+        if !u.is_empty()
+            && allowed(u, proxied)
+            && !have.iter().any(|h| h.trim() == u)
+            && !out.iter().any(|o| o == u)
+        {
+            out.push(u.to_owned());
+        }
+    }
+    out
+}
+
 /// The parts of a magnet link MDM reads (BEP 9): its hash (`xt`), its name (`dn`) and its
 /// trackers (`tr`). The rest isn't passed on: the files are chosen in Add torrent, not by the
 /// link (`so=`).
 const MAGNET_KEYS: [&str; 3] = ["xt", "dn", "tr"];
+
+/// The most peers one magnet link may name (`x.pe`, [`magnet_peers`]).
+pub const MAX_MAGNET_PEERS: usize = 50;
+
+/// The peers a magnet link names (`x.pe=address:port`, #2738), each once, at most
+/// [`MAX_MAGNET_PEERS`]: an IP address and its port only (a host name isn't looked up), and only
+/// those `allowed` (the session's rule for the peers others name: on the internet, not banned).
+/// They never reach librqbit in the link ([`filter_magnet`] leaves them out); the session asks
+/// them as peers of the torrent.
+pub fn magnet_peers(
+    magnet: &str,
+    allowed: impl Fn(std::net::SocketAddr) -> bool,
+) -> Vec<std::net::SocketAddr> {
+    let Some(url) = magnet_url(magnet) else {
+        return Vec::new();
+    };
+    let mut out: Vec<std::net::SocketAddr> = Vec::new();
+    for (k, v) in url.query_pairs() {
+        if k != "x.pe" || out.len() >= MAX_MAGNET_PEERS {
+            continue;
+        }
+        if let Ok(addr) = v.trim().parse::<std::net::SocketAddr>()
+            && addr.port() != 0
+            && allowed(addr)
+            && !out.contains(&addr)
+        {
+            out.push(addr);
+        }
+    }
+    out
+}
 
 /// Normalizes a `xt=urn:btih:<32-char base32>` parameter to uppercase so `librqbit::Magnet::parse`
 /// accepts lowercase RFC 4648 Base32 info hashes. Other pairs are kept unchanged.
@@ -349,6 +435,86 @@ pub fn add(bytes: &[u8], more: &[String]) -> Option<Vec<u8>> {
     Some(done)
 }
 
+/// A .torrent with its tracker `from` replaced by `to` (Edit tracker, #2738), or taken away
+/// when `to` is empty (Remove tracker): in its place in its tier, those it has already skipped;
+/// `announce` follows the list's first. With none left, it has no trackers at all (its peers
+/// come from the DHT and other peers). Everything else byte for byte, so its info hash is the
+/// same. None when it isn't a bencoded dictionary or doesn't list `from`.
+pub fn edit(bytes: &[u8], from: &str, to: &[String]) -> Option<Vec<u8>> {
+    let entries = tracker_entries(bytes)?;
+    let from = from.trim();
+    let have = listed(bytes);
+    if !have.iter().any(|h| h == from) {
+        return None;
+    }
+    let tiers: Vec<Vec<String>> = match entries
+        .iter()
+        .find(|(k, _)| *k == b"announce-list")
+        .map(|e| list_of_lists(e.1))
+    {
+        Some(None) => return None,
+        Some(Some(list)) if !list.is_empty() => list
+            .into_iter()
+            .map(|t| {
+                t.into_iter()
+                    .map(|u| String::from_utf8_lossy(u).trim().to_owned())
+                    .collect()
+            })
+            .collect(),
+        _ => have.iter().map(|u| vec![u.clone()]).collect(),
+    };
+    let mut seen: Vec<String> = Vec::new();
+    let mut out_tiers: Vec<Vec<String>> = Vec::new();
+    for tier in tiers {
+        let mut kept = Vec::new();
+        for u in tier {
+            let put: Vec<String> = if u == from {
+                to.iter().map(|t| t.trim().to_owned()).collect()
+            } else {
+                vec![u]
+            };
+            for u in put {
+                if !u.is_empty() && !seen.contains(&u) {
+                    seen.push(u.clone());
+                    kept.push(u);
+                }
+            }
+        }
+        if !kept.is_empty() {
+            out_tiers.push(kept);
+        }
+    }
+    let mut out: Vec<(&[u8], Vec<u8>)> = entries
+        .into_iter()
+        .filter(|(k, _)| *k != b"announce-list" && *k != b"announce")
+        .map(|(k, v)| (k, v.to_vec()))
+        .collect();
+    if let Some(first) = seen.first() {
+        let mut list = b"l".to_vec();
+        for tier in &out_tiers {
+            list.push(b'l');
+            for u in tier {
+                push_string(&mut list, u.as_bytes());
+            }
+            list.push(b'e');
+        }
+        list.push(b'e');
+        out.push((b"announce-list", list));
+        let mut one = Vec::new();
+        push_string(&mut one, first.as_bytes());
+        out.push((b"announce", one));
+    }
+    // A dictionary's keys are sorted (bencode); the info dictionary's bytes are untouched.
+    out.sort_by(|a, b| a.0.cmp(b.0));
+    let mut done = b"d".to_vec();
+    for (k, v) in out {
+        push_string(&mut done, k);
+        done.extend_from_slice(&v);
+    }
+    done.push(b'e');
+    Some(done)
+}
+
 /// Whether a .torrent is private (BEP 27: `private` is 1 in its info dictionary): its peers come
 /// from its own trackers only, so MDM never adds one to it (#1776). One whose info dictionary
 /// can't be read, or whose `private` is anything but a plain 0, counts as private; so does one
@@ -485,6 +651,49 @@ fn skip(b: &[u8], at: usize, depth: usize) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_magnets_hash_in_hex_or_base32() {
+        let hex = "0123456789abcdef0123456789abcdef01234567";
+        let link = |xt: &str| format!("magnet:?xt=urn:btih:{xt}&dn=set");
+        assert_eq!(super::magnet_hash(&link(hex)).as_deref(), Some(hex));
+        assert_eq!(
+            super::magnet_hash(&link(&hex.to_ascii_uppercase())).as_deref(),
+            Some(hex)
+        );
+        // The same 20 bytes in Base32, either case.
+        let b32 = "AERUKZ4JVPG66AJDIVTYTK6N54ASGRLH";
+        assert_eq!(super::magnet_hash(&link(b32)).as_deref(), Some(hex));
+        assert_eq!(
+            super::magnet_hash(&link(&b32.to_ascii_lowercase())).as_deref(),
+            Some(hex)
+        );
+        assert_eq!(super::magnet_hash("magnet:?dn=set"), None);
+        assert_eq!(super::magnet_hash(&link("0123")), None);
+        assert_eq!(
+            super::magnet_hash(&link("AERUKZ4JVPG66AJDIVTYTK6N54ASGRL1")),
+            None
+        );
+    }
+
+    #[test]
+    fn missing_trackers_are_the_new_ones_mdm_may_contact() {
+        let s = |v: &[&str]| v.iter().map(|u| u.to_string()).collect::<Vec<_>>();
+        let have = s(&["https://a.example/announce", "udp://b.example:80"]);
+        let offered = s(&[
+            "udp://b.example:80",
+            " https://c.example/announce ",
+            "http://127.0.0.1:6969/announce",
+            "http://192.168.1.2/announce",
+            "https://c.example/announce",
+            "",
+        ]);
+        assert_eq!(
+            super::missing(&have, &offered, false),
+            ["https://c.example/announce"]
+        );
+        assert!(super::missing(&have, &have, false).is_empty());
+    }
+
     use super::*;
 
     #[test]
@@ -591,6 +800,33 @@ mod tests {
         assert_eq!(filter_magnet(&both, false), both);
     }
 
+    /// A link's `x.pe` peers: addresses with their port, each once, as the rule allows; a host
+    /// name, a port of 0 or no port at all isn't one.
+    #[test]
+    fn magnet_peers_are_addresses_with_their_port() {
+        let m = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&x.pe=203.0.113.5:6881\
+                 &x.pe=%5B2001%3Adb8%3A%3A7%5D%3A51413&x.pe=peer.example:6881&x.pe=203.0.113.5:6881\
+                 &x.pe=198.51.100.1:0&x.pe=198.51.100.2&x.pe=10.0.0.1:6881&%78.pe=198.51.100.9:1";
+        let all = magnet_peers(m, |_| true);
+        let want: Vec<std::net::SocketAddr> = vec![
+            "203.0.113.5:6881".parse().unwrap(),
+            "[2001:db8::7]:51413".parse().unwrap(),
+            "10.0.0.1:6881".parse().unwrap(),
+            "198.51.100.9:1".parse().unwrap(),
+        ];
+        assert_eq!(all, want);
+        // The session's rule: a peer on the local network named by a link isn't asked.
+        let public = magnet_peers(m, |a| public(a.ip()));
+        assert!(!public.contains(&"10.0.0.1:6881".parse().unwrap()));
+        assert_eq!(public.len(), 3);
+        assert!(magnet_peers("magnet:?xt=urn:btih:abc", |_| true).is_empty());
+        let many: String = (1..=80).map(|p| format!("&x.pe=203.0.113.5:{p}")).collect();
+        assert_eq!(
+            magnet_peers(&format!("magnet:?xt=urn:btih:abc{many}"), |_| true).len(),
+            MAX_MAGNET_PEERS
+        );
+    }
+
     #[test]
     fn lowercase_base32_magnet_is_accepted_by_librqbit() {
         let link = "magnet:?xt=urn:btih:hf35t5nbi3bfw5deuy72cauk4m3effi2&tr=udp%3A%2F%2Ftracker.example.org%3A1337%2Fannounce&dn=Show.S01E04.mkv";
@@ -604,6 +840,74 @@ mod tests {
             "3977d9f5a146c25b7464a63fa1028ae33642951a"
         );
         assert_eq!(parsed.trackers, ["udp://tracker.example.org:1337/announce"]);
+    }
+
+    /// Edit and Remove tracker (#2738): the one in its place in its tier, `announce` the list's
+    /// first, none left: no trackers at all; the info dictionary byte for byte (the same hash).
+    #[test]
+    fn a_tracker_is_edited_or_removed_in_its_place() {
+        let info = b"d6:lengthi5e4:name1:a12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaae";
+        let s = |v: &str| format!("{}:{v}", v.len());
+        let with = |head: &str| {
+            let mut t = format!("d{head}4:info").into_bytes();
+            t.extend(info);
+            t.push(b'e');
+            t
+        };
+        let (a, b, c, d) = (
+            "http://a.example/announce",
+            "udp://b.example:1337/announce",
+            "https://c.example/announce",
+            "udp://d.example:6969/announce",
+        );
+        let to = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let t = with(&format!(
+            "8:announce{}13:announce-listll{}{}el{}ee7:comment2:hi",
+            s(a),
+            s(a),
+            s(b),
+            s(c)
+        ));
+        // Edited: in its place, its tier kept.
+        let out = edit(&t, b, &to(&[d])).unwrap();
+        assert_eq!(
+            out,
+            with(&format!(
+                "8:announce{}13:announce-listll{}{}el{}ee7:comment2:hi",
+                s(a),
+                s(a),
+                s(d),
+                s(c)
+            ))
+        );
+        // The first edited: `announce` follows it.
+        assert_eq!(listed(&edit(&t, a, &to(&[d])).unwrap()), [d, b, c]);
+        assert!(
+            edit(&t, a, &to(&[d]))
+                .unwrap()
+                .starts_with(format!("d8:announce{}", s(d)).as_bytes())
+        );
+        // Edited into one it has: once.
+        assert_eq!(listed(&edit(&t, c, &to(&[a])).unwrap()), [a, b]);
+        // Removed: a tier left empty goes.
+        let out = edit(&t, c, &[]).unwrap();
+        assert_eq!(
+            out,
+            with(&format!(
+                "8:announce{}13:announce-listll{}{}ee7:comment2:hi",
+                s(a),
+                s(a),
+                s(b)
+            ))
+        );
+        // The last removed: no trackers at all.
+        let one = with(&format!("8:announce{}", s(a)));
+        let none = edit(&one, a, &[]).unwrap();
+        assert_eq!(none, with(""));
+        assert!(listed(&none).is_empty());
+        // One it doesn't list, or not a torrent: None.
+        assert_eq!(edit(&t, d, &[]), None);
+        assert_eq!(edit(b"not bencode", a, &[]), None);
     }
 
     /// Add trackers (#39): new ones after the ones there, each once, keys still sorted, the info

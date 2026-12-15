@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "일시 중지됨: 다운로드는 브라우저에 남아 있습니다."
   },
+  "status_site_paused": {
+    "message": "이 사이트에서 일시 중지됨: 다운로드는 브라우저에 남아 있습니다"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager이(가) 설치되지 않았거나 브라우저 통합이 설정되지 않았습니다."
   },
@@ -101,6 +104,18 @@
       }
     }
   },
+  "popup_site_pause": {
+    "message": "$site$에서 일시 중지",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "이 옵션을 끄거나 브라우저를 닫을 때까지 이 사이트의 다운로드는 브라우저로 갑니다"
+  },
   "popup_open": {
     "message": "Mister Download Manager 열기"
   },
@@ -124,6 +139,12 @@
   },
   "popup_store_chrome": {
     "message": "Chrome 웹 스토어에서 추가"
+  },
+  "popup_access": {
+    "message": "이 브라우저는 아직 Mister Download Manager가 웹사이트를 읽도록 허용하지 않으므로 해당 다운로드는 브라우저에 남습니다."
+  },
+  "popup_access_allow": {
+    "message": "모든 사이트에서 허용"
   },
   "popup_store_firefox": {
     "message": "addons.mozilla.org에서 추가"
@@ -405,8 +426,14 @@
   "video_compatible": {
     "message": "최대 호환"
   },
+  "video_choice_expired": {
+    "message": "이 선택 항목이 만료되었습니다. 품질을 다시 선택하세요."
+  },
   "popup_video_hide_fullscreen": {
     "message": "전체 화면에서 다운로드 버튼 숨기기"
+  },
+  "popup_video_miniplayer": {
+    "message": "YouTube 미니 플레이어 위에도 다운로드 버튼 표시"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "페이지가 전체 화면일 때 동영상에 다운로드 버튼이 표시되지 않습니다."
@@ -830,6 +857,9 @@
   "video_filter_audio": {
     "message": "오디오만"
   },
+  "video_filter_silent": {
+    "message": "영상만, 소리 없음"
+  },
   "video_filter_kind": {
     "message": "표시"
   },
@@ -923,5 +953,14 @@
   },
   "status_unreachable": {
     "message": "서버에 연결할 수 없음"
+  },
+  "video_subs": {
+    "message": "자막"
+  },
+  "video_sub_none": {
+    "message": "없음"
+  },
+  "popup_video_qualities": {
+    "message": "이 페이지의 동영상"
   }
 }

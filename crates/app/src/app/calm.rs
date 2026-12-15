@@ -342,8 +342,15 @@ pub(crate) fn text_width(p: &egui::Painter, t: &str, size: f32) -> f32 {
         .x
 }
 
+/// A speed (bytes a second) as Calm's number, in [`speed_unit`]'s unit (Mbit/s with the bits
+/// option, #2674).
 pub(crate) fn mb(bps: f64) -> String {
-    format!("{:.1}", bps / 1_000_000.0)
+    format!("{:.1}", crate::model::calm_speed_number(bps / 1_000_000.0))
+}
+
+/// The unit of [`mb`]'s numbers: MB/s, or Mbit/s.
+pub(crate) fn speed_unit() -> &'static str {
+    crate::model::calm_speed_unit()
 }
 
 /// Bytes the way the rows say them: "3.62 GB", "312 MB", "86.0 MB", "24 KB".
@@ -1583,7 +1590,7 @@ impl App {
                 let done_by = chrono_like_clock(left_all);
                 (
                     crate::i18n::tn(running_n as u64, "{n} downloading", "{n} downloading"),
-                    format!("{} MB/s · {}", mb(total_rate), done_by),
+                    format!("{} {} · {}", mb(total_rate), speed_unit(), done_by),
                 )
             } else {
                 // i18n: Calm: the island when nothing is downloading
@@ -1695,8 +1702,8 @@ impl App {
             } else {
                 p.ink2
             };
-            let num = format!("{v:.1}");
-            let unit_w = text_width(&painter, "MB/s", 12.0);
+            let num = format!("{:.1}", crate::model::calm_speed_number(f64::from(v)));
+            let unit_w = text_width(&painter, speed_unit(), 12.0);
             let num_w = painter
                 .layout_no_wrap(num.clone(), bold(24.0), Color32::WHITE)
                 .size()
@@ -1727,7 +1734,7 @@ impl App {
             painter.text(
                 pos2(right, head_top + 17.0),
                 Align2::RIGHT_CENTER,
-                "MB/s",
+                speed_unit(),
                 font(12.0),
                 p.ink3,
             );
@@ -1863,7 +1870,7 @@ impl App {
             pos2(main.left(), list_top),
             pos2(main.right(), main.bottom()),
         );
-        let shown: Vec<&Item> = self.view_items();
+        let shown: Vec<&Item> = self.view_order().iter().map(|&k| &self.items[k]).collect();
         let mut infos: Vec<RowInfo> = shown
             .iter()
             .map(|it| RowInfo {
@@ -3818,7 +3825,7 @@ fn draw_row(
             dot(&mut meta);
             if r.status == Status::Downloading && r.live {
                 meta.push((mb(r.rate), 12.5, p.ink2));
-                meta.push((" MB/s".into(), 11.0, p.ink3));
+                meta.push((format!(" {}", speed_unit()), 11.0, p.ink3));
             } else {
                 // i18n: Calm list: a stopped download's details
                 meta.push((crate::i18n::t("paused").to_owned(), 12.0, p.ink3));
