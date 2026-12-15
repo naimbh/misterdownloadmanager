@@ -3023,37 +3023,46 @@ impl OptionsDialog {
             let (site, user, pass) = self.s.site_logins[i].clone();
             self.sub = Some(Sub::Login(Some(i), site, user, pass));
         }
-        // Cookies for video sites (#229).
+        // Cookies for video sites (#229): off, a browser's (and its profile), or a cookie file
+        // of the person's own (#2691), as the classic page's three choices.
         r.group(crate::i18n::t("Cookies for video sites"));
         let browsers = mdm_tools::proc::cookie_browsers();
         let at = self.cookie_browser.min(browsers.len() - 1);
-        let on = !self.s.video_cookies.is_empty();
-        let mut names = vec![crate::i18n::t("Off").to_owned()];
-        names.extend(
-            browsers
-                .iter()
-                .map(|b| crate::videodlg::browser_label(b).to_owned()),
-        );
+        let from_file = self.s.video_cookies == crate::settings::VIDEO_COOKIES_FILE;
+        let on = !self.s.video_cookies.is_empty() && !from_file;
         let tip = crate::i18n::t(
             "yt-dlp signs in to video sites with this browser's cookies, read from its files on this computer only. Used when the browser's extension didn't pass the page's own: a pasted address, a playlist.",
         );
-        let shown = if on { at + 1 } else { 0 };
-        if let Some(i) = r.select(
-            bare(crate::i18n::t("From browser:")),
-            tip,
-            &names,
-            shown,
-            true,
-            200.0,
-        ) {
-            if i == 0 {
-                self.s.video_cookies.clear();
-            } else {
-                self.cookie_browser = i - 1;
-                self.s.video_cookies = browsers[i - 1].to_owned();
-            }
+        let file_tip = crate::i18n::t(
+            "A cookie file you exported from your browser (cookies.txt, or a JSON export). MDM only reads it, again each time, and gives each video's site only that site's cookies. Used when the browser's extension didn't pass the page's own.",
+        );
+        let from_l = bare(crate::i18n::t("From browser:"));
+        let file_l = bare(crate::i18n::t("From a file:"));
+        let choices = [crate::i18n::t("Off"), from_l, file_l];
+        let shown = if from_file {
+            2
+        } else if on {
+            1
+        } else {
+            0
+        };
+        match r.seg("", tip, &choices, shown, true) {
+            Some(0) => self.s.video_cookies.clear(),
+            Some(1) => self.s.video_cookies = browsers[at].to_owned(),
+            Some(2) => self.s.video_cookies = crate::settings::VIDEO_COOKIES_FILE.to_owned(),
+            _ => {}
         }
-        let on = !self.s.video_cookies.is_empty();
+        let from_file = self.s.video_cookies == crate::settings::VIDEO_COOKIES_FILE;
+        let on = !self.s.video_cookies.is_empty() && !from_file;
+        let names: Vec<String> = browsers
+            .iter()
+            .map(|b| crate::videodlg::browser_label(b).to_owned())
+            .collect();
+        if let Some(i) = r.select(from_l, "", &names, at, on, 200.0) {
+            self.cookie_browser = i;
+            self.cookie_browser_chosen = true;
+            self.s.video_cookies = browsers[i].to_owned();
+        }
         let pick_title = crate::i18n::t("Choose the profile's folder");
         let profile = &mut self.s.video_cookies_profile;
         let mut pick = false;
@@ -3082,8 +3091,48 @@ impl OptionsDialog {
         if let Some(dir) = winui::picked(r.ui.ctx(), "options-cookie-profile") {
             self.s.video_cookies_profile = dir.display().to_string();
         }
+        // The cookie file: typed, or chosen with "...".
+        let file_title = crate::i18n::t("Choose the cookie file");
+        let file = &mut self.s.video_cookies_file;
+        let mut pick_file = false;
+        r.item(file_l, file_tip, None, from_file, 240.0, 28.0, |ui, rc| {
+            let field = Rect::from_min_max(rc.min, pos2(rc.right() - 34.0, rc.bottom()));
+            input(
+                ui,
+                &p,
+                field,
+                file,
+                from_file,
+                false,
+                Id::unique("calm-opt-cookie-file"),
+            );
+            let b = Rect::from_min_size(pos2(rc.right() - 28.0, rc.top() + 1.0), vec2(28.0, 26.0));
+            pick_file = button(ui, &p, b, "...", from_file, false, "cookie-file")
+                .on_hover_text(file_title)
+                .clicked();
+        });
+        if pick_file {
+            let title = file_title.to_owned();
+            let kinds = crate::i18n::t("Cookie files").to_owned();
+            let all = crate::i18n::t("All files").to_owned();
+            winui::start_pick(r.ui.ctx(), "options-cookie-file", move || {
+                crate::winui::file_dialog(&title)
+                    .add_filter(kinds, &["txt", "json"])
+                    .add_filter(all, &["*"])
+                    .pick_file()
+            });
+        }
+        if let Some(path) = winui::picked(r.ui.ctx(), "options-cookie-file") {
+            self.s.video_cookies_file = path.display().to_string();
+        }
+        // Whether the file is there isn't looked at here: the window never waits on the disk.
         let chromium = on && !matches!(self.s.video_cookies.as_str(), "firefox" | "safari");
-        if cfg!(windows) && chromium {
+        if from_file && self.s.video_cookies_file.trim().is_empty() {
+            r.note(
+                crate::i18n::t("Choose the cookie file: until then, no cookies are used."),
+                p.bad,
+            );
+        } else if cfg!(windows) && chromium {
             r.note(
                 crate::i18n::t(
                     "On Windows, Chrome, Edge and Brave may lock their cookies. Firefox works.",
@@ -4346,6 +4395,53 @@ fn snooze_text(until: crate::finish::Until) -> String {
         crate::finish::Until::Restart => {
             // i18n: Options, Downloads, under "Show download complete dialog": snoozed with "Until MDM restarts"
             crate::i18n::t("Download complete is snoozed until MDM restarts").to_owned()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sites Logins' page lays out narrow and wide, light and dark, with each of Cookies for
+    /// video sites' three choices (off, a browser's, a file's with and without a file named);
+    /// drawing it changes none of them.
+    #[test]
+    fn the_logins_page_lays_out_each_cookie_choice() {
+        let browser = mdm_tools::proc::cookie_browsers()[0];
+        let choices: [(&str, &str); 4] = [
+            ("", ""),
+            (browser, ""),
+            (crate::settings::VIDEO_COOKIES_FILE, ""),
+            (crate::settings::VIDEO_COOKIES_FILE, "/home/me/cookies.txt"),
+        ];
+        for dark in [false, true] {
+            let p = crate::app::calm::pal_for(dark);
+            for width in [420.0, SIZE[0] - NAV_W] {
+                for (cookies, file) in choices {
+                    let s = Settings {
+                        video_cookies: cookies.to_owned(),
+                        video_cookies_file: file.to_owned(),
+                        ..Settings::default()
+                    };
+                    let mut dialog = OptionsDialog::new(&s, std::path::Path::new("."), Vec::new());
+                    let ctx = egui::Context::default();
+                    for frame in 0..2 {
+                        let input = egui::RawInput {
+                            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 1400.0))),
+                            time: Some(frame as f64 * 0.1),
+                            ..Default::default()
+                        };
+                        let mut out = ctx.run_ui(input, |ui| {
+                            let mut r = Rows::new(ui, p, 0.0, width, 0.0, "logins-test");
+                            dialog.c_logins(&mut r);
+                        });
+                        out.textures_delta.clear();
+                    }
+                    assert_eq!(dialog.s.video_cookies, cookies);
+                    assert_eq!(dialog.s.video_cookies_file, file);
+                }
+            }
         }
     }
 }
