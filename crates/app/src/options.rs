@@ -13,6 +13,9 @@ use crate::settings::{self, ProxyKind, Settings};
 /// The same pages drawn in the Calm design (View → Interface → Calm).
 #[path = "calm_options.rs"]
 pub(crate) mod calm;
+/// Import settings' review, Send to devices and aria2 RPC in the Calm design.
+#[path = "options_subs_calm.rs"]
+mod subs_calm;
 // Pages are laid out in English pixels: `fill` makes each one where it is on screen, `text`
 // starts at an English pen, and a widget given a screen rect (from `r`) turns it back into its
 // English rect (`winui::rect` both ways) before laying out its inside.
@@ -495,6 +498,9 @@ pub struct OptionsDialog {
     pub resume_snooze: bool,
     /// The Calm design's state: what the app shows now, what it is asked, the update check.
     calm: calm::State,
+    /// The Calm layout of the windows Options opens (Import settings, Send to devices, aria2
+    /// RPC): their lists and merged title bars.
+    subs_calm: subs_calm::Subs,
     /// Export / Import settings (#1891): a pick, a paste or an import under way, what was said.
     transfer: crate::settingsio::Transfer,
     /// Import settings → Apply: the window closes as with OK.
@@ -740,6 +746,7 @@ impl OptionsDialog {
             }),
             transfer: Default::default(),
             imported: false,
+            subs_calm: Default::default(),
         }
     }
 
@@ -1286,6 +1293,10 @@ impl OptionsDialog {
         list: &mut winui::RowList,
         open: &mut Vec<bool>,
     ) -> Outcome<()> {
+        if calm::on(&self.calm.look) {
+            return self.review_calm(ctx, review, open);
+        }
+        self.subs_calm.leave_review();
         use crate::settingsio::{FIRST_GROUP, OTHER_GROUP, Risk, Tick};
         let [top, rest] = review.groups();
         let applied = review.applied();
@@ -5310,6 +5321,10 @@ impl OptionsDialog {
     /// when it closes.
     fn aria2_window(&mut self, ctx: &egui::Context) -> bool {
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        if calm::on(&self.calm.look) {
+            return self.aria2_calm(ctx);
+        }
+        self.subs_calm.leave_aria2();
         let out: Outcome<()> = window(
             ctx,
             "opt-aria2",
@@ -5522,6 +5537,10 @@ impl OptionsDialog {
                 Err(e) => (pair_error(&e), true),
             });
         }
+        if calm::on(&self.calm.look) {
+            return self.send_to_calm(ctx, &remote, edit);
+        }
+        self.subs_calm.leave_send_to();
         let out: Outcome<()> = window(
             ctx,
             "opt-send-to",
