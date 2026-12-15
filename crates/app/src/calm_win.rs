@@ -398,6 +398,29 @@ pub(crate) fn link_w(ui: &Ui, label: &str) -> f32 {
     text_width(ui.painter(), label, 12.5)
 }
 
+/// A paragraph from `(x, top)`, wrapped before `right` (the classic windows' hard-wrapped English
+/// flowed again), its lines half as far apart again as the text is high; its height.
+pub(crate) fn paragraph(
+    ui: &Ui,
+    x: f32,
+    top: f32,
+    right: f32,
+    text: &str,
+    size: f32,
+    ink: Color32,
+) -> f32 {
+    let painter = ui.painter();
+    let mut job = egui::text::LayoutJob::default();
+    let mut f = egui::TextFormat::simple(crate::app::calm::font(size), ink);
+    f.line_height = Some((size * 1.5).round());
+    job.append(&winui::reflow(text), 0.0, f);
+    job.wrap.max_width = (right - x).max(4.0);
+    let g = painter.layout_job(job);
+    let h = g.size().y;
+    painter.galley(pos2(x, top), g, ink);
+    h
+}
+
 /// A note's mark at `x` (its middle at `cy`): a small red circle with "!" for a failure.
 pub(crate) fn fail_mark(painter: &egui::Painter, p: &Pal, x: f32, cy: f32) -> f32 {
     let c = pos2(x + 7.0, cy);

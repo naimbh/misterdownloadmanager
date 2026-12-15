@@ -52,7 +52,26 @@ pub(crate) fn alpha(c: Color32, a: f32) -> Color32 {
 }
 
 pub(crate) fn pal() -> Pal {
-    let dark = crate::theme::colors().dark;
+    #[cfg(test)]
+    if let Some(dark) = TEST_DARK.with(std::cell::Cell::get) {
+        return pal_for(dark);
+    }
+    pal_for(crate::theme::colors().dark)
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_DARK: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tests: this thread's Calm windows drawn in the dark mode or the light one (None: the theme's).
+#[cfg(test)]
+pub(crate) fn test_dark(dark: Option<bool>) {
+    TEST_DARK.with(|d| d.set(dark));
+}
+
+/// The palette of the dark mode or the light one, whichever is on (the tests draw both).
+pub(crate) fn pal_for(dark: bool) -> Pal {
     if dark {
         Pal {
             dark,

@@ -16,6 +16,9 @@ use url::Url;
 
 use crate::winui::{self, ButtonKind, r};
 
+#[path = "refreshdlg_calm.rs"]
+mod calm;
+
 const WIDTH: f32 = 480.0;
 const BASE_H: f32 = 176.0;
 
@@ -80,6 +83,8 @@ pub struct RefreshDialog {
     pending_clipboard_url: Option<Url>,
     pending_open_page: Option<String>,
     gone: Arc<AtomicBool>,
+    /// The Calm layout merged the window's title bar into its page (macOS).
+    merged: bool,
 }
 
 impl RefreshDialog {
@@ -96,6 +101,7 @@ impl RefreshDialog {
             pending_clipboard_url: None,
             pending_open_page: None,
             gone: Arc::new(AtomicBool::new(false)),
+            merged: false,
         }
     }
 
@@ -318,10 +324,35 @@ impl RefreshDialog {
         None
     }
 
+    /// Ctrl+V anywhere in the window checks the pasted link immediately.
+    fn paste_keys(&mut self, ui: &egui::Ui) {
+        let mut pasted_event = None;
+        let mut paste_shortcut = false;
+        ui.input(|i| {
+            for ev in &i.events {
+                if let egui::Event::Paste(text) = ev {
+                    pasted_event = Some(text.clone());
+                }
+            }
+            if i.modifiers.command && i.key_pressed(egui::Key::V) {
+                paste_shortcut = true;
+            }
+        });
+        if let Some(text) = pasted_event {
+            self.take_pasted_text(&text);
+        } else if paste_shortcut && self.clip_ask.is_none() {
+            self.clip_ask = Some(crate::clipboard::Prefill::ask());
+        }
+    }
+
     pub fn show(&mut self, ctx: &egui::Context) -> Action {
         if let Some(verified) = self.poll_ready() {
             return Action::Apply(Box::new(verified));
         }
+        if crate::dialogs::calm() {
+            return self.calm_show(ctx);
+        }
+        self.leave_calm();
 
         let id = Self::viewport_id(self.id);
         let extra = crate::dialogs::grow_extra(ctx, &id);
@@ -334,24 +365,7 @@ impl RefreshDialog {
             false,
             winui::BG(),
             |ui, o| {
-                // Ctrl+V anywhere in the window checks the pasted link immediately.
-                let mut pasted_event = None;
-                let mut paste_shortcut = false;
-                ui.input(|i| {
-                    for ev in &i.events {
-                        if let egui::Event::Paste(text) = ev {
-                            pasted_event = Some(text.clone());
-                        }
-                    }
-                    if i.modifiers.command && i.key_pressed(egui::Key::V) {
-                        paste_shortcut = true;
-                    }
-                });
-                if let Some(text) = pasted_event {
-                    self.take_pasted_text(&text);
-                } else if paste_shortcut && self.clip_ask.is_none() {
-                    self.clip_ask = Some(crate::clipboard::Prefill::ask());
-                }
+                self.paste_keys(ui);
 
                 let p = ui.painter().clone();
                 let (left, right) = (o.x + 11.0, o.x + WIDTH - 11.0);
