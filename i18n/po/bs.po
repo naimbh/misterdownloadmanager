@@ -258,7 +258,7 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#. count in the Options window; count in phonesettings.rs
+#. count in the Options window; count in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; count in phonesettings.rs
 #. Import settings: above the list of changes; {n} is how many settings Apply changes
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
@@ -1246,7 +1246,7 @@ msgstr "Pravilo dodaje nove članke čije naslove podudara, kako dolaze."
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
 msgstr "Pravilo postavlja veze, User-Agent, zaglavlja ili proxy za jednu web lokaciju."
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
 #. {n} = a number (keep the braces as they are)
 msgid "A secret needs at least {n} characters and no spaces: the one before stays."
@@ -1257,7 +1257,7 @@ msgstr "Tajna mora imati najmanje {n} znakova i ne smije sadržavati razmake: pr
 msgid "a server on this computer sent the download elsewhere, which would not go through {adapter}"
 msgstr "server na ovom računaru je preusmjerio preuzimanje drugdje, što ne bi prošlo kroz {adapter}"
 
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonesettings.rs
 #. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
 msgid "A setting that runs a program is not ticked: tick it only if you trust where the file comes from."
 msgstr "Postavka koja pokreće program nije označena: označite je samo ako imate povjerenja u izvor datoteke."
@@ -1744,7 +1744,7 @@ msgstr "Dodano. MDM čita torrent: pridružit će se listi za trenutak."
 msgid "Added:"
 msgstr "Dodano:"
 
-#. text in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a dialog box; label in the Options window; text in phoneoptions.rs; text in a download's progress window
+#. text in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a dialog box; label in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phoneoptions.rs; text in a download's progress window
 #. noun: the web address (URL)
 #. column title: a paired device's network address
 #. column title: the web address (URL)
@@ -1766,7 +1766,7 @@ msgstr "Adresa ili magnetna veza"
 msgid "Address typed"
 msgstr "Adresa je upisana"
 
-#. text in the Options window; text in preview.rs; text in a download's Properties window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in preview.rs; text in a download's Properties window
 #. Options → Remote → aria2 RPC: label before the address programs are given
 #. Options → DNS over HTTPS: label before the server's https:// address
 msgid "Address:"
@@ -2028,7 +2028,7 @@ msgstr "Priložite i podatke o padu (.dmp): mogu sadržavati adrese, kolačiće 
 msgid "Also delete the file from disk"
 msgstr "Izbrišite i datoteku s diska"
 
-#. text in the Options window; text in settingsnames.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "I iz lokalne mreže (Udaljeno > Slušaj na)"
@@ -2162,7 +2162,7 @@ msgstr "Drugi red čekanja ima ovo ime"
 msgid "Another rule is for this site already: change that one"
 msgstr "Pravilo za ovu lokaciju već postoji: promijenite to pravilo"
 
-#. checkbox in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box (off by default)
 msgid "Answer aria2 RPC calls"
 msgstr "Odgovorite na aria2 RPC pozive"
@@ -2207,7 +2207,7 @@ msgstr "Bilo koja veličina"
 msgid "Appearance"
 msgstr ""
 
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonesettings.rs
 #. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
 #. {n} = a number (keep the braces as they are)
 msgid "Apply {n} of {total}"
@@ -2262,7 +2262,7 @@ msgstr "Jeste li sigurni da želite izbrisati „{name}” s popisa preuzimanja 
 msgid "Argentina"
 msgstr "Argentina"
 
-#. window title in the Options window
+#. window title in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; window title in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 msgid "aria2 RPC"
 msgstr "aria2 RPC"
@@ -2786,7 +2786,7 @@ msgstr "nije moguće nastaviti: zaustavljanje ga pokreće ispočetka"
 msgid "Canada"
 msgstr "Kanada"
 
-#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 msgid "Cancel"
@@ -2953,12 +2953,12 @@ msgstr "Promijeni mapu za ovu kategoriju prema zadnjem odabiru"
 msgid "Change..."
 msgstr "Promijenite..."
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Import settings: what a screen reader calls the list of changes
 msgid "Changes"
 msgstr "Promjene"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 msgid "Changes to check first"
 msgstr "Promjene koje prvo treba provjeriti"
@@ -3116,7 +3116,7 @@ msgstr "Provjeravam adresu pomoću gallery-dl..."
 msgid "Checking the file..."
 msgstr "Provjeravam datoteku..."
 
-#. text in the Refresh download address window
+#. text in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. status in the Refresh download address window while checking a caught link; {host} = the server name
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 #. the trailing ... means it is still going on: keep it
@@ -3356,7 +3356,7 @@ msgstr "Međumemorija"
 msgid "Clock:"
 msgstr "Sat:"
 
-#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3408,7 +3408,7 @@ msgstr "Kokosova (Kiling) ostrva"
 msgid "Code"
 msgstr "Kod"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Pair a device: label before the 8-digit code
 msgid "Code:"
 msgstr "Kod:"
@@ -3676,7 +3676,7 @@ msgstr "Kopirajte magnetnu vezu"
 msgid "Copy report"
 msgstr "Kopiraj izvještaj"
 
-#. button in the Options window
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC button: copy the secret
 msgid "Copy secret"
 msgstr "Kopirajte tajnu"
@@ -4070,12 +4070,12 @@ msgstr "Opis:"
 msgid "Desktop site"
 msgstr "Računarska verzija stranice"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. column title: a paired phone's or computer's name
 msgid "Device"
 msgstr "Uređaj"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: label above the list of devices this MDM sends to
 msgid "Devices this MDM sends to:"
 msgstr "Uređaji na koje ovaj MDM šalje:"
@@ -4207,7 +4207,7 @@ msgstr "Ne prikazuj"
 msgid "Don't show pop-ups while a full-screen app or presentation is running"
 msgstr "Ne prikazujte iskačuće prozore dok je pokrenuta aplikacija preko cijelog ekrana ili prezentacija"
 
-#. checkbox in a dialog box; text in a dialog box
+#. checkbox in a dialog box; text in a dialog box; text in a notice in the Calm layout (Saved to another folder, Helpers' folder, Portable copy)
 msgid "Don't show this again"
 msgstr "Ne prikazujte ovo ponovo"
 
@@ -4923,7 +4923,7 @@ msgstr "Događaj"
 msgid "Every"
 msgstr ""
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC, at the bottom: what programs can and can't do
 msgid "Every call needs the secret. Programs can add, pause and remove downloads and see the list; they never run anything on this computer."
 msgstr "Svaki poziv zahtijeva tajnu. Programi mogu dodavati, pauzirati i uklanjati preuzimanja te pregledati listu; nikada ne pokreću ništa na ovom računaru."
@@ -5580,7 +5580,7 @@ msgstr "Zaboraviti ovaj uređaj? Trebat će mu novi kod za ponovno povezivanje."
 msgid "Forward"
 msgstr "Naprijed"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
 msgid "Found on this network:"
 msgstr "Pronađeno na ovoj mreži:"
@@ -5666,7 +5666,7 @@ msgstr "Od 1 do 65535; prazno za bilo koji slobodan port"
 msgid "From a file"
 msgstr ""
 
-#. option (radio button) in the Options window
+#. text in the Options window; option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the file named in the box after it
 msgid "From a file:"
 msgstr ""
@@ -6260,7 +6260,7 @@ msgstr ""
 msgid "Import from a file..."
 msgstr "Uvezi iz datoteke..."
 
-#. text in the Options window; text in settingsio.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; window title in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in settingsio.rs
 #. window title: the settings an import would change, shown before they are applied
 msgid "Import settings"
 msgstr "Uvoz postavki"
@@ -7055,7 +7055,7 @@ msgstr "Dozvoli telefonima i računarima na lokalnoj mreži da kontrolišu MDM"
 msgid "Let web pages use aria2 RPC (AriaNg in a browser tab)"
 msgstr "Dozvoli web stranicama korištenje aria2 RPC-a (AriaNg na kartici preglednika)"
 
-#. checkbox in the Options window
+#. checkbox in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 msgid "Let web pages use it (AriaNg in a browser tab)"
 msgstr "Dozvolite web stranicama da je koriste (AriaNg u kartici preglednika)"
@@ -7789,7 +7789,7 @@ msgstr "Izmjereno: {speed}. Torrenti šalju najviše {cap}."
 msgid "medium"
 msgstr "srednje"
 
-#. text in the Calm interface's main window; text in minimode.rs; text in phonebrowser.rs
+#. text in the Calm interface's main window; text in minimode.rs; text in the mini mode window in the Calm layout; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 msgid "Menu"
 msgstr "Meni"
@@ -8371,7 +8371,7 @@ msgstr "Nikada se ne uključuju: lozinke i podaci za prijavu (ostaju u sistemsko
 msgid "Never show it on these sites:"
 msgstr "Nikad ga ne prikazuj na ovim lokacijama:"
 
-#. text in the Options window; button in the Options window
+#. text in the Options window; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. button: create a new item
 #. column title: Import settings: the value the import gives it
 msgid "New"
@@ -8454,7 +8454,7 @@ msgstr ""
 msgid "New rule"
 msgstr "Novo pravilo"
 
-#. button in the Options window
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC button: make a new random secret (programs need the new one)
 msgid "New secret"
 msgstr "Nova tajna"
@@ -8583,7 +8583,7 @@ msgstr "Nije odabran dan"
 msgid "No day is ticked: the queue will not start"
 msgstr "Nijedan dan nije označen: red čekanja neće početi"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Calm Options → Remote: shown in place of the empty list of paired devices
 msgid "No devices paired yet"
 msgstr ""
@@ -8602,7 +8602,7 @@ msgstr "Nisu pronađene veze za preuzimanje u međumemoriji. Kopirajte tekst sa 
 msgid "No download selected"
 msgstr "Nije odabrano nijedno preuzimanje"
 
-#. text in traypanel.rs
+#. text in the mini mode window in the Calm layout; text in traypanel.rs
 #. the notification-area icon's panel (#1365) when no download is running
 msgid "No downloads are running"
 msgstr "Nema preuzimanja u toku"
@@ -9087,7 +9087,7 @@ msgstr "Nije korišteno: dijelovi datoteke se pišu pored datoteke"
 msgid "Not yet valid"
 msgstr "Još nije važeći"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. column title: Import settings: what to know about a change (a folder not found here)
 msgid "Note"
 msgstr "Napomena"
@@ -9171,7 +9171,7 @@ msgstr "Obavijesti su isključene. Nećete vidjeti kako preuzimanja napreduju, a
 msgid "November"
 msgstr "Novembar"
 
-#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Calm Download File Info, Start: the download starts at once
 #. column title: Import settings: the setting's value now
 msgid "Now"
@@ -9541,7 +9541,7 @@ msgstr "Otvorite magnet veze i .torrent datoteke pomoću Mister Download Manager
 msgid "Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program})."
 msgstr "Otvorite McAfee → Firewall → Settings → Internet Connections for Programs i dodijelite puni pristup programu Mister Download Manager (ili odaberite Add {program})."
 
-#. text in minimode.rs; text in the tray icon's menu; text in traypanel.rs
+#. text in minimode.rs; text in the mini mode window in the Calm layout; text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 msgid "Open Mister Download Manager"
 msgstr "Otvorite Mister Download Manager"
@@ -9551,7 +9551,7 @@ msgstr "Otvorite Mister Download Manager"
 msgid "Open Norton → Security → Advanced Security → Network → Smart Firewall → Program Control, choose Mister Download Manager and set its access to Allow."
 msgstr "Otvorite Norton → Security → Advanced Security → Network → Smart Firewall → Program Control, odaberite Mister Download Manager i postavite pristup na Allow."
 
-#. button in the Refresh download address window
+#. button in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. verb: open the download's web page in the browser
 msgid "Open page"
 msgstr "Otvori stranicu"
@@ -9604,7 +9604,7 @@ msgstr "Otvori sljedeću datoteku kada završi:"
 msgid "Open the page"
 msgstr "Otvori stranicu"
 
-#. text in the Refresh download address window
+#. text in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. instruction in the Refresh download address window while waiting for a fresh link
 msgid "Open the page you downloaded it from and click the download again, or copy the new link."
 msgstr "Otvorite stranicu s koje ste je preuzeli i ponovo kliknite na preuzimanje ili kopirajte novu vezu."
@@ -9656,7 +9656,7 @@ msgstr "Otvorite {name} i dopustite MDM ({program}) u pravilima za aplikacije (i
 msgid "Opens it if it's finished, resumes it if not"
 msgstr "Otvara je ako je završena, nastavlja preuzimanje ako nije"
 
-#. text in the Calm interface's main window; message or event log entry in the main window; text in the tray icon's menu; text in videophone.rs
+#. text in the Calm interface's main window; message or event log entry in the main window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in the tray icon's menu; text in videophone.rs
 #. plural noun: opens the Options window (settings)
 msgid "Options"
 msgstr "Opcije"
@@ -9751,7 +9751,7 @@ msgstr "Adresa stranice"
 msgid "Page or link address"
 msgstr "Adresa stranice ili veze"
 
-#. button in the Options window; text in remote.rs
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in remote.rs
 #. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM
 msgid "Pair"
@@ -9788,7 +9788,7 @@ msgstr "Uparivanje"
 msgid "Paired devices:"
 msgstr "Upareni uređaji:"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: pairing is going on
 #. the trailing ... means it is still going on: keep it
 msgid "Pairing..."
@@ -9875,7 +9875,7 @@ msgstr ""
 msgid "Paste a video page’s address, then look it up"
 msgstr ""
 
-#. button in the Refresh download address window
+#. button in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. verb: check the download link currently on the clipboard
 msgid "Paste link"
 msgstr "Zalijepite vezu"
@@ -10079,7 +10079,7 @@ msgstr "Port"
 msgid "Port {port} is used by another program: choose another."
 msgstr "Port {port} koristi drugi program: odaberite drugi."
 
-#. text in the Options window; text in phoneoptions.rs; text in phonesettings.rs; text in the Add torrent window; text in the Torrent settings window in the Calm layout
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phoneoptions.rs; text in phonesettings.rs; text in the Add torrent window; text in the Torrent settings window in the Calm layout
 #. Options → Remote: label before the port number box
 #. Torrent settings: the port to listen on (empty: any)
 msgid "Port:"
@@ -10186,7 +10186,7 @@ msgstr "Profil (opcionalno):"
 msgid "Programs"
 msgstr "Programi"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
 msgid "Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below."
 msgstr "Programi napravljeni za aria2 (AriaNg, dodaci preglednika koji šalju preuzimanja u aria2, skripte) mogu slati svoja preuzimanja u MDM. Dajte im adresu i tajnu ispod."
@@ -10204,7 +10204,7 @@ msgstr "Svojstva"
 msgid "Properties of the selected download"
 msgstr "Svojstva odabranog preuzimanja"
 
-#. button in the Refresh download address window
+#. button in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. verb: open the download's File Properties window to enter the address by hand
 #. the trailing ... means it opens a window: keep it
 msgid "Properties..."
@@ -10569,7 +10569,7 @@ msgstr "Zapamti postavke ograničenja brzine za ovu datoteku"
 msgid "Remember this path for \"{category}\" category"
 msgstr "Zapamti ovu putanju za kategoriju „{category}”"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Calm Options: page name (the classic dialog's Remote tab)
 #. tab title: control MDM from a phone or another computer on the local network
 msgid "Remote"
@@ -10590,7 +10590,7 @@ msgstr "Adresa za daljinsko upravljanje"
 msgid "Remote control port"
 msgstr "Port za daljinsko upravljanje"
 
-#. text in the Options window; text in a dialog box; button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
+#. text in the Options window; text in a dialog box; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
 #. verb: remove the item
 #. remote control page (on a phone): button: remove a download from the list
 #. RSS feeds window: unsubscribe from the selected feed
@@ -11154,7 +11154,7 @@ msgstr ""
 msgid "Second file:"
 msgstr "Druga datoteka:"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
 msgid "Secret:"
 msgstr "Tajna:"
@@ -11194,7 +11194,7 @@ msgstr ""
 msgid "Select a download to see its picture and details here."
 msgstr "Odaberite preuzimanje da biste ovdje vidjeli njegovu sliku i detalje."
 
-#. text in grabberphone.rs; button in the Options window; text in phone.rs; text in phonefiletree.rs; text in phonesel.rs; text in phonesettings.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in playlistphone.rs; text in the Add torrent window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in grabberphone.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonefiletree.rs; text in phonesel.rs; text in phonesettings.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in playlistphone.rs; text in the Add torrent window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button in Download video for a playlist: tick every video
 msgid "Select all"
 msgstr "Odaberite sve"
@@ -11207,7 +11207,7 @@ msgstr "Odaberi sva preuzimanja"
 msgid "Select every download up to this one"
 msgstr "Odaberi svako preuzimanje do ovog"
 
-#. button in the Options window; text in phonefiletree.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in the Add torrent window in the Calm layout
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonefiletree.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in the Add torrent window in the Calm layout
 #. button in Download video for a playlist: untick every video
 msgid "Select none"
 msgstr "Poništi odabir"
@@ -11263,7 +11263,7 @@ msgstr "Automatskim slanjem šalju se mjesto u kodu programa MDM na kojem se ovo
 msgid "Send crash reports automatically"
 msgstr "Automatsko slanje izvještaja o rušenju"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: what the window does; "Remote" and "Pair a device" are MDM's page and button on the other device
 msgid "Send downloads to a phone or another computer with MDM on this network. On it, turn on Remote and click Pair a device, then type its code here."
 msgstr "Šaljite preuzimanja na telefon ili drugi računar sa MDM-om na ovoj mreži. Na njemu uključite Daljinsko upravljanje i kliknite Uparite uređaj, a zatim ovdje unesite njegov kôd."
@@ -11293,7 +11293,7 @@ msgstr "Pošaljite na"
 msgid "Send to device"
 msgstr "Pošaljite na uređaj"
 
-#. window title in the Options window
+#. window title in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; window title in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. window title: Options → Remote → Send to devices...
 msgid "Send to devices"
 msgstr "Pošaljite na uređaje"
@@ -11396,7 +11396,7 @@ msgstr "Postavljeno za direktno preuzimanje, ne putem debrid naloga"
 msgid "Set to download through the debrid account"
 msgstr "Postavljeno za preuzimanje putem debrid naloga"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. column title: Import settings: the setting's name
 msgid "Setting"
 msgstr "Postavka"
@@ -13998,7 +13998,7 @@ msgstr "Ove postavke su već iste ovdje."
 msgid "These settings are unavailable when \"Show download complete dialog\" is turned on"
 msgstr "Ove postavke nisu dostupne kada je uključena opcija „Prikaži dijalog o završetku preuzimanja”"
 
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonesettings.rs
 #. Import settings: the settings were exported by a newer version of MDM
 msgid "They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated."
 msgstr "Potiču iz novije verzije aplikacije Mister Download Manager: ono što ova verzija ne prepoznaje sačuvano je za slučaj ažuriranja."
@@ -15637,7 +15637,7 @@ msgstr "Čekanje"
 msgid "Waiting for a new address from the browser"
 msgstr "Čeka se nova adresa iz preglednika"
 
-#. text in the Refresh download address window
+#. text in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. status in the Refresh download address window while listening for a link
 #. the trailing ... means it is still going on: keep it
 msgid "Waiting for a new address from the browser or clipboard..."

@@ -234,7 +234,7 @@ msgid_plural "This also moves {n} finished files to the Trash."
 msgstr[0] ""
 msgstr[1] ""
 
-#. count in the Options window; count in phonesettings.rs
+#. count in the Options window; count in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; count in phonesettings.rs
 #. Import settings: above the list of changes; {n} is how many settings Apply changes
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
@@ -1160,7 +1160,7 @@ msgstr "წესი ამატებს ახალ სტატიებს
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
 msgstr "წესი ადგენს კავშირებს, User-Agent-ს, სათაურებს ან პროქსის ერთი საიტისთვის."
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
 #. {n} = a number (keep the braces as they are)
 msgid "A secret needs at least {n} characters and no spaces: the one before stays."
@@ -1171,7 +1171,7 @@ msgstr "საიდუმლო კოდი უნდა შეიცავდ
 msgid "a server on this computer sent the download elsewhere, which would not go through {adapter}"
 msgstr "ამ კომპიუტერზე არსებულმა სერვერმა ჩამოტვირთვა სხვაგან გაგზავნა, რაც {adapter}-ის გავლით არ მოხდებოდა"
 
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonesettings.rs
 #. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
 msgid "A setting that runs a program is not ticked: tick it only if you trust where the file comes from."
 msgstr "პროგრამის გამშვები პარამეტრი მონიშნული არ არის: მონიშნეთ მხოლოდ იმ შემთხვევაში, თუ ენდობით ფაილის წარმომავლობას."
@@ -1658,7 +1658,7 @@ msgstr "დამატებულია. MDM კითხულობს ტ�
 msgid "Added:"
 msgstr "დამატებულია:"
 
-#. text in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a dialog box; label in the Options window; text in phoneoptions.rs; text in a download's progress window
+#. text in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a dialog box; label in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phoneoptions.rs; text in a download's progress window
 #. noun: the web address (URL)
 #. column title: a paired device's network address
 #. column title: the web address (URL)
@@ -1680,7 +1680,7 @@ msgstr "მისამართი ან მაგნიტური ბმუ
 msgid "Address typed"
 msgstr "აკრეფილი მისამართი"
 
-#. text in the Options window; text in preview.rs; text in a download's Properties window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in preview.rs; text in a download's Properties window
 #. Options → Remote → aria2 RPC: label before the address programs are given
 #. Options → DNS over HTTPS: label before the server's https:// address
 msgid "Address:"
@@ -1942,7 +1942,7 @@ msgstr "ასევე დაურთეთ ავარიის მონა
 msgid "Also delete the file from disk"
 msgstr "ასევე წაშალეთ ფაილი დისკიდან"
 
-#. text in the Options window; text in settingsnames.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "ასევე ლოკალური ქსელიდან (დისტანციურის „მოსმენა ჩართულია“)"
@@ -2076,7 +2076,7 @@ msgstr "სხვა რიგს აქვს ეს სახელი"
 msgid "Another rule is for this site already: change that one"
 msgstr "ამ საიტისთვის უკვე არსებობს სხვა წესი: შეცვალეთ ის"
 
-#. checkbox in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box (off by default)
 msgid "Answer aria2 RPC calls"
 msgstr "aria2 RPC ზარებზე პასუხი"
@@ -2121,7 +2121,7 @@ msgstr "ნებისმიერი ზომა"
 msgid "Appearance"
 msgstr ""
 
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonesettings.rs
 #. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
 #. {n} = a number (keep the braces as they are)
 msgid "Apply {n} of {total}"
@@ -2176,7 +2176,7 @@ msgstr "დარწმუნებული ხართ, რომ გსუ�
 msgid "Argentina"
 msgstr "არგენტინა"
 
-#. window title in the Options window
+#. window title in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; window title in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 msgid "aria2 RPC"
 msgstr "aria2 RPC სერვერი"
@@ -2700,7 +2700,7 @@ msgstr "ვერ განახლდება: შეჩერება თ�
 msgid "Canada"
 msgstr "კანადა"
 
-#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 msgid "Cancel"
@@ -2867,12 +2867,12 @@ msgstr "ამ კატეგორიის საქაღალდის შ
 msgid "Change..."
 msgstr "შეცვლა..."
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Import settings: what a screen reader calls the list of changes
 msgid "Changes"
 msgstr "ცვლილებები"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 msgid "Changes to check first"
 msgstr "ცვლილებები, რომლებიც პირველ რიგში უნდა შემოწმდეს"
@@ -3030,7 +3030,7 @@ msgstr "მისამართის შემოწმება gallery-dl-�
 msgid "Checking the file..."
 msgstr "ფაილი მოწმდება..."
 
-#. text in the Refresh download address window
+#. text in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. status in the Refresh download address window while checking a caught link; {host} = the server name
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 #. the trailing ... means it is still going on: keep it
@@ -3270,7 +3270,7 @@ msgstr "ბუფერი"
 msgid "Clock:"
 msgstr "საათი:"
 
-#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3322,7 +3322,7 @@ msgstr "კოკოსის (კილინგის) კუნძულე�
 msgid "Code"
 msgstr "კოდი"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Pair a device: label before the 8-digit code
 msgid "Code:"
 msgstr "კოდი:"
@@ -3590,7 +3590,7 @@ msgstr "მაგნიტური ბმულის კოპირება"
 msgid "Copy report"
 msgstr "ანგარიშის კოპირება"
 
-#. button in the Options window
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC button: copy the secret
 msgid "Copy secret"
 msgstr "საიდუმლო კოდის კოპირება"
@@ -3984,12 +3984,12 @@ msgstr "აღწერა:"
 msgid "Desktop site"
 msgstr "დესკტოპის საიტი"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. column title: a paired phone's or computer's name
 msgid "Device"
 msgstr "მოწყობილობა"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: label above the list of devices this MDM sends to
 msgid "Devices this MDM sends to:"
 msgstr "მოწყობილობები, რომლებსაც ეს MDM უგზავნის:"
@@ -4121,7 +4121,7 @@ msgstr "არ გამოჩნდეს"
 msgid "Don't show pop-ups while a full-screen app or presentation is running"
 msgstr "არ აჩვენო ამომხტარი ფანჯრები სრულეკრანიანი აპლიკაციის ან პრეზენტაციის გაშვებისას"
 
-#. checkbox in a dialog box; text in a dialog box
+#. checkbox in a dialog box; text in a dialog box; text in a notice in the Calm layout (Saved to another folder, Helpers' folder, Portable copy)
 msgid "Don't show this again"
 msgstr "აღარ აჩვენო"
 
@@ -4837,7 +4837,7 @@ msgstr "მოვლენა"
 msgid "Every"
 msgstr ""
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC, at the bottom: what programs can and can't do
 msgid "Every call needs the secret. Programs can add, pause and remove downloads and see the list; they never run anything on this computer."
 msgstr "ყველა ზარს სჭირდება საიდუმლო კოდი. პროგრამებს შეუძლიათ ჩამოტვირთვების დამატება, შეჩერება და წაშლა, ასევე სიის ნახვა; ისინი არასოდეს არაფერს არ გაუშვებენ ამ კომპიუტერზე."
@@ -5494,7 +5494,7 @@ msgstr "დაივიწყოთ ეს მოწყობილობა? �
 msgid "Forward"
 msgstr "წინ"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
 msgid "Found on this network:"
 msgstr "ნაპოვნია ამ ქსელში:"
@@ -5580,7 +5580,7 @@ msgstr "1-დან 65535-მდე; ნებისმიერი თავი
 msgid "From a file"
 msgstr ""
 
-#. option (radio button) in the Options window
+#. text in the Options window; option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the file named in the box after it
 msgid "From a file:"
 msgstr ""
@@ -6174,7 +6174,7 @@ msgstr ""
 msgid "Import from a file..."
 msgstr "ფაილიდან იმპორტი..."
 
-#. text in the Options window; text in settingsio.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; window title in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in settingsio.rs
 #. window title: the settings an import would change, shown before they are applied
 msgid "Import settings"
 msgstr "პარამეტრების იმპორტი"
@@ -6969,7 +6969,7 @@ msgstr "ნება მიეცით ტელეფონებსა და
 msgid "Let web pages use aria2 RPC (AriaNg in a browser tab)"
 msgstr "ვებგვერდებისთვის aria2 RPC-ის ნებართვა (AriaNg ბრაუზერის ჩანართში)"
 
-#. checkbox in the Options window
+#. checkbox in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 msgid "Let web pages use it (AriaNg in a browser tab)"
 msgstr "ვებგვერდებისთვის გამოყენების დაშვება (AriaNg ბრაუზერის ჩანართში)"
@@ -7703,7 +7703,7 @@ msgstr "გაზომილია: {speed}. ტორენტები აი
 msgid "medium"
 msgstr "საშუალო"
 
-#. text in the Calm interface's main window; text in minimode.rs; text in phonebrowser.rs
+#. text in the Calm interface's main window; text in minimode.rs; text in the mini mode window in the Calm layout; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 msgid "Menu"
 msgstr "მენიუ"
@@ -8285,7 +8285,7 @@ msgstr "არასდროს შეიცავს: პაროლებს
 msgid "Never show it on these sites:"
 msgstr "არასოდეს აჩვენო ამ საიტებზე:"
 
-#. text in the Options window; button in the Options window
+#. text in the Options window; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. button: create a new item
 #. column title: Import settings: the value the import gives it
 msgid "New"
@@ -8368,7 +8368,7 @@ msgstr ""
 msgid "New rule"
 msgstr "ახალი წესი"
 
-#. button in the Options window
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC button: make a new random secret (programs need the new one)
 msgid "New secret"
 msgstr "ახალი საიდუმლო კოდი"
@@ -8497,7 +8497,7 @@ msgstr "არჩეული დღე არ არის"
 msgid "No day is ticked: the queue will not start"
 msgstr "არცერთი დღე არ არის მონიშნული: რიგი არ დაიწყება"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Calm Options → Remote: shown in place of the empty list of paired devices
 msgid "No devices paired yet"
 msgstr ""
@@ -8516,7 +8516,7 @@ msgstr "ბუფერში ჩამოსატვირთი ბმულ�
 msgid "No download selected"
 msgstr "ჩამოტვირთვა არ არის არჩეული"
 
-#. text in traypanel.rs
+#. text in the mini mode window in the Calm layout; text in traypanel.rs
 #. the notification-area icon's panel (#1365) when no download is running
 msgid "No downloads are running"
 msgstr "ჩამოტვირთვები არ მიმდინარეობს"
@@ -9001,7 +9001,7 @@ msgstr "არ გამოიყენება: ფაილის ნაწ�
 msgid "Not yet valid"
 msgstr "ჯერ არ არის ვალიდური"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. column title: Import settings: what to know about a change (a folder not found here)
 msgid "Note"
 msgstr "შენიშვნა"
@@ -9085,7 +9085,7 @@ msgstr "შეტყობინებები გამორთულია. 
 msgid "November"
 msgstr "ნოემბერი"
 
-#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Calm Download File Info, Start: the download starts at once
 #. column title: Import settings: the setting's value now
 msgid "Now"
@@ -9455,7 +9455,7 @@ msgstr "გახსენით მაგნიტური ბმულებ�
 msgid "Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program})."
 msgstr "გახსენით McAfee → Firewall → Settings → Internet Connections for Programs და მიანიჭეთ Mister Download Manager-ს სრული წვდომა (ან Add {program})."
 
-#. text in minimode.rs; text in the tray icon's menu; text in traypanel.rs
+#. text in minimode.rs; text in the mini mode window in the Calm layout; text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 msgid "Open Mister Download Manager"
 msgstr "გახსენით Mister Download Manager"
@@ -9465,7 +9465,7 @@ msgstr "გახსენით Mister Download Manager"
 msgid "Open Norton → Security → Advanced Security → Network → Smart Firewall → Program Control, choose Mister Download Manager and set its access to Allow."
 msgstr "გახსენით Norton → Security → Advanced Security → Network → Smart Firewall → Program Control, აირჩიეთ Mister Download Manager და წვდომა დააყენეთ მნიშვნელობაზე Allow."
 
-#. button in the Refresh download address window
+#. button in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. verb: open the download's web page in the browser
 msgid "Open page"
 msgstr "გვერდის გახსნა"
@@ -9518,7 +9518,7 @@ msgstr "დასრულების შემდეგ გახსენი�
 msgid "Open the page"
 msgstr "გვერდის გახსნა"
 
-#. text in the Refresh download address window
+#. text in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. instruction in the Refresh download address window while waiting for a fresh link
 msgid "Open the page you downloaded it from and click the download again, or copy the new link."
 msgstr "გახსენით გვერდი, საიდანაც ჩამოტვირთეთ და კვლავ დააჭირეთ ჩამოტვირთვას, ან დააკოპირეთ ახალი ბმული."
@@ -9570,7 +9570,7 @@ msgstr "გახსენით {name} და დაუშვით MDM ({progr
 msgid "Opens it if it's finished, resumes it if not"
 msgstr "ხსნის, თუ დასრულებულია, აგრძელებს, თუ არა"
 
-#. text in the Calm interface's main window; message or event log entry in the main window; text in the tray icon's menu; text in videophone.rs
+#. text in the Calm interface's main window; message or event log entry in the main window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in the tray icon's menu; text in videophone.rs
 #. plural noun: opens the Options window (settings)
 msgid "Options"
 msgstr "პარამეტრები"
@@ -9665,7 +9665,7 @@ msgstr "გვერდის მისამართი"
 msgid "Page or link address"
 msgstr "გვერდის ან ბმულის მისამართი"
 
-#. button in the Options window; text in remote.rs
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in remote.rs
 #. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM
 msgid "Pair"
@@ -9702,7 +9702,7 @@ msgstr "დაწყვილებულია"
 msgid "Paired devices:"
 msgstr "დაწყვილებული მოწყობილობები:"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: pairing is going on
 #. the trailing ... means it is still going on: keep it
 msgid "Pairing..."
@@ -9789,7 +9789,7 @@ msgstr ""
 msgid "Paste a video page’s address, then look it up"
 msgstr ""
 
-#. button in the Refresh download address window
+#. button in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. verb: check the download link currently on the clipboard
 msgid "Paste link"
 msgstr "ბმულის ჩასმა"
@@ -9993,7 +9993,7 @@ msgstr "პორტი"
 msgid "Port {port} is used by another program: choose another."
 msgstr "პორტი {port} გამოიყენება სხვა პროგრამის მიერ: აირჩიეთ სხვა."
 
-#. text in the Options window; text in phoneoptions.rs; text in phonesettings.rs; text in the Add torrent window; text in the Torrent settings window in the Calm layout
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phoneoptions.rs; text in phonesettings.rs; text in the Add torrent window; text in the Torrent settings window in the Calm layout
 #. Options → Remote: label before the port number box
 #. Torrent settings: the port to listen on (empty: any)
 msgid "Port:"
@@ -10100,7 +10100,7 @@ msgstr "პროფილი (არასავალდებულო):"
 msgid "Programs"
 msgstr "პროგრამები"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
 msgid "Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below."
 msgstr "aria2-ისთვის შექმნილ პროგრამებს (AriaNg, ბრაუზერის დამატებები, რომლებიც აგზავნიან ჩამოტვირთვებს aria2-ზე, სკრიპტები) შეუძლიათ თავიანთი ჩამოტვირთვები MDM-ში გაგზავნონ. მიეცით მათ ქვემოთ მოცემული მისამართი და საიდუმლო კოდი."
@@ -10118,7 +10118,7 @@ msgstr "თვისებები"
 msgid "Properties of the selected download"
 msgstr "არჩეული ჩამოტვირთვის თვისებები"
 
-#. button in the Refresh download address window
+#. button in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. verb: open the download's File Properties window to enter the address by hand
 #. the trailing ... means it opens a window: keep it
 msgid "Properties..."
@@ -10483,7 +10483,7 @@ msgstr "დაიმახსოვრე სიჩქარის შემზ�
 msgid "Remember this path for \"{category}\" category"
 msgstr "დაიმახსოვრე ეს გზა „{category}“ კატეგორიისთვის"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Calm Options: page name (the classic dialog's Remote tab)
 #. tab title: control MDM from a phone or another computer on the local network
 msgid "Remote"
@@ -10504,7 +10504,7 @@ msgstr "დისტანციური მართვის მისამ�
 msgid "Remote control port"
 msgstr "დისტანციური მართვის პორტი"
 
-#. text in the Options window; text in a dialog box; button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
+#. text in the Options window; text in a dialog box; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
 #. verb: remove the item
 #. remote control page (on a phone): button: remove a download from the list
 #. RSS feeds window: unsubscribe from the selected feed
@@ -11068,7 +11068,7 @@ msgstr ""
 msgid "Second file:"
 msgstr "მეორე ფაილი:"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
 msgid "Secret:"
 msgstr "საიდუმლო კოდი:"
@@ -11108,7 +11108,7 @@ msgstr ""
 msgid "Select a download to see its picture and details here."
 msgstr "აირჩიეთ ჩამოტვირთვა, რომ ნახოთ მისი სურათი და დეტალები აქ."
 
-#. text in grabberphone.rs; button in the Options window; text in phone.rs; text in phonefiletree.rs; text in phonesel.rs; text in phonesettings.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in playlistphone.rs; text in the Add torrent window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in grabberphone.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonefiletree.rs; text in phonesel.rs; text in phonesettings.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in playlistphone.rs; text in the Add torrent window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button in Download video for a playlist: tick every video
 msgid "Select all"
 msgstr "ყველას არჩევა"
@@ -11121,7 +11121,7 @@ msgstr "ყველა ჩამოტვირთვის არჩევა"
 msgid "Select every download up to this one"
 msgstr "ყველა ჩამოტვირთვის არჩევა ამ ჩამოტვირთვამდე"
 
-#. button in the Options window; text in phonefiletree.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in the Add torrent window in the Calm layout
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonefiletree.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in the Add torrent window in the Calm layout
 #. button in Download video for a playlist: untick every video
 msgid "Select none"
 msgstr "არაფრის არჩევა"
@@ -11177,7 +11177,7 @@ msgstr "ავტომატური გაგზავნისას იგ�
 msgid "Send crash reports automatically"
 msgstr "ავარიული შეწყვეტის ანგარიშების ავტომატურად გაგზავნა"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: what the window does; "Remote" and "Pair a device" are MDM's page and button on the other device
 msgid "Send downloads to a phone or another computer with MDM on this network. On it, turn on Remote and click Pair a device, then type its code here."
 msgstr "გაუგზავნეთ ჩამოტვირთვები ტელეფონს ან სხვა კომპიუტერს MDM-ით ამ ქსელში. მასზე ჩართეთ „დისტანციური“ და დააჭირეთ „მოწყობილობის დაწყვილება“, შემდეგ აქ აკრიფეთ მისი კოდი."
@@ -11207,7 +11207,7 @@ msgstr "გაგზავნა"
 msgid "Send to device"
 msgstr "მოწყობილობაზე გაგზავნა"
 
-#. window title in the Options window
+#. window title in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; window title in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. window title: Options → Remote → Send to devices...
 msgid "Send to devices"
 msgstr "მოწყობილობებზე გაგზავნა"
@@ -11310,7 +11310,7 @@ msgstr "დაყენებულია პირდაპირ ჩამო�
 msgid "Set to download through the debrid account"
 msgstr "დაყენებულია debrid ანგარიშის მეშვეობით ჩამოსატვირთად"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. column title: Import settings: the setting's name
 msgid "Setting"
 msgstr "პარამეტრი"
@@ -13912,7 +13912,7 @@ msgstr "ეს პარამეტრები აქ უკვე იგი�
 msgid "These settings are unavailable when \"Show download complete dialog\" is turned on"
 msgstr "ეს პარამეტრები მიუწვდომელია, როდესაც ჩართულია „ჩამოტვირთვის დასრულების დიალოგის ჩვენება“"
 
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonesettings.rs
 #. Import settings: the settings were exported by a newer version of MDM
 msgid "They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated."
 msgstr "ისინი უფრო ახალი Mister Download Manager-დანაა: რაც ამ ვერსიამ არ იცის, შენახულია განახლებისთვის."
@@ -15551,7 +15551,7 @@ msgstr "ლოდინი"
 msgid "Waiting for a new address from the browser"
 msgstr "ველოდები ახალ მისამართს ბრაუზერიდან"
 
-#. text in the Refresh download address window
+#. text in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. status in the Refresh download address window while listening for a link
 #. the trailing ... means it is still going on: keep it
 msgid "Waiting for a new address from the browser or clipboard..."

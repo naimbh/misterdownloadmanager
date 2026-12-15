@@ -210,7 +210,7 @@ msgid "This also moves {n} finished file to the Trash."
 msgid_plural "This also moves {n} finished files to the Trash."
 msgstr[0] ""
 
-#. count in the Options window; count in phonesettings.rs
+#. count in the Options window; count in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; count in phonesettings.rs
 #. Import settings: above the list of changes; {n} is how many settings Apply changes
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
@@ -1074,7 +1074,7 @@ msgstr "ルールは、新しい記事が到着すると、そのタイトルに
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
 msgstr "ルールにより、1 つのサイトに対する接続数、User-Agent、ヘッダー、プロキシを設定します。"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
 #. {n} = a number (keep the braces as they are)
 msgid "A secret needs at least {n} characters and no spaces: the one before stays."
@@ -1085,7 +1085,7 @@ msgstr "シークレットは {n} 文字以上で、スペースを含めるこ�
 msgid "a server on this computer sent the download elsewhere, which would not go through {adapter}"
 msgstr "このコンピューター上のサーバーがダウンロードを別の場所に送信しましたが、{adapter} を経由しない場所です"
 
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonesettings.rs
 #. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
 msgid "A setting that runs a program is not ticked: tick it only if you trust where the file comes from."
 msgstr "プログラムを実行する設定にはチェックが入っていません。ファイルの入手元を信頼できる場合にのみチェックを付けてください。"
@@ -1572,7 +1572,7 @@ msgstr "追加されました。MDM がトレントを読み取っています�
 msgid "Added:"
 msgstr "追加日時:"
 
-#. text in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a dialog box; label in the Options window; text in phoneoptions.rs; text in a download's progress window
+#. text in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in a dialog box; label in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phoneoptions.rs; text in a download's progress window
 #. noun: the web address (URL)
 #. column title: a paired device's network address
 #. column title: the web address (URL)
@@ -1594,7 +1594,7 @@ msgstr "アドレスまたはマグネット リンク"
 msgid "Address typed"
 msgstr "入力されたアドレス"
 
-#. text in the Options window; text in preview.rs; text in a download's Properties window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in preview.rs; text in a download's Properties window
 #. Options → Remote → aria2 RPC: label before the address programs are given
 #. Options → DNS over HTTPS: label before the server's https:// address
 msgid "Address:"
@@ -1856,7 +1856,7 @@ msgstr "クラッシュ データ (.dmp) も添付する: アドレス、Cookie�
 msgid "Also delete the file from disk"
 msgstr "ディスクからファイルも削除する"
 
-#. text in the Options window; text in settingsnames.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "ローカル ネットワークからも (リモートの「リッスン アドレス」)"
@@ -1990,7 +1990,7 @@ msgstr "別のキューにこの名前が使われています"
 msgid "Another rule is for this site already: change that one"
 msgstr "このサイトには既に別のルールがあります: そのルールを変更してください"
 
-#. checkbox in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box (off by default)
 msgid "Answer aria2 RPC calls"
 msgstr "aria2 RPC 呼び出しに応答する"
@@ -2035,7 +2035,7 @@ msgstr "指定なし"
 msgid "Appearance"
 msgstr ""
 
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonesettings.rs
 #. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
 #. {n} = a number (keep the braces as they are)
 msgid "Apply {n} of {total}"
@@ -2090,7 +2090,7 @@ msgstr "Mister Download Manager のダウンロード リストから \"{name}\"
 msgid "Argentina"
 msgstr "アルゼンチン"
 
-#. window title in the Options window
+#. window title in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; window title in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 msgid "aria2 RPC"
 msgstr "aria2 RPC"
@@ -2614,7 +2614,7 @@ msgstr "再開できません: 停止すると最初から開始されます"
 msgid "Canada"
 msgstr "カナダ"
 
-#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 msgid "Cancel"
@@ -2781,12 +2781,12 @@ msgstr "このカテゴリのフォルダーを最後に選択したものに変
 msgid "Change..."
 msgstr "変更..."
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Import settings: what a screen reader calls the list of changes
 msgid "Changes"
 msgstr "変更点"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 msgid "Changes to check first"
 msgstr "最初に確認する変更"
@@ -2944,7 +2944,7 @@ msgstr "gallery-dl でアドレスを確認しています..."
 msgid "Checking the file..."
 msgstr "ファイルをチェックしています..."
 
-#. text in the Refresh download address window
+#. text in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. status in the Refresh download address window while checking a caught link; {host} = the server name
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 #. the trailing ... means it is still going on: keep it
@@ -3184,7 +3184,7 @@ msgstr "クリップボード"
 msgid "Clock:"
 msgstr "時計:"
 
-#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3236,7 +3236,7 @@ msgstr "ココス (キーリング) 諸島"
 msgid "Code"
 msgstr "コード"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Pair a device: label before the 8-digit code
 msgid "Code:"
 msgstr "コード:"
@@ -3504,7 +3504,7 @@ msgstr "マグネット リンクをコピー"
 msgid "Copy report"
 msgstr "レポートをコピー"
 
-#. button in the Options window
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC button: copy the secret
 msgid "Copy secret"
 msgstr "シークレットをコピー"
@@ -3898,12 +3898,12 @@ msgstr "説明:"
 msgid "Desktop site"
 msgstr "デスクトップ サイト"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. column title: a paired phone's or computer's name
 msgid "Device"
 msgstr "デバイス"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: label above the list of devices this MDM sends to
 msgid "Devices this MDM sends to:"
 msgstr "この MDM が送信するデバイス:"
@@ -4035,7 +4035,7 @@ msgstr "表示しない"
 msgid "Don't show pop-ups while a full-screen app or presentation is running"
 msgstr "全画面表示のアプリまたはプレゼンテーションの実行中はポップアップを表示しない"
 
-#. checkbox in a dialog box; text in a dialog box
+#. checkbox in a dialog box; text in a dialog box; text in a notice in the Calm layout (Saved to another folder, Helpers' folder, Portable copy)
 msgid "Don't show this again"
 msgstr "今後、このメッセージを表示しない"
 
@@ -4751,7 +4751,7 @@ msgstr "イベント"
 msgid "Every"
 msgstr ""
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC, at the bottom: what programs can and can't do
 msgid "Every call needs the secret. Programs can add, pause and remove downloads and see the list; they never run anything on this computer."
 msgstr "すべての呼び出しにはシークレットが必要です。プログラムはダウンロードの追加、一時停止、削除、リストの表示を行うことができますが、このコンピューター上で何かを実行することはありません。"
@@ -5408,7 +5408,7 @@ msgstr "このデバイスを登録解除しますか? 再接続するには新�
 msgid "Forward"
 msgstr "進む"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
 msgid "Found on this network:"
 msgstr "このネットワークで見つかった MDM:"
@@ -5494,7 +5494,7 @@ msgstr "1 ～ 65535。空欄の場合は任意の空きポート"
 msgid "From a file"
 msgstr ""
 
-#. option (radio button) in the Options window
+#. text in the Options window; option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the file named in the box after it
 msgid "From a file:"
 msgstr ""
@@ -6088,7 +6088,7 @@ msgstr ""
 msgid "Import from a file..."
 msgstr "ファイルからインポート..."
 
-#. text in the Options window; text in settingsio.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; window title in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in settingsio.rs
 #. window title: the settings an import would change, shown before they are applied
 msgid "Import settings"
 msgstr "設定のインポート"
@@ -6883,7 +6883,7 @@ msgstr "ローカル ネットワーク上の電話とコンピューターに M
 msgid "Let web pages use aria2 RPC (AriaNg in a browser tab)"
 msgstr "Web ページによる aria2 RPC の使用を許可する (ブラウザーのタブ内の AriaNg)"
 
-#. checkbox in the Options window
+#. checkbox in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 msgid "Let web pages use it (AriaNg in a browser tab)"
 msgstr "Web ページからの使用を許可する (ブラウザー タブの AriaNg)"
@@ -7617,7 +7617,7 @@ msgstr "測定値: {speed}。トレントのアップロード上限は {cap} �
 msgid "medium"
 msgstr "中"
 
-#. text in the Calm interface's main window; text in minimode.rs; text in phonebrowser.rs
+#. text in the Calm interface's main window; text in minimode.rs; text in the mini mode window in the Calm layout; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 msgid "Menu"
 msgstr "メニュー"
@@ -8199,7 +8199,7 @@ msgstr "パスワードとサインイン情報 (システムのキーチェー�
 msgid "Never show it on these sites:"
 msgstr "これらのサイトでは表示しない:"
 
-#. text in the Options window; button in the Options window
+#. text in the Options window; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. button: create a new item
 #. column title: Import settings: the value the import gives it
 msgid "New"
@@ -8282,7 +8282,7 @@ msgstr ""
 msgid "New rule"
 msgstr "新しいルール"
 
-#. button in the Options window
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC button: make a new random secret (programs need the new one)
 msgid "New secret"
 msgstr "新しいシークレット"
@@ -8411,7 +8411,7 @@ msgstr "曜日が選択されていません"
 msgid "No day is ticked: the queue will not start"
 msgstr "曜日が選択されていません: キューは開始されません"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Calm Options → Remote: shown in place of the empty list of paired devices
 msgid "No devices paired yet"
 msgstr ""
@@ -8430,7 +8430,7 @@ msgstr "クリップボードにダウンロード リンクが見つかりま�
 msgid "No download selected"
 msgstr "ダウンロードが選択されていません"
 
-#. text in traypanel.rs
+#. text in the mini mode window in the Calm layout; text in traypanel.rs
 #. the notification-area icon's panel (#1365) when no download is running
 msgid "No downloads are running"
 msgstr "ダウンロード中の項目はありません"
@@ -8915,7 +8915,7 @@ msgstr "未使用: ファイルのパーツはファイルと同じフォルダ�
 msgid "Not yet valid"
 msgstr "まだ有効ではありません"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. column title: Import settings: what to know about a change (a folder not found here)
 msgid "Note"
 msgstr "備考"
@@ -8999,7 +8999,7 @@ msgstr "通知がオフになっています。ダウンロードの進行状況
 msgid "November"
 msgstr "11 月"
 
-#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window
+#. text in the New download window (Download File Info, Enter new address) in the Calm layout; text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Calm Download File Info, Start: the download starts at once
 #. column title: Import settings: the setting's value now
 msgid "Now"
@@ -9369,7 +9369,7 @@ msgstr "マグネット リンクと .torrent ファイルを Mister Download Ma
 msgid "Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program})."
 msgstr "マカフィーを開き、［ファイアウォール］→［設定］→［プログラムのインターネット接続］の順に選択して、Mister Download Manager にフル アクセスを許可してください (または {program} を［追加］します)。"
 
-#. text in minimode.rs; text in the tray icon's menu; text in traypanel.rs
+#. text in minimode.rs; text in the mini mode window in the Calm layout; text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 msgid "Open Mister Download Manager"
 msgstr "Mister Download Manager を開く"
@@ -9379,7 +9379,7 @@ msgstr "Mister Download Manager を開く"
 msgid "Open Norton → Security → Advanced Security → Network → Smart Firewall → Program Control, choose Mister Download Manager and set its access to Allow."
 msgstr "ノートンを開き、［セキュリティ］→［高度なセキュリティ］→［ネットワーク］→［スマート ファイアウォール］→［プログラム制御］の順に選択して、Mister Download Manager を指定し、アクセスを［許可］に設定してください。"
 
-#. button in the Refresh download address window
+#. button in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. verb: open the download's web page in the browser
 msgid "Open page"
 msgstr "ページを開く"
@@ -9432,7 +9432,7 @@ msgstr "完了したら次のファイルを開く:"
 msgid "Open the page"
 msgstr "ページを開く"
 
-#. text in the Refresh download address window
+#. text in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. instruction in the Refresh download address window while waiting for a fresh link
 msgid "Open the page you downloaded it from and click the download again, or copy the new link."
 msgstr "ダウンロード元のページを開いて再度ダウンロードをクリックするか、新しいリンクをコピーしてください。"
@@ -9484,7 +9484,7 @@ msgstr "{name} を開き、ファイアウォールのアプリケーション �
 msgid "Opens it if it's finished, resumes it if not"
 msgstr "完了している場合は開き、そうでない場合は再開します"
 
-#. text in the Calm interface's main window; message or event log entry in the main window; text in the tray icon's menu; text in videophone.rs
+#. text in the Calm interface's main window; message or event log entry in the main window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in the tray icon's menu; text in videophone.rs
 #. plural noun: opens the Options window (settings)
 msgid "Options"
 msgstr "オプション"
@@ -9579,7 +9579,7 @@ msgstr "ページ アドレス"
 msgid "Page or link address"
 msgstr "ページまたはリンクのアドレス"
 
-#. button in the Options window; text in remote.rs
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in remote.rs
 #. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM
 msgid "Pair"
@@ -9616,7 +9616,7 @@ msgstr "ペアリング済み"
 msgid "Paired devices:"
 msgstr "ペアリング済みのデバイス:"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: pairing is going on
 #. the trailing ... means it is still going on: keep it
 msgid "Pairing..."
@@ -9703,7 +9703,7 @@ msgstr ""
 msgid "Paste a video page’s address, then look it up"
 msgstr ""
 
-#. button in the Refresh download address window
+#. button in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. verb: check the download link currently on the clipboard
 msgid "Paste link"
 msgstr "リンクを貼り付け"
@@ -9907,7 +9907,7 @@ msgstr "ポート"
 msgid "Port {port} is used by another program: choose another."
 msgstr "ポート {port} は別のプログラムで使用されています。別のポートを選択してください。"
 
-#. text in the Options window; text in phoneoptions.rs; text in phonesettings.rs; text in the Add torrent window; text in the Torrent settings window in the Calm layout
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phoneoptions.rs; text in phonesettings.rs; text in the Add torrent window; text in the Torrent settings window in the Calm layout
 #. Options → Remote: label before the port number box
 #. Torrent settings: the port to listen on (empty: any)
 msgid "Port:"
@@ -10014,7 +10014,7 @@ msgstr "プロファイル (任意):"
 msgid "Programs"
 msgstr "プログラム"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
 msgid "Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below."
 msgstr "aria2 用に作成されたプログラム (AriaNg、aria2 にダウンロードを送信するブラウザー アドオン、スクリプト) は、ダウンロードを MDM に送信できます。以下のアドレスとシークレットをそれらのプログラムに指定してください。"
@@ -10032,7 +10032,7 @@ msgstr "プロパティ"
 msgid "Properties of the selected download"
 msgstr "選択したダウンロードのプロパティ"
 
-#. button in the Refresh download address window
+#. button in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. verb: open the download's File Properties window to enter the address by hand
 #. the trailing ... means it opens a window: keep it
 msgid "Properties..."
@@ -10397,7 +10397,7 @@ msgstr "このファイルのスピード リミッター設定を記憶する"
 msgid "Remember this path for \"{category}\" category"
 msgstr "「{category}」カテゴリにこのパスを記憶する"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Calm Options: page name (the classic dialog's Remote tab)
 #. tab title: control MDM from a phone or another computer on the local network
 msgid "Remote"
@@ -10418,7 +10418,7 @@ msgstr "リモート コントロール アドレス"
 msgid "Remote control port"
 msgstr "リモート コントロール ポート"
 
-#. text in the Options window; text in a dialog box; button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
+#. text in the Options window; text in a dialog box; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
 #. verb: remove the item
 #. remote control page (on a phone): button: remove a download from the list
 #. RSS feeds window: unsubscribe from the selected feed
@@ -10982,7 +10982,7 @@ msgstr ""
 msgid "Second file:"
 msgstr "2 番目のファイル:"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
 msgid "Secret:"
 msgstr "シークレット:"
@@ -11022,7 +11022,7 @@ msgstr ""
 msgid "Select a download to see its picture and details here."
 msgstr "ダウンロードを選択すると、画像と詳細がここに表示されます。"
 
-#. text in grabberphone.rs; button in the Options window; text in phone.rs; text in phonefiletree.rs; text in phonesel.rs; text in phonesettings.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in playlistphone.rs; text in the Add torrent window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in grabberphone.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonefiletree.rs; text in phonesel.rs; text in phonesettings.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in playlistphone.rs; text in the Add torrent window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button in Download video for a playlist: tick every video
 msgid "Select all"
 msgstr "すべて選択"
@@ -11035,7 +11035,7 @@ msgstr "すべてのダウンロードを選択"
 msgid "Select every download up to this one"
 msgstr "これまでのすべてのダウンロードを選択"
 
-#. button in the Options window; text in phonefiletree.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in the Add torrent window in the Calm layout
+#. button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonefiletree.rs; button in playlistdlg.rs; text in the Download video window in the Calm layout (a playlist); text in the Add torrent window in the Calm layout
 #. button in Download video for a playlist: untick every video
 msgid "Select none"
 msgstr "選択解除"
@@ -11091,7 +11091,7 @@ msgstr "［自動送信］では、MDM のコード内で問題が発生した�
 msgid "Send crash reports automatically"
 msgstr "クラッシュ レポートを自動的に送信する"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. Options → Remote → Send to devices: what the window does; "Remote" and "Pair a device" are MDM's page and button on the other device
 msgid "Send downloads to a phone or another computer with MDM on this network. On it, turn on Remote and click Pair a device, then type its code here."
 msgstr "このネットワーク上の MDM を使用して、ダウンロードをスマートフォンまたは別のコンピューターに送信します。そのデバイスで [リモート] をオンにし、[デバイスをペアリング] をクリックしてから、ここにコードを入力します。"
@@ -11121,7 +11121,7 @@ msgstr "送信先"
 msgid "Send to device"
 msgstr "デバイスに送信"
 
-#. window title in the Options window
+#. window title in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; window title in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. window title: Options → Remote → Send to devices...
 msgid "Send to devices"
 msgstr "デバイスに送信"
@@ -11224,7 +11224,7 @@ msgstr "デブリッドアカウントを介さず、直接ダウンロードす
 msgid "Set to download through the debrid account"
 msgstr "デブリッドアカウントを介してダウンロードするように設定されました"
 
-#. text in the Options window
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout
 #. column title: Import settings: the setting's name
 msgid "Setting"
 msgstr "設定項目"
@@ -13826,7 +13826,7 @@ msgstr "これらの設定は既に同じ内容です。"
 msgid "These settings are unavailable when \"Show download complete dialog\" is turned on"
 msgstr "\"ダウンロード完了ダイアログを表示\" がオンの場合、これらの設定は利用できません"
 
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonesettings.rs
 #. Import settings: the settings were exported by a newer version of MDM
 msgid "They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated."
 msgstr "より新しいバージョンの Mister Download Manager からの設定です。このバージョンで未対応の設定は、更新時用に保持されます。"
@@ -15465,7 +15465,7 @@ msgstr "待機中"
 msgid "Waiting for a new address from the browser"
 msgstr "ブラウザーからの新しいアドレスを待機しています"
 
-#. text in the Refresh download address window
+#. text in the Refresh download address window; text in the Refresh download address window in the Calm layout
 #. status in the Refresh download address window while listening for a link
 #. the trailing ... means it is still going on: keep it
 msgid "Waiting for a new address from the browser or clipboard..."
