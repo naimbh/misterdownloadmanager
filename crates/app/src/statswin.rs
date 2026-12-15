@@ -5,6 +5,10 @@
 //! the record (after a question); with the record off (Options → General → Keep download
 //! statistics), the window says so and offers to turn it on.
 
+/// The window in the Calm design (View → Interface → Calm).
+#[path = "statswin_calm.rs"]
+mod calm;
+
 use std::sync::{Arc, Mutex};
 
 use egui::{Pos2, Rect, Ui, pos2};
@@ -120,8 +124,12 @@ impl StatsWindow {
             }
         }
         let asking = self.asking.is_some();
+        if crate::dialogs::calm() {
+            return self.calm_show(ctx, on, asking);
+        }
         // i18n: the Statistics window's title (Downloads → Statistics...)
         let title = crate::i18n::t("Statistics");
+        calm::leave(ctx, title);
         window(
             ctx,
             "statistics",

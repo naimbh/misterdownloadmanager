@@ -12,6 +12,9 @@ use std::time::{Duration, Instant};
 mod calm;
 #[path = "torrentsettings_calm.rs"]
 mod settings_calm;
+/// Banned peers… in the Calm design.
+#[path = "trackerbox_calm.rs"]
+mod trackerbox_calm;
 
 use egui::{Color32, Pos2, Rect, Stroke, Ui, pos2};
 use mdm_torrent::{Lookup, LookupStatus, Meta, Source};
@@ -472,7 +475,7 @@ impl TorrentDialog {
         let Some(box_) = &mut self.excluded_box else {
             return;
         };
-        match box_.show(
+        match box_.show_as_chosen(
             ctx,
             "excluded-names",
             // i18n: Excluded names window title (Add torrent → Excluded names...)
@@ -1686,7 +1689,7 @@ impl TorrentSettings {
         let Some(box_) = &mut self.banned_box else {
             return false;
         };
-        match box_.show(
+        match box_.show_as_chosen(
             ctx,
             "banned-peers",
             // i18n: Banned peers window title
@@ -2362,7 +2365,7 @@ impl TorrentSettings {
     fn own_trackers_box(&mut self, ctx: &egui::Context) {
         self.banned_window(ctx);
         if let Some(box_) = &mut self.own_trackers {
-            match box_.show(
+            match box_.show_as_chosen(
                 ctx,
                 "own-trackers",
                 // i18n: Own trackers window title
@@ -2988,7 +2991,7 @@ impl AddTrackers {
             crate::i18n::t("Trackers to add to {name}, one address a line:"),
             &[("name", &crate::i18n::isolate(&self.name))],
         );
-        self.box_.show(
+        self.box_.show_as_chosen(
             ctx,
             "add-trackers",
             // i18n: Add trackers window title
@@ -3041,7 +3044,7 @@ impl EditTracker {
                 Err(e) => self.box_.error = Some(e),
             }
         }
-        self.box_.show(
+        self.box_.show_as_chosen(
             ctx,
             "edit-tracker",
             // i18n: Edit tracker window title
@@ -3099,7 +3102,7 @@ impl AddPeers {
             crate::i18n::t("Peers to connect to for {name}, one address and port a line:"),
             &[("name", &crate::i18n::isolate(&self.name))],
         );
-        self.box_.show(
+        self.box_.show_as_chosen(
             ctx,
             "add-peers",
             // i18n: Add peers window title

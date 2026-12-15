@@ -1,5 +1,6 @@
 //! A notice with buttons of its own ([`Offer`]: "Saved to another folder", "Helpers' folder",
-//! "Portable copy") in the Calm design (View → Interface → Calm): a folder's tile and the title,
+//! "Portable copy") in the Calm design (View → Interface → Calm): a folder's tile (a warning's
+//! for what the start check found) and the title,
 //! the text, "Don't show this again" when it is offered, and its buttons at the bottom right, the
 //! first one (which Enter presses) in the accent and rightmost. The same answers as the classic
 //! window: `Done(k)` for button `k`, `Closed` for Escape or its ×.
@@ -9,6 +10,16 @@ use egui::Id;
 use super::calm_msg::{self, Ask, Icon, Look, W};
 use super::{Nth, Offer, Outcome};
 use crate::calm_form::medium_w;
+
+/// The header's icon: a warning for what the start check found, a folder for the rest (a file
+/// saved elsewhere, the helpers' folder, a portable copy).
+fn icon(id: &str) -> Icon {
+    if id.starts_with("start-check") {
+        Icon::Warn
+    } else {
+        Icon::Folder
+    }
+}
 
 impl Offer {
     pub(super) fn calm(&mut self, ctx: &egui::Context) -> Outcome<usize> {
@@ -24,7 +35,7 @@ impl Offer {
             self.title,
             None,
             Ask::Question(Nth::FIRST),
-            Icon::Folder,
+            icon(&self.id),
             width,
             |b| {
                 b.text(text);

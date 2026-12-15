@@ -1135,17 +1135,17 @@ msgstr "ένας διακομιστής μεσολάβησης ίσως διαβ
 msgid "A queue downloads its files a few at a time, now or on a schedule. Add a download to one with Download later."
 msgstr "Μια ουρά κατεβάζει τα αρχεία της λίγα κάθε φορά, τώρα ή με προγραμματισμό. Προσθέστε μια λήψη σε αυτήν με την επιλογή Λήψη αργότερα."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, when the user chose to send crash reports automatically: what happens to this report
 msgid "A report was saved. It goes to the developers by itself when you close this window, with your note if you write one. Nothing personal is sent."
 msgstr "Μια αναφορά αποθηκεύτηκε. Θα σταλεί αυτόματα στους προγραμματιστές όταν κλείσετε αυτό το παράθυρο, μαζί με τη σημείωσή σας εάν γράψετε μία. Δεν αποστέλλονται προσωπικά δεδομένα."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, when Send automatically and Send manually are offered: what the report is
 msgid "A report was saved. Sending it to the developers helps them fix this; you can read everything it holds below first."
 msgstr "Μια αναφορά αποθηκεύτηκε. Η αποστολή της στους προγραμματιστές βοηθά στην επίλυση αυτού του προβλήματος. Μπορείτε πρώτα να διαβάσετε όλα τα περιεχόμενά της παρακάτω."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: what the report is and what Send does
 msgid "A report was saved. Sending it to the developers on GitHub helps them fix this; you can read everything it holds below first. Nothing is sent by itself: Send opens the report form in your browser, filled in, for you to check and submit."
 msgstr "Αποθηκεύτηκε μια αναφορά. Η αποστολή της στους προγραμματιστές στο GitHub τους βοηθά να διορθώσουν το πρόβλημα. Μπορείτε να διαβάσετε όλα όσα περιέχει παρακάτω. Τίποτα δεν αποστέλλεται αυτόματα: η «Αποστολή» ανοίγει τη συμπληρωμένη φόρμα αναφοράς στο πρόγραμμα περιήγησής σας, για να την ελέγξετε και να την υποβάλετε."
@@ -1603,14 +1603,6 @@ msgstr ""
 msgid "Add {n} downloads to the list? Each video gets its own row."
 msgstr "Να προστεθούν {n} λήψεις στη λίστα; Κάθε βίντεο θα έχει τη δική του γραμμή."
 
-#. text in the Add torrent window
-msgid "add-peers"
-msgstr ""
-
-#. text in the Add torrent window
-msgid "add-trackers"
-msgstr ""
-
 #. text in the Options window; button in the Options window
 #. button: add a debrid service account (opens the sign-in)
 #. the trailing ... means it opens a window: keep it
@@ -1933,7 +1925,7 @@ msgstr "Υπάρχει ήδη στη λίστα σας"
 msgid "Already reported as issue #{number}: {title}"
 msgstr "Έχει ήδη αναφερθεί ως ζήτημα #{number}: {title}"
 
-#. checkbox in crashui.rs
+#. checkbox in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: checkbox; the .dmp file holds what MDM had in memory
 msgid "Also attach the crash data (.dmp): it may hold addresses, cookies and passwords"
 msgstr "Επισύναψη επίσης των δεδομένων σφάλματος (.dmp): ενδέχεται να περιέχουν διευθύνσεις, cookies και κωδικούς πρόσβασης"
@@ -2332,7 +2324,7 @@ msgstr "Αυτόματη έναρξη λήψης των ακόλουθων τύ�
 msgid "Automation API"
 msgstr "API αυτοματισμού"
 
-#. text in a download's Properties window; text in statswin.rs
+#. text in a download's Properties window; text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the column of a site's average speed
 msgid "Average speed"
 msgstr ""
@@ -2343,7 +2335,7 @@ msgstr ""
 msgid "Average speed  {rate}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the data over the time spent downloading
 msgid "Average speed:"
 msgstr ""
@@ -2400,10 +2392,6 @@ msgstr ""
 #. event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
 #. {error} = an error message (keep the braces as they are)
 msgid "Banned, but a torrent couldn't let the peer go: {error}"
-msgstr ""
-
-#. text in the Add torrent window
-msgid "banned-peers"
 msgstr ""
 
 #. text in countries.rs
@@ -2622,7 +2610,7 @@ msgstr "Μπουρκίνα Φάσο"
 msgid "Burundi"
 msgstr "Μπουρούντι"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the day with the most data finished
 msgid "Busiest day:"
 msgstr ""
@@ -2641,12 +2629,12 @@ msgstr "Μέγεθος κουμπιού:"
 msgid "by batch download"
 msgstr "με μαζική λήψη"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
 msgid "By category"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
 msgid "By kind"
 msgstr ""
@@ -2700,7 +2688,7 @@ msgstr "δεν είναι δυνατή η συνέχιση: μια διακοπ�
 msgid "Canada"
 msgstr "Καναδάς"
 
-#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names); button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 msgid "Cancel"
@@ -3270,7 +3258,7 @@ msgstr "Πρόχειρο"
 msgid "Clock:"
 msgstr "Ρολόι:"
 
-#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; text in the crash report window in the Calm layout; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; text in the Statistics window in the Calm layout; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3585,7 +3573,7 @@ msgstr "Αντιγραφή συνδέσμου"
 msgid "Copy magnet link"
 msgstr "Αντιγραφή συνδέσμου magnet"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window button: copy the report's text
 msgid "Copy report"
 msgstr "Αντιγραφή αναφοράς"
@@ -3784,17 +3772,17 @@ msgstr "Σκούρο"
 msgid "Dark Mode support"
 msgstr "Υποστήριξη σκούρου θέματος"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the data in the downloads finished in the period
 msgid "Data downloaded:"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the chart's title: data finished each day
 msgid "Data per day"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the chart's title: data finished each month
 msgid "Data per month"
 msgstr ""
@@ -4679,10 +4667,6 @@ msgstr "Επεξεργασία κανόνα ιστότοπου"
 msgid "Edit tracker"
 msgstr ""
 
-#. text in the Add torrent window
-msgid "edit-tracker"
-msgstr ""
-
 #. text in the Options window; button in the Options window
 #. verb: edit the item
 #. the trailing ... means it opens a window: keep it
@@ -4901,10 +4885,6 @@ msgstr ""
 msgid "Excluded names..."
 msgstr ""
 
-#. text in the Add torrent window
-msgid "excluded-names"
-msgstr ""
-
 #. text in the tray icon's menu
 #. verb: quit the app
 msgid "Exit"
@@ -5051,7 +5031,7 @@ msgstr "Εξαγωγή..."
 msgid "Failed"
 msgstr "Αποτυχημένες"
 
-#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in a dialog box; text in statswin.rs
+#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in a dialog box; text in statswin.rs; text in the Statistics window in the Calm layout
 #. label over the list of the downloads of the group that failed
 #. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
@@ -5087,7 +5067,7 @@ msgstr "Γρήγορες λήψεις που συνεχίζονται, από ο
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "Γρήγορα: οι ροές αντιγράφονται όπως είναι, οπότε το τμήμα μπορεί να ξεκινήσει λίγο πριν από το Από"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the highest average speed of one download
 msgid "Fastest download:"
 msgstr ""
@@ -5226,7 +5206,7 @@ msgstr "Αρχεία που υπάρχουν ήδη"
 msgid "Files at most"
 msgstr "Αρχεία το πολύ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: how many downloads finished in the period
 msgid "Files finished:"
 msgstr ""
@@ -5340,7 +5320,7 @@ msgstr "Τα ολοκληρωμένα αρχεία παραμένουν· τα �
 msgid "Finished its part"
 msgstr ""
 
-#. text in preview.rs; text in statswin.rs
+#. text in preview.rs; text in statswin.rs; text in the Statistics window in the Calm layout
 #. label in the preview pane: when the download finished
 #. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
@@ -5363,7 +5343,7 @@ msgstr "Ολοκλήρωση…"
 msgid "Finland"
 msgstr "Φινλανδία"
 
-#. text in netcheck.rs
+#. text in netcheck.rs; text in the Why MDM can't connect window in the Calm layout
 #. the network notice's button (#2545): opens Windows' "Allow an app through Windows Firewall" page
 msgid "Firewall settings"
 msgstr "Ρυθμίσεις τείχους προστασίας"
@@ -6783,7 +6763,7 @@ msgstr "Διατήρηση του αρχείου στη λίστα, συνέχι
 msgid "Kenya"
 msgstr "Κένυα"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
 msgid "Kept on this computer only."
 msgstr ""
@@ -6863,7 +6843,7 @@ msgstr "Λάος"
 msgid "larger than a feed can be"
 msgstr "μεγαλύτερο από το μέγεθος που μπορεί να διαβάσει μια ροή"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the largest file finished
 msgid "Largest file:"
 msgstr ""
@@ -7850,7 +7830,7 @@ msgstr "Το Mister Download Manager έκλεισε απροσδόκητα τη�
 msgid "Mister Download Manager Configuration"
 msgstr "Διαμόρφωση Mister Download Manager"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 msgid "Mister Download Manager crash report"
 msgstr "Αναφορά σφάλματος Mister Download Manager"
 
@@ -8009,7 +7989,7 @@ msgstr "Περισσότερες ποιότητες και μορφές"
 msgid "Morocco"
 msgstr "Μαρόκο"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 msgid "Most common failure reasons"
 msgstr ""
 
@@ -8023,7 +8003,7 @@ msgstr "Πιο συμβατό (H.264 + AAC)"
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "Πιο συμβατό (H.264 + AAC) · {height}"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 msgid "Most: {size}"
@@ -8779,8 +8759,9 @@ msgstr "Καθόλου σε αυτήν τη σελίδα"
 msgid "None ticked: every feed."
 msgstr "Κανένα επιλεγμένο: κάθε ροή."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: no speed to show (nothing timed in the period)
+#. Statistics window: an empty list
 msgid "None yet"
 msgstr ""
 
@@ -9057,7 +9038,7 @@ msgstr "Τίποτα δεν γίνεται λήψη"
 msgid "Nothing matches"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: nothing recorded in the period
 msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
 msgstr ""
@@ -9187,7 +9168,7 @@ msgstr "Εκτός σύνδεσης"
 msgid "Offline ({status})"
 msgstr "Εκτός σύνδεσης ({status})"
 
-#. button in the Batch download window; text in the Batch download window in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in the Torrent settings window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in the Batch download window in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in moved.rs; text in the Why MDM can't connect window in the Calm layout; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names); text in zipphone.rs; text in zippreview.rs
 #. the phone's browser: OK
 msgid "OK"
 msgstr "ΟΚ"
@@ -9402,7 +9383,7 @@ msgstr "Ανοίξτε το Bitdefender → Protection → Firewall → Settings
 msgid "Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK."
 msgstr "Ανοίξτε το ESET και πατήστε F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, και έπειτα OK."
 
-#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Download complete window in the Calm layout; text in crashui.rs; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
+#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Download complete window in the Calm layout; text in crashui.rs; text in the crash report window in the Calm layout; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
 #. button that opens the torrent's containing folder in the file manager
@@ -9641,10 +9622,6 @@ msgstr "Δικοί σας ιχνηλάτες"
 #. the trailing ... means it opens a window: keep it
 msgid "Own trackers..."
 msgstr "Δικοί σας ιχνηλάτες..."
-
-#. text in the Add torrent window
-msgid "own-trackers"
-msgstr ""
 
 #. text in the Link grabber window; text in grabberphone.rs
 #. Link grabber: the box that edits the selected package
@@ -9910,7 +9887,7 @@ msgstr ""
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "Βρέθηκαν ομότιμοι, αλλά κανένας δεν απάντησε ακόμη. Ένα τείχος προστασίας ή ένα VPN ενδέχεται να μπλοκάρει τις συνδέσεις."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: label before the period picker
 msgid "Period:"
 msgstr ""
@@ -10316,7 +10293,7 @@ msgstr ""
 msgid "Read on this computer only, and sent only to the video's site."
 msgstr "Ανάγνωση μόνο σε αυτόν τον υπολογιστή και αποστολή μόνο στον ιστότοπο του βίντεο."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: shown while the crash dump is being read
 msgid "Reading the crash data…"
 msgstr "Ανάγνωση των δεδομένων σφάλματος…"
@@ -10326,7 +10303,7 @@ msgstr "Ανάγνωση των δεδομένων σφάλματος…"
 msgid "Reading the file list..."
 msgstr "Ανάγνωση της λίστας αρχείων..."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: while the record is being read
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the statistics..."
@@ -10404,7 +10381,7 @@ msgstr "Ο επανέλεγχος απέτυχε: {error}"
 msgid "Recording..."
 msgstr "Γίνεται εγγραφή..."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
 msgid "Records"
 msgstr ""
@@ -10454,7 +10431,7 @@ msgstr "Περιοχικές ρυθμίσεις"
 msgid "Regular expressions"
 msgstr "Κανονικές εκφράσεις"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
 msgid "Reliability"
 msgstr ""
@@ -10581,7 +10558,7 @@ msgstr "Να καταργηθεί το {name} από τη λίστα;"
 msgid "Removed \"{name}\""
 msgstr "Το «{name}» αφαιρέθηκε"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability: downloads removed from the list before they finished, in the period
 msgid "Removed before finishing:"
 msgstr ""
@@ -10672,7 +10649,7 @@ msgstr "Επαναφορά"
 msgid "Reset statistics"
 msgstr ""
 
-#. text in statswin.rs; button in statswin.rs
+#. text in statswin.rs; button in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a button: deletes the statistics record, after a question
 #. the trailing ... means it opens a window: keep it
 msgid "Reset statistics..."
@@ -11162,12 +11139,12 @@ msgstr "Επιλογή αυτών"
 msgid "Selected: {files}, {size}"
 msgstr "Επιλεγμένα: {files}, {size}"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window button: send this report to the developers now, and every report after it by itself (changed in Options → General)
 msgid "Send automatically"
 msgstr "Αυτόματη αποστολή"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, under the note box, when Send automatically is offered: what an automatic report holds
 msgid "Send automatically sends where in MDM's code this happened and which MDM and system it ran on, and your note privately. Nothing personal."
 msgstr "Η αυτόματη αποστολή στέλνει το σημείο στον κώδικα του MDM όπου συνέβη αυτό, την έκδοση του MDM και το σύστημα όπου εκτελούνταν, καθώς και τη σημείωσή σας με απόρρητο τρόπο. Κανένα προσωπικό στοιχείο."
@@ -11240,6 +11217,7 @@ msgid "Sent"
 msgstr "Στάλθηκαν"
 
 #. text in crashui.rs
+#. crash report window: the automatic report reached the developers (not filed as a public issue, or no number given)
 msgid "Sent: the developers have it. Thank you."
 msgstr "Απεστάλη: οι προγραμματιστές την έλαβαν. Ευχαριστούμε."
 
@@ -12277,12 +12255,12 @@ msgstr ""
 msgid "State"
 msgstr "Κατάσταση"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. the Statistics window's title (Downloads → Statistics...)
 msgid "Statistics"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
 msgid "Statistics are off: new downloads aren't counted."
 msgstr ""
@@ -12539,7 +12517,7 @@ msgstr ""
 msgid "Sudan"
 msgstr "Σουδάν"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with the totals and the chart of data per day
 msgid "Summary"
 msgstr ""
@@ -13056,6 +13034,7 @@ msgid "The destination keeps changing. Stop changes to its files and try startin
 msgstr "Ο προορισμός αλλάζει συνεχώς. Διακόψτε τις αλλαγές στα αρχεία του και δοκιμάστε να ξεκινήσετε ξανά το torrent."
 
 #. text in crashui.rs
+#. crash report window: the automatic report couldn't be sent now (offline, server busy); it is tried again later
 msgid "The developers' server couldn't be reached: the report waits, and is sent at a later start."
 msgstr "Δεν ήταν δυνατή η επικοινωνία με τον διακομιστή των προγραμματιστών: η αναφορά βρίσκεται σε αναμονή και θα σταλεί σε επόμενη εκκίνηση."
 
@@ -13428,7 +13407,7 @@ msgstr "η έκδοση δεν έχει {what}"
 msgid "the release's checksum list is not signed by its publisher's key"
 msgstr "η λίστα αθροισμάτων ελέγχου της έκδοσης δεν είναι υπογεγραμμένη από το κλειδί του εκδότη της"
 
-#. text in crashui.rs; text in phonesystem.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout; text in phonesystem.rs
 #. crash report window: label above the report's text
 #. the phone's crash report: the section of the report itself
 msgid "The report"
@@ -13689,19 +13668,19 @@ msgstr "το πιστοποιητικό ασφαλείας της τοποθεσ
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "το πιστοποιητικό ασφαλείας της τοποθεσίας ανακλήθηκε από τον εκδότη του, οπότε το MDM δεν θα το εμπιστευτεί"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the record couldn't be read; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The statistics couldn't be read: {error}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The statistics couldn't be reset: {error}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot after Reset statistics...: the record was emptied
 msgid "The statistics were reset."
 msgstr ""
@@ -14229,6 +14208,7 @@ msgid "This report couldn't be sent automatically: Send on GitHub sends it from 
 msgstr "Δεν ήταν δυνατή η αυτόματη αποστολή αυτής της αναφοράς: η επιλογή «Αποστολή στο GitHub» την στέλνει από το πρόγραμμα περιήγησής σας."
 
 #. text in crashui.rs
+#. crash report window: when reports are sent automatically, before it is sent
 msgid "This report is sent automatically when you close this window."
 msgstr "Αυτή η αναφορά αποστέλλεται αυτόματα όταν κλείνετε αυτό το παράθυρο."
 
@@ -14400,7 +14380,7 @@ msgstr "Επιλεγμένα: {files}, {size}"
 msgid "Time left"
 msgstr "Χρόνος που απομένει"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
 msgid "Time spent downloading:"
 msgstr ""
@@ -14526,7 +14506,7 @@ msgstr "πάρα πολλές ανακατευθύνσεις"
 msgid "Tools"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
 msgid "Top sites"
 msgstr ""
@@ -14584,7 +14564,7 @@ msgstr "Ρυθμίσεις Torrent"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "Οι ρυθμίσεις torrent ζητούν τη χρήση διακομιστή μεσολάβησης, αλλά ο Διακομιστής μεσολάβησης / Socks δεν έχει διακομιστή μεσολάβησης SOCKS5"
 
-#. text in the Calm interface's main window; text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs; text in the Torrent settings window in the Calm layout
+#. text in the Calm interface's main window; text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names)
 #. category name: torrent downloads (BitTorrent)
 #. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
@@ -14750,7 +14730,7 @@ msgstr "Απενεργοποίηση υπολογιστή στο τέλος"
 msgid "Turn off now"
 msgstr "Απενεργοποίηση τώρα"
 
-#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the Statistics window in the Calm layout; text in the tray icon's menu
 #. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
@@ -14920,7 +14900,7 @@ msgstr "Ουγκάντα"
 msgid "Ukraine"
 msgstr "Ουκρανία"
 
-#. text in netcheck.rs
+#. text in netcheck.rs; text in the Why MDM can't connect window in the Calm layout
 #. the network notice's button (#2545): turns off the Windows Firewall rule that blocks MDM (Windows asks for permission)
 msgid "Unblock"
 msgstr "Κατάργηση αποκλεισμού"
@@ -15695,7 +15675,7 @@ msgstr "Δυτική Σαχάρα"
 msgid "What an archive holds goes:"
 msgstr "Το περιεχόμενο ενός αρχείου πηγαίνει:"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: label above the exact data an automatic report sends (See what's sent)
 msgid "What is sent automatically, exactly"
 msgstr "Τι αποστέλλεται αυτόματα, ακριβώς"
@@ -15710,7 +15690,7 @@ msgstr ""
 msgid "What the * becomes"
 msgstr "Τι γίνεται το *"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: label of the box where the user describes what they did
 msgid "What were you doing when it happened? (optional)"
 msgstr "Τι κάνατε όταν συνέβη; (προαιρετικό)"
@@ -15797,7 +15777,7 @@ msgstr "Όταν διακοπεί η κοινή χρήση του {name} μετ�
 msgid "Where downloads are saved"
 msgstr "Πού αποθηκεύονται οι λήψεις"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with data by category, by kind of download and by site
 msgid "Where from"
 msgstr ""
@@ -16079,7 +16059,7 @@ msgstr ""
 msgid "your Google account has no access to this file, or its owner turned off downloading"
 msgstr "Ο λογαριασμός σας Google δεν έχει πρόσβαση σε αυτό το αρχείο ή ο κάτοχός του απενεργοποίησε τη λήψη"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, under the note box when reports are sent automatically: the note isn't public
 msgid "Your note stays private: only MDM's developer reads it, it is never posted on GitHub."
 msgstr "Η σημείωσή σας παραμένει ιδιωτική: τη διαβάζει μόνο ο προγραμματιστής του MDM και δεν δημοσιεύεται ποτέ στο GitHub."
@@ -16767,7 +16747,7 @@ msgstr "{n} λήψεις σε παύση"
 msgid "{n} download removed"
 msgstr "{n} λήψεις καταργήθηκαν"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
 msgid "{n} lines of the record couldn't be read and are left out."

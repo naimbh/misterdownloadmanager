@@ -1135,17 +1135,17 @@ msgstr "ಪ್ರಾಕ್ಸಿಯು HTTPS ಸಂಪರ್ಕಗಳನ್ನ�
 msgid "A queue downloads its files a few at a time, now or on a schedule. Add a download to one with Download later."
 msgstr "ಕ್ಯೂವು ತನ್ನ ಫೈಲ್‌ಗಳನ್ನು ಈಗ ಅಥವಾ ನಿಗದಿತ ಸಮಯದಲ್ಲಿ ಒಂದೊಂದಾಗಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡುತ್ತದೆ. ನಂತರ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ ಆಯ್ಕೆಯೊಂದಿಗೆ ಡೌನ್‌ಲೋಡ್ ಅನ್ನು ಕ್ಯೂಗೆ ಸೇರಿಸಿ."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, when the user chose to send crash reports automatically: what happens to this report
 msgid "A report was saved. It goes to the developers by itself when you close this window, with your note if you write one. Nothing personal is sent."
 msgstr "ವರದಿಯನ್ನು ಉಳಿಸಲಾಗಿದೆ. ನೀವು ಈ ವಿಂಡೋವನ್ನು ಮುಚ್ಚಿದಾಗ, ನೀವು ಬರೆದ ಯಾವುದೇ ಟಿಪ್ಪಣಿಯೊಂದಿಗೆ ಅದು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಡೆವಲಪರ್‌ಗಳಿಗೆ ಕಳುಹಿಸಲ್ಪಡುತ್ತದೆ. ಯಾವುದೇ ವೈಯಕ್ತಿಕ ಮಾಹಿತಿಯನ್ನು ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, when Send automatically and Send manually are offered: what the report is
 msgid "A report was saved. Sending it to the developers helps them fix this; you can read everything it holds below first."
 msgstr "ವರದಿಯನ್ನು ಉಳಿಸಲಾಗಿದೆ. ಇದನ್ನು ಡೆವಲಪರ್‌ಗಳಿಗೆ ಕಳುಹಿಸುವುದು ಸಮಸ್ಯೆಯನ್ನು ಪರಿಹರಿಸಲು ಅವರಿಗೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ; ಅದರಲ್ಲಿರುವ ಎಲ್ಲವನ್ನೂ ನೀವು ಮೊದಲು ಕೆಳಗೆ ಓದಬಹುದು."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: what the report is and what Send does
 msgid "A report was saved. Sending it to the developers on GitHub helps them fix this; you can read everything it holds below first. Nothing is sent by itself: Send opens the report form in your browser, filled in, for you to check and submit."
 msgstr "ವರದಿಯನ್ನು ಉಳಿಸಲಾಗಿದೆ. ಅದನ್ನು GitHub ನಲ್ಲಿರುವ ಡೆವಲಪರ್‌ಗಳಿಗೆ ಕಳುಹಿಸುವುದರಿಂದ ಅವರು ಈ ಸಮಸ್ಯೆಯನ್ನು ಸರಿಪಡಿಸಲು ಸಹಾಯವಾಗುತ್ತದೆ; ಅದರಲ್ಲಿರುವ ಎಲ್ಲವನ್ನೂ ನೀವು ಮೊದಲು ಕೆಳಗೆ ಓದಬಹುದು. ಯಾವುದನ್ನೂ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ: ಕಳುಹಿಸು ಆಯ್ಕೆ ಮಾಡಿದಾಗ ವರದಿ ಫಾರ್ಮ್ ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಭರ್ತಿಯಾದ ಸ್ಥಿತಿಯಲ್ಲಿ ತೆರೆಯುತ್ತದೆ; ಅದನ್ನು ಪರಿಶೀಲಿಸಿ ಸಲ್ಲಿಸಬಹುದು."
@@ -1603,14 +1603,6 @@ msgstr ""
 msgid "Add {n} downloads to the list? Each video gets its own row."
 msgstr "ಪಟ್ಟಿಗೆ {n} ಡೌನ್‌ಲೋಡ್‌ಗಳನ್ನು ಸೇರಿಸುವುದೇ? ಪ್ರತಿ ವೀಡಿಯೊಗೆ ಅದರದೇ ಆದ ಸಾಲು ಸಿಗುತ್ತದೆ."
 
-#. text in the Add torrent window
-msgid "add-peers"
-msgstr ""
-
-#. text in the Add torrent window
-msgid "add-trackers"
-msgstr ""
-
 #. text in the Options window; button in the Options window
 #. button: add a debrid service account (opens the sign-in)
 #. the trailing ... means it opens a window: keep it
@@ -1933,7 +1925,7 @@ msgstr "ನಿಮ್ಮ ಪಟ್ಟಿಯಲ್ಲಿ ಈಗಾಗಲೇ ಇದ
 msgid "Already reported as issue #{number}: {title}"
 msgstr "ಸಮಸ್ಯೆ #{number}: {title} ಎಂದು ಈಗಾಗಲೇ ವರದಿಯಾಗಿದೆ"
 
-#. checkbox in crashui.rs
+#. checkbox in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: checkbox; the .dmp file holds what MDM had in memory
 msgid "Also attach the crash data (.dmp): it may hold addresses, cookies and passwords"
 msgstr "ಕ್ರ್ಯಾಶ್ ಡೇಟಾವನ್ನು (.dmp) ಸಹ ಲಗತ್ತಿಸಿ: ಇದು ವಿಳಾಸಗಳು, ಕುಕೀಗಳು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಹೊಂದಿರಬಹುದು"
@@ -2332,7 +2324,7 @@ msgstr "ಕೆಳಗಿನ ಫೈಲ್ ಪ್ರಕಾರಗಳನ್ನು ಸ
 msgid "Automation API"
 msgstr "ಆಟೊಮೇಷನ್ API"
 
-#. text in a download's Properties window; text in statswin.rs
+#. text in a download's Properties window; text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the column of a site's average speed
 msgid "Average speed"
 msgstr ""
@@ -2343,7 +2335,7 @@ msgstr ""
 msgid "Average speed  {rate}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the data over the time spent downloading
 msgid "Average speed:"
 msgstr ""
@@ -2400,10 +2392,6 @@ msgstr ""
 #. event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
 #. {error} = an error message (keep the braces as they are)
 msgid "Banned, but a torrent couldn't let the peer go: {error}"
-msgstr ""
-
-#. text in the Add torrent window
-msgid "banned-peers"
 msgstr ""
 
 #. text in countries.rs
@@ -2622,7 +2610,7 @@ msgstr "ಬುರ್ಕಿನಾ ಫಾಸೊ"
 msgid "Burundi"
 msgstr "ಬುರುಂಡಿ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the day with the most data finished
 msgid "Busiest day:"
 msgstr ""
@@ -2641,12 +2629,12 @@ msgstr "ಬಟನ್ ಗಾತ್ರ:"
 msgid "by batch download"
 msgstr "ಬ್ಯಾಚ್ ಡೌನ್‌ಲೋಡ್ ಮೂಲಕ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
 msgid "By category"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
 msgid "By kind"
 msgstr ""
@@ -2700,7 +2688,7 @@ msgstr "ಪುನರಾರಂಭಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ: ನ
 msgid "Canada"
 msgstr "ಕೆನಡಾ"
 
-#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names); button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 msgid "Cancel"
@@ -3270,7 +3258,7 @@ msgstr "ಕ್ಲಿಪ್‌ಬೋರ್ಡ್"
 msgid "Clock:"
 msgstr "ಗಡಿಯಾರ:"
 
-#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; text in the crash report window in the Calm layout; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; text in the Statistics window in the Calm layout; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3585,7 +3573,7 @@ msgstr "ಲಿಂಕ್ ನಕಲಿಸಿ"
 msgid "Copy magnet link"
 msgstr "ಮ್ಯಾಗ್ನೆಟ್ ಲಿಂಕ್ ನಕಲಿಸಿ"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window button: copy the report's text
 msgid "Copy report"
 msgstr "ವರದಿಯನ್ನು ನಕಲಿಸಿ"
@@ -3784,17 +3772,17 @@ msgstr "ಡಾರ್ಕ್"
 msgid "Dark Mode support"
 msgstr "ಡಾರ್ಕ್ ಮೋಡ್ ಬೆಂಬಲ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the data in the downloads finished in the period
 msgid "Data downloaded:"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the chart's title: data finished each day
 msgid "Data per day"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the chart's title: data finished each month
 msgid "Data per month"
 msgstr ""
@@ -4679,10 +4667,6 @@ msgstr "ಸೈಟ್ ನಿಯಮವನ್ನು ಸಂಪಾದಿಸಿ"
 msgid "Edit tracker"
 msgstr ""
 
-#. text in the Add torrent window
-msgid "edit-tracker"
-msgstr ""
-
 #. text in the Options window; button in the Options window
 #. verb: edit the item
 #. the trailing ... means it opens a window: keep it
@@ -4901,10 +4885,6 @@ msgstr ""
 msgid "Excluded names..."
 msgstr ""
 
-#. text in the Add torrent window
-msgid "excluded-names"
-msgstr ""
-
 #. text in the tray icon's menu
 #. verb: quit the app
 msgid "Exit"
@@ -5051,7 +5031,7 @@ msgstr "ಹೊರತೆಗೆಯಲಾಗುತ್ತಿದೆ..."
 msgid "Failed"
 msgstr "ವಿಫಲವಾಗಿದೆ"
 
-#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in a dialog box; text in statswin.rs
+#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in a dialog box; text in statswin.rs; text in the Statistics window in the Calm layout
 #. label over the list of the downloads of the group that failed
 #. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
@@ -5087,7 +5067,7 @@ msgstr "ಯಾವುದೇ ಅಪ್ಲಿಕೇಶನ್ ಅಥವಾ ವೆಬ
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "ವೇಗವಾಗಿ: ಸ್ಟ್ರೀಮ್‌ಗಳನ್ನು ಅವುಗಳಿರುವಂತೆಯೇ ನಕಲಿಸಲಾಗುತ್ತದೆ, ಆದ್ದರಿಂದ ಭಾಗವು 'ಇಂದ' ಸಮಯಕ್ಕಿಂತ ಸ್ವಲ್ಪ ಮೊದಲು ಪ್ರಾರಂಭವಾಗಬಹುದು"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the highest average speed of one download
 msgid "Fastest download:"
 msgstr ""
@@ -5226,7 +5206,7 @@ msgstr "ಫೈಲ್‌ಗಳು ಈಗಾಗಲೇ ಇವೆ"
 msgid "Files at most"
 msgstr "ಹೆಚ್ಚೆಂದರೆ ಫೈಲ್‌ಗಳು"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: how many downloads finished in the period
 msgid "Files finished:"
 msgstr ""
@@ -5340,7 +5320,7 @@ msgstr "ಪೂರ್ಣಗೊಂಡ ಫೈಲ್‌ಗಳು ಉಳಿಯುತ�
 msgid "Finished its part"
 msgstr ""
 
-#. text in preview.rs; text in statswin.rs
+#. text in preview.rs; text in statswin.rs; text in the Statistics window in the Calm layout
 #. label in the preview pane: when the download finished
 #. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
@@ -5363,7 +5343,7 @@ msgstr "ಮುಗಿಸಲಾಗುತ್ತಿದೆ…"
 msgid "Finland"
 msgstr "ಫಿನ್‌ಲ್ಯಾಂಡ್"
 
-#. text in netcheck.rs
+#. text in netcheck.rs; text in the Why MDM can't connect window in the Calm layout
 #. the network notice's button (#2545): opens Windows' "Allow an app through Windows Firewall" page
 msgid "Firewall settings"
 msgstr "ಫೈರ್‌ವಾಲ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳು"
@@ -6783,7 +6763,7 @@ msgstr "ಪಟ್ಟಿಯಲ್ಲಿರುವದನ್ನು ಇಟ್ಟು�
 msgid "Kenya"
 msgstr "ಕೀನ್ಯಾ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
 msgid "Kept on this computer only."
 msgstr ""
@@ -6863,7 +6843,7 @@ msgstr "ಲಾವೋಸ್"
 msgid "larger than a feed can be"
 msgstr "ಫೀಡ್ ಇರಬಹುದಾದ ಗಾತ್ರಕ್ಕಿಂತ ದೊಡ್ಡದು"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the largest file finished
 msgid "Largest file:"
 msgstr ""
@@ -7850,7 +7830,7 @@ msgstr "ಕಳೆದ ಬಾರಿ Mister Download Manager ಅನಿರೀಕ್�
 msgid "Mister Download Manager Configuration"
 msgstr "Mister Download Manager ಸಂರಚನೆ"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 msgid "Mister Download Manager crash report"
 msgstr "Mister Download Manager ಕ್ರ್ಯಾಶ್ ವರದಿ"
 
@@ -8009,7 +7989,7 @@ msgstr "ಹೆಚ್ಚು ಗುಣಮಟ್ಟಗಳು ಮತ್ತು ಸ್
 msgid "Morocco"
 msgstr "ಮೊರಾಕೊ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 msgid "Most common failure reasons"
 msgstr ""
 
@@ -8023,7 +8003,7 @@ msgstr "ಹೆಚ್ಚು ಹೊಂದಾಣಿಕೆಯಾಗುವ (H.264 + A
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "ಹೆಚ್ಚು ಹೊಂದಾಣಿಕೆಯಾಗುವ (H.264 + AAC) · {height}"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 msgid "Most: {size}"
@@ -8779,8 +8759,9 @@ msgstr "ಈ ಪುಟದಲ್ಲಿ ಯಾವುದೂ ಇಲ್ಲ"
 msgid "None ticked: every feed."
 msgstr "ಯಾವುದನ್ನೂ ಗುರುತಿಸಲಾಗಿಲ್ಲ: ಎಲ್ಲ ಫೀಡ್‌ಗಳು."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: no speed to show (nothing timed in the period)
+#. Statistics window: an empty list
 msgid "None yet"
 msgstr ""
 
@@ -9057,7 +9038,7 @@ msgstr "ಏನೂ ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿಲ್ಲ"
 msgid "Nothing matches"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: nothing recorded in the period
 msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
 msgstr ""
@@ -9187,7 +9168,7 @@ msgstr "ಆಫ್‌ಲೈನ್"
 msgid "Offline ({status})"
 msgstr "ಆಫ್‌ಲೈನ್ ({status})"
 
-#. button in the Batch download window; text in the Batch download window in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in the Torrent settings window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in the Batch download window in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in moved.rs; text in the Why MDM can't connect window in the Calm layout; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names); text in zipphone.rs; text in zippreview.rs
 #. the phone's browser: OK
 msgid "OK"
 msgstr "ಸರಿ"
@@ -9402,7 +9383,7 @@ msgstr "Bitdefender ತೆರೆಯಿರಿ → Protection → Firewall → Set
 msgid "Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK."
 msgstr "ESET ತೆರೆದು F5 ಒತ್ತಿರಿ (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action ಅನ್ನು Allow, Direction ಅನ್ನು Out, Application ಅನ್ನು {program} ಗೆ ಹೊಂದಿಸಿ, ನಂತರ OK ಕ್ಲಿಕ್ ಮಾಡಿ."
 
-#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Download complete window in the Calm layout; text in crashui.rs; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
+#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Download complete window in the Calm layout; text in crashui.rs; text in the crash report window in the Calm layout; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
 #. button that opens the torrent's containing folder in the file manager
@@ -9641,10 +9622,6 @@ msgstr "ಸ್ವಂತ ಟ್ರ್ಯಾಕರ್‌ಗಳು"
 #. the trailing ... means it opens a window: keep it
 msgid "Own trackers..."
 msgstr "ಸ್ವಂತ ಟ್ರ್ಯಾಕರ್‌ಗಳು..."
-
-#. text in the Add torrent window
-msgid "own-trackers"
-msgstr ""
 
 #. text in the Link grabber window; text in grabberphone.rs
 #. Link grabber: the box that edits the selected package
@@ -9910,7 +9887,7 @@ msgstr ""
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "ಪೀರ್‌ಗಳು ಕಂಡುಬಂದಿವೆ, ಆದರೆ ಇನ್ನೂ ಯಾರೂ ಉತ್ತರಿಸಿಲ್ಲ. ಫೈರ್‌ವಾಲ್ ಅಥವಾ VPN ಸಂಪರ್ಕಗಳನ್ನು ನಿರ್ಬಂಧಿಸಬಹುದು."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: label before the period picker
 msgid "Period:"
 msgstr ""
@@ -10316,7 +10293,7 @@ msgstr ""
 msgid "Read on this computer only, and sent only to the video's site."
 msgstr "ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಮಾತ್ರ ಓದಲಾಗುತ್ತದೆ ಮತ್ತು ವೀಡಿಯೊದ ಸೈಟ್‌ಗೆ ಮಾತ್ರ ಕಳುಹಿಸಲಾಗುತ್ತದೆ."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: shown while the crash dump is being read
 msgid "Reading the crash data…"
 msgstr "ಕ್ರ್ಯಾಶ್ ಡೇಟಾವನ್ನು ಓದಲಾಗುತ್ತಿದೆ…"
@@ -10326,7 +10303,7 @@ msgstr "ಕ್ರ್ಯಾಶ್ ಡೇಟಾವನ್ನು ಓದಲಾಗು�
 msgid "Reading the file list..."
 msgstr "ಫೈಲ್ ಪಟ್ಟಿಯನ್ನು ಓದುತ್ತಿದೆ..."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: while the record is being read
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the statistics..."
@@ -10404,7 +10381,7 @@ msgstr "ಮರುಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ: {error
 msgid "Recording..."
 msgstr "ರೆಕಾರ್ಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ..."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
 msgid "Records"
 msgstr ""
@@ -10454,7 +10431,7 @@ msgstr "ಪ್ರಾದೇಶಿಕ"
 msgid "Regular expressions"
 msgstr "ನಿಯಮಿತ ಅಭಿವ್ಯಕ್ತಿಗಳು"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
 msgid "Reliability"
 msgstr ""
@@ -10581,7 +10558,7 @@ msgstr "ಪಟ್ಟಿಯಿಂದ {name} ಅನ್ನು ತೆಗೆದುಹ
 msgid "Removed \"{name}\""
 msgstr "\"{name}\" ಅನ್ನು ತೆಗೆದುಹಾಕಲಾಗಿದೆ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability: downloads removed from the list before they finished, in the period
 msgid "Removed before finishing:"
 msgstr ""
@@ -10672,7 +10649,7 @@ msgstr "ಮರುಹೊಂದಿಸಿ"
 msgid "Reset statistics"
 msgstr ""
 
-#. text in statswin.rs; button in statswin.rs
+#. text in statswin.rs; button in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a button: deletes the statistics record, after a question
 #. the trailing ... means it opens a window: keep it
 msgid "Reset statistics..."
@@ -11162,12 +11139,12 @@ msgstr "ಇವುಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ"
 msgid "Selected: {files}, {size}"
 msgstr "ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ: {files}, {size}"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window button: send this report to the developers now, and every report after it by itself (changed in Options → General)
 msgid "Send automatically"
 msgstr "ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಕಳುಹಿಸಿ"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, under the note box, when Send automatically is offered: what an automatic report holds
 msgid "Send automatically sends where in MDM's code this happened and which MDM and system it ran on, and your note privately. Nothing personal."
 msgstr "ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಕಳುಹಿಸಿದಾಗ, MDM ಕೋಡ್‌ನಲ್ಲಿ ಇದು ಎಲ್ಲಿ ಸಂಭವಿಸಿತು ಮತ್ತು ಯಾವ MDM ಹಾಗೂ ಸಿಸ್ಟಂನಲ್ಲಿ ಅದು ರನ್ ಆಯಿತು ಎಂಬ ಮಾಹಿತಿ ಮತ್ತು ನಿಮ್ಮ ಟಿಪ್ಪಣಿ ಖಾಸಗಿಯಾಗಿ ಕಳುಹಿಸಲಾಗುತ್ತದೆ. ಯಾವುದೇ ವೈಯಕ್ತಿಕ ಮಾಹಿತಿ ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ."
@@ -11240,6 +11217,7 @@ msgid "Sent"
 msgstr "ಕಳುಹಿಸಿದದ್ದು"
 
 #. text in crashui.rs
+#. crash report window: the automatic report reached the developers (not filed as a public issue, or no number given)
 msgid "Sent: the developers have it. Thank you."
 msgstr "ಕಳುಹಿಸಲಾಗಿದೆ: ಡೆವಲಪರ್‌ಗಳು ವರದಿಯನ್ನು ಸ್ವೀಕರಿಸಿದ್ದಾರೆ. ಧನ್ಯವಾದಗಳು."
 
@@ -12277,12 +12255,12 @@ msgstr ""
 msgid "State"
 msgstr "ಸ್ಥಿತಿ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. the Statistics window's title (Downloads → Statistics...)
 msgid "Statistics"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
 msgid "Statistics are off: new downloads aren't counted."
 msgstr ""
@@ -12539,7 +12517,7 @@ msgstr ""
 msgid "Sudan"
 msgstr "ಸುಡಾನ್"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with the totals and the chart of data per day
 msgid "Summary"
 msgstr ""
@@ -13056,6 +13034,7 @@ msgid "The destination keeps changing. Stop changes to its files and try startin
 msgstr "ಗಮ್ಯಸ್ಥಾನವು ಬದಲಾಗುತ್ತಲೇ ಇದೆ. ಅದರ ಫೈಲ್‌ಗಳಿಗೆ ಬದಲಾವಣೆಗಳನ್ನು ನಿಲ್ಲಿಸಿ ಮತ್ತು ಟೊರೆಂಟ್ ಅನ್ನು ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಲು ಪ್ರಯತ್ನಿಸಿ."
 
 #. text in crashui.rs
+#. crash report window: the automatic report couldn't be sent now (offline, server busy); it is tried again later
 msgid "The developers' server couldn't be reached: the report waits, and is sent at a later start."
 msgstr "ಡೆವಲಪರ್‌ಗಳ ಸರ್ವರ್ ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: ವರದಿ ಕಾಯುತ್ತದೆ, ಮತ್ತು ಮುಂದಿನ ಪ್ರಾರಂಭದಲ್ಲಿ ಕಳುಹಿಸಲಾಗುತ್ತದೆ."
 
@@ -13428,7 +13407,7 @@ msgstr "ಬಿಡುಗಡೆಯಲ್ಲಿ {what} ಇಲ್ಲ"
 msgid "the release's checksum list is not signed by its publisher's key"
 msgstr "ಬಿಡುಗಡೆಯ ಚೆಕ್‌ಸಮ್ ಪಟ್ಟಿಗೆ ಅದರ ಪ್ರಕಾಶಕರ ಕೀಲಿಯಿಂದ ಸಹಿ ಮಾಡಲಾಗಿಲ್ಲ"
 
-#. text in crashui.rs; text in phonesystem.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout; text in phonesystem.rs
 #. crash report window: label above the report's text
 #. the phone's crash report: the section of the report itself
 msgid "The report"
@@ -13689,19 +13668,19 @@ msgstr "ಸೈಟ್‌ನ ಭದ್ರತಾ ಪ್ರಮಾಣಪತ್ರವ�
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "ಸೈಟ್‌ನ ಭದ್ರತಾ ಪ್ರಮಾಣಪತ್ರವನ್ನು ಅದರ ವಿತರಕರು ರದ್ದುಗೊಳಿಸಿದ್ದಾರೆ, ಆದ್ದರಿಂದ MDM ಅದನ್ನು ನಂಬುವುದಿಲ್ಲ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the record couldn't be read; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The statistics couldn't be read: {error}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The statistics couldn't be reset: {error}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot after Reset statistics...: the record was emptied
 msgid "The statistics were reset."
 msgstr ""
@@ -14229,6 +14208,7 @@ msgid "This report couldn't be sent automatically: Send on GitHub sends it from 
 msgstr "ಈ ವರದಿಯನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: GitHub ನಲ್ಲಿ ಕಳುಹಿಸಿ ಆಯ್ಕೆಯು ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನಿಂದ ಕಳುಹಿಸುತ್ತದೆ."
 
 #. text in crashui.rs
+#. crash report window: when reports are sent automatically, before it is sent
 msgid "This report is sent automatically when you close this window."
 msgstr "ನೀವು ಈ ವಿಂಡೋವನ್ನು ಮುಚ್ಚಿದಾಗ ಈ ವರದಿಯನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಕಳುಹಿಸಲಾಗುತ್ತದೆ."
 
@@ -14400,7 +14380,7 @@ msgstr "ಟಿಕ್ ಮಾಡಲಾಗಿದೆ: {files}, {size}"
 msgid "Time left"
 msgstr "ಉಳಿದ ಸಮಯ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
 msgid "Time spent downloading:"
 msgstr ""
@@ -14526,7 +14506,7 @@ msgstr "ಹೆಚ್ಚು ಮರುನಿರ್ದೇಶನಗಳು"
 msgid "Tools"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
 msgid "Top sites"
 msgstr ""
@@ -14584,7 +14564,7 @@ msgstr "ಟೊರೆಂಟ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳು"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "ಟೊರೆಂಟ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಪ್ರಾಕ್ಸಿಯನ್ನು ಬಳಸಲು ಹೇಳುತ್ತವೆ, ಆದರೆ ಪ್ರಾಕ್ಸಿ / ಸಾಕ್ಸ್‌ನಲ್ಲಿ SOCKS5 ಪ್ರಾಕ್ಸಿ ಇಲ್ಲ"
 
-#. text in the Calm interface's main window; text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs; text in the Torrent settings window in the Calm layout
+#. text in the Calm interface's main window; text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names)
 #. category name: torrent downloads (BitTorrent)
 #. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
@@ -14750,7 +14730,7 @@ msgstr "ಮುಗಿದ ನಂತರ ಕಂಪ್ಯೂಟರ್ ಆಫ್ ಮ�
 msgid "Turn off now"
 msgstr "ಈಗ ಆಫ್ ಮಾಡಿ"
 
-#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the Statistics window in the Calm layout; text in the tray icon's menu
 #. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
@@ -14920,7 +14900,7 @@ msgstr "ಉಗಾಂಡಾ"
 msgid "Ukraine"
 msgstr "ಉಕ್ರೇನ್"
 
-#. text in netcheck.rs
+#. text in netcheck.rs; text in the Why MDM can't connect window in the Calm layout
 #. the network notice's button (#2545): turns off the Windows Firewall rule that blocks MDM (Windows asks for permission)
 msgid "Unblock"
 msgstr "ಅನ್‌ಬ್ಲಾಕ್ ಮಾಡಿ"
@@ -15695,7 +15675,7 @@ msgstr "ಪಶ್ಚಿಮ ಸಹಾರಾ"
 msgid "What an archive holds goes:"
 msgstr "ಆರ್ಕೈವ್ ಒಳಗೊಂಡಿರುವುದು ಹೀಗೆ ಹೋಗುತ್ತದೆ:"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: label above the exact data an automatic report sends (See what's sent)
 msgid "What is sent automatically, exactly"
 msgstr "ನಿಖರವಾಗಿ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಏನು ಕಳುಹಿಸಲಾಗುತ್ತದೆ"
@@ -15710,7 +15690,7 @@ msgstr ""
 msgid "What the * becomes"
 msgstr "* ಏನಾಗುತ್ತದೆ"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: label of the box where the user describes what they did
 msgid "What were you doing when it happened? (optional)"
 msgstr "ಇದು ಸಂಭವಿಸಿದಾಗ ನೀವು ಏನು ಮಾಡುತ್ತಿದ್ದೀರಿ? (ಐಚ್ಛಿಕ)"
@@ -15797,7 +15777,7 @@ msgstr "ಪೂರ್ಣಗೊಂಡ ನಂತರ {name} ಹಂಚಿಕೆಯಾ
 msgid "Where downloads are saved"
 msgstr "ಡೌನ್‌ಲೋಡ್‌ಗಳನ್ನು ಎಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತದೆ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with data by category, by kind of download and by site
 msgid "Where from"
 msgstr ""
@@ -16079,7 +16059,7 @@ msgstr ""
 msgid "your Google account has no access to this file, or its owner turned off downloading"
 msgstr "ನಿಮ್ಮ Google ಖಾತೆಗೆ ಈ ಫೈಲ್‌ಗೆ ಪ್ರವೇಶವಿಲ್ಲ, ಅಥವಾ ಅದರ ಮಾಲೀಕರು ಡೌನ್‌ಲೋಡ್ ಮಾಡುವುದನ್ನು ಆಫ್ ಮಾಡಿದ್ದಾರೆ"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, under the note box when reports are sent automatically: the note isn't public
 msgid "Your note stays private: only MDM's developer reads it, it is never posted on GitHub."
 msgstr "ನಿಮ್ಮ ಟಿಪ್ಪಣಿ ಗೌಪ್ಯವಾಗಿರುತ್ತದೆ: MDM ನ ಡೆವಲಪರ್ ಮಾತ್ರ ಅದನ್ನು ಓದುತ್ತಾರೆ, ಅದನ್ನು ಎಂದಿಗೂ GitHub ನಲ್ಲಿ ಪೋಸ್ಟ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ."
@@ -16767,7 +16747,7 @@ msgstr "{n} ಡೌನ್‌ಲೋಡ್ ವಿರಾಮಗೊಳಿಸಲಾಗ�
 msgid "{n} download removed"
 msgstr "{n} ಡೌನ್‌ಲೋಡ್‌ಗಳನ್ನು ತೆಗೆದುಹಾಕಲಾಗಿದೆ"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
 msgid "{n} lines of the record couldn't be read and are left out."

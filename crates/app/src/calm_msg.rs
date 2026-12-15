@@ -20,7 +20,7 @@ use crate::calm_sheet::{Tick, paint_box};
 use crate::winui;
 
 /// A box's width (the prototype's sheets).
-pub(super) const W: f32 = 440.0;
+pub(crate) const W: f32 = 440.0;
 /// The sides' margin.
 const PAD: f32 = 20.0;
 /// The header's tile, and where the text column starts (under the title).
@@ -44,7 +44,7 @@ const IC_POWER: &str = r#"<path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.
 
 /// The header's icon.
 #[derive(Clone, Copy)]
-pub(super) enum Icon {
+pub(crate) enum Icon {
     Info,
     Warn,
     Ask,
@@ -75,7 +75,7 @@ impl Icon {
 /// A button's look: the default one (Enter) in the accent, or in red where it deletes; the
 /// others plain words that are lit on hover.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Look {
+pub(crate) enum Look {
     Ghost,
     Primary,
     Danger,
@@ -83,7 +83,7 @@ pub(super) enum Look {
 
 /// The box's window: a plain one, or a question that stays above the app's windows.
 #[derive(Clone, Copy)]
-pub(super) enum Ask {
+pub(crate) enum Ask {
     Plain,
     Question(Nth),
 }
@@ -94,7 +94,7 @@ static MERGED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new())
 
 /// The classic window `title` (its English title, numbered as `nth`): its title bar back, once,
 /// where a Calm box had merged it.
-pub(super) fn leave(title: &str, nth: Nth) {
+pub(crate) fn leave(title: &str, nth: Nth) {
     let os = crate::i18n::os_text(&nth.title(title)).to_string();
     let was = {
         let mut merged = MERGED.lock().unwrap();
@@ -111,7 +111,7 @@ pub(super) fn leave(title: &str, nth: Nth) {
 
 /// The box's page under its header: the message, its boxes and choices from the top down, then
 /// the buttons.
-pub(super) struct Body<'a> {
+pub(crate) struct Body<'a> {
     pub ui: &'a mut Ui,
     pub p: Pal,
     /// The text column: its left and right.
@@ -315,7 +315,7 @@ impl Body<'_> {
 /// `heading` at its top beside `icon` (the title in the interface language when `None`), and
 /// `body`'s parts under it. As tall as its parts.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn show<T>(
+pub(crate) fn show<T>(
     ctx: &egui::Context,
     id: &str,
     title: &str,
@@ -345,78 +345,92 @@ pub(super) fn show<T>(
         p.bg,
         kind,
         nth,
-        |ui, o, _| {
-            let s = Sheet::of(ui, &os_title, o, size);
-            // The sheet draws its own × where the title bar is merged into it.
-            if s.merged {
-                #[cfg(target_os = "macos")]
-                crate::unix::macos_window_buttons_of(&os_title, false);
-                let mut merged = MERGED.lock().unwrap();
-                if !merged.contains(&os_title) {
-                    merged.push(os_title.clone());
-                }
-            }
-            let full = s.full;
-            let painter = ui.painter().clone();
-            let close_rc = Rect::from_center_size(
-                pos2(full.right() - PAD - 9.0, full.top() + HEAD_CY),
-                vec2(26.0, 26.0),
-            );
-            if s.merged {
-                // Its empty part moves the window, as the title bar it stands in for.
-                let band = Rect::from_min_size(full.min, vec2(full.width(), BODY_TOP - 6.0));
-                let drag = ui.interact(band, key.with("drag"), Sense::drag());
-                if drag.drag_started() {
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                }
-            }
-            // ---- the header: the icon in its tile, the title -------------------------------
-            let tile = Rect::from_center_size(
-                pos2(full.left() + PAD + TILE / 2.0, full.top() + HEAD_CY),
-                vec2(TILE, TILE),
-            );
-            let (danger, tint) = match icon {
-                Icon::Delete | Icon::Warn | Icon::Power => (true, p.bad),
-                _ => (false, p.accent_text),
-            };
-            let fill = if danger {
-                alpha(p.bad, if p.dark { 0.18 } else { 0.11 })
-            } else {
-                p.soft2
-            };
-            painter.rect_filled(tile, CornerRadius::same(9), fill);
-            let (name, svg) = icon.svg();
-            paint_icon(
-                ui,
-                &painter,
-                name,
-                svg,
-                tint,
-                Rect::from_center_size(tile.center(), vec2(17.0, 17.0)),
-                1.8,
-            );
-            let tx = full.left() + TEXT_X;
-            let tw = if s.merged {
-                close_rc.left() - 10.0 - tx
-            } else {
-                full.right() - PAD - tx
-            };
-            heading_text(&painter, tx, full.top() + HEAD_CY, &heading, p.ink, tw);
-            let close = s.merged && sheet::close_x(ui, &p, close_rc, key.with("close"));
-            // ---- the message and the buttons ----------------------------------------------
-            let mut b = Body {
-                ui,
-                p,
-                x: tx,
-                right: full.right() - PAD,
-                y: full.top() + BODY_TOP,
-                full,
-                key,
-            };
-            let out = body(&mut b);
-            if close { Outcome::Closed } else { out }
-        },
+        |ui, o, _| page(ui, o, size, &os_title, key, &heading, icon, &mut body),
     )
+}
+
+/// The box's page in its window (at `o`, `size`): the header, then `body`'s parts.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn page<T>(
+    ui: &mut Ui,
+    o: egui::Pos2,
+    size: [f32; 2],
+    os_title: &str,
+    key: Id,
+    heading: &str,
+    icon: Icon,
+    body: &mut impl FnMut(&mut Body) -> Outcome<T>,
+) -> Outcome<T> {
+    let p = pal();
+    let s = Sheet::of(ui, os_title, o, size);
+    // The sheet draws its own × where the title bar is merged into it.
+    if s.merged {
+        #[cfg(target_os = "macos")]
+        crate::unix::macos_window_buttons_of(os_title, false);
+        let mut merged = MERGED.lock().unwrap();
+        if !merged.iter().any(|t| t == os_title) {
+            merged.push(os_title.to_owned());
+        }
+    }
+    let full = s.full;
+    let painter = ui.painter().clone();
+    let close_rc = Rect::from_center_size(
+        pos2(full.right() - PAD - 9.0, full.top() + HEAD_CY),
+        vec2(26.0, 26.0),
+    );
+    if s.merged {
+        // Its empty part moves the window, as the title bar it stands in for.
+        let band = Rect::from_min_size(full.min, vec2(full.width(), BODY_TOP - 6.0));
+        let drag = ui.interact(band, key.with("drag"), Sense::drag());
+        if drag.drag_started() {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+        }
+    }
+    // ---- the header: the icon in its tile, the title -------------------------------
+    let tile = Rect::from_center_size(
+        pos2(full.left() + PAD + TILE / 2.0, full.top() + HEAD_CY),
+        vec2(TILE, TILE),
+    );
+    let (danger, tint) = match icon {
+        Icon::Delete | Icon::Warn | Icon::Power => (true, p.bad),
+        _ => (false, p.accent_text),
+    };
+    let fill = if danger {
+        alpha(p.bad, if p.dark { 0.18 } else { 0.11 })
+    } else {
+        p.soft2
+    };
+    painter.rect_filled(tile, CornerRadius::same(9), fill);
+    let (name, svg) = icon.svg();
+    paint_icon(
+        ui,
+        &painter,
+        name,
+        svg,
+        tint,
+        Rect::from_center_size(tile.center(), vec2(17.0, 17.0)),
+        1.8,
+    );
+    let tx = full.left() + TEXT_X;
+    let tw = if s.merged {
+        close_rc.left() - 10.0 - tx
+    } else {
+        full.right() - PAD - tx
+    };
+    heading_text(&painter, tx, full.top() + HEAD_CY, heading, p.ink, tw);
+    let close = s.merged && sheet::close_x(ui, &p, close_rc, key.with("close"));
+    // ---- the message and the buttons ----------------------------------------------
+    let mut b = Body {
+        ui,
+        p,
+        x: tx,
+        right: full.right() - PAD,
+        y: full.top() + BODY_TOP,
+        full,
+        key,
+    };
+    let out = body(&mut b);
+    if close { Outcome::Closed } else { out }
 }
 
 /// The heading: semibold 15, letters a little closer, cut with "…".

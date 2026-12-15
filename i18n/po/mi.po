@@ -1049,17 +1049,17 @@ msgstr "tērā pea kei te pānuitia a HTTPS e tētahi takawaenga"
 msgid "A queue downloads its files a few at a time, now or on a schedule. Add a download to one with Download later."
 msgstr "Ka tikiakehia e te rārangi tatari ōna kōnae kia torutoru i te wā kotahi, ināianei, i runga rānei i te wātaka. Tāpirihia he tikiake ki tētahi mā te Tikiake ā muri ake."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, when the user chose to send crash reports automatically: what happens to this report
 msgid "A report was saved. It goes to the developers by itself when you close this window, with your note if you write one. Nothing personal is sent."
 msgstr "Kua tiakina he pūrongo. Ka tukuna aunoatia ki ngā kaiwhakawhanake ina katia tēnei matapihi, me tō tuhipoka mēnā ka tuhia e koe tētahi. Kāore he kōrero whaiaro e tukuna."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, when Send automatically and Send manually are offered: what the report is
 msgid "A report was saved. Sending it to the developers helps them fix this; you can read everything it holds below first."
 msgstr "Kua tiakina he pūrongo. Mā te tuku atu ki ngā kaiwhakawhanake e āwhina ki te whakatika i tēnei; ka taea e koe te pānui i ngā mea katoa kei roto i raro nei i te tuatahi."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: what the report is and what Send does
 msgid "A report was saved. Sending it to the developers on GitHub helps them fix this; you can read everything it holds below first. Nothing is sent by itself: Send opens the report form in your browser, filled in, for you to check and submit."
 msgstr "I tiakina he pūrongo. Mā te tuku atu ki ngā kaiwhakawhanake i GitHub ka āwhina i a rātou ki te whakatika i tēnei; ka taea e koe te pānui i ngā mea katoa kei roto i raro iho nei. Kāore he mea e tukuna noa ana: Ka whakatuwherahia e te pātene Tuku te puka pūrongo i tō pūtirotiro, kua whakakīia, māu e tirotiro, e tuku."
@@ -1517,14 +1517,6 @@ msgstr ""
 msgid "Add {n} downloads to the list? Each video gets its own row."
 msgstr "Me tāpiri {n} tikiake ki te rārangi? Ka whiwhi ia ataata i tōna ake rārangi."
 
-#. text in the Add torrent window
-msgid "add-peers"
-msgstr ""
-
-#. text in the Add torrent window
-msgid "add-trackers"
-msgstr ""
-
 #. text in the Options window; button in the Options window
 #. button: add a debrid service account (opens the sign-in)
 #. the trailing ... means it opens a window: keep it
@@ -1847,7 +1839,7 @@ msgstr "Kei roto kē i tō rārangi"
 msgid "Already reported as issue #{number}: {title}"
 msgstr "Kua pūrongotia kē hei take #{number}: {title}"
 
-#. checkbox in crashui.rs
+#. checkbox in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: checkbox; the .dmp file holds what MDM had in memory
 msgid "Also attach the crash data (.dmp): it may hold addresses, cookies and passwords"
 msgstr "Āpitihia hoki ngā raraunga tukinga (.dmp): kei roto pea ngā wāhitau, ngā pihikete me ngā kupuhipa"
@@ -2246,7 +2238,7 @@ msgstr "Tīmata aunoa te tikiake i ngā momo kōnae e whai ake nei:"
 msgid "Automation API"
 msgstr "API aunoatanga"
 
-#. text in a download's Properties window; text in statswin.rs
+#. text in a download's Properties window; text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the column of a site's average speed
 msgid "Average speed"
 msgstr ""
@@ -2257,7 +2249,7 @@ msgstr ""
 msgid "Average speed  {rate}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the data over the time spent downloading
 msgid "Average speed:"
 msgstr ""
@@ -2314,10 +2306,6 @@ msgstr ""
 #. event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
 #. {error} = an error message (keep the braces as they are)
 msgid "Banned, but a torrent couldn't let the peer go: {error}"
-msgstr ""
-
-#. text in the Add torrent window
-msgid "banned-peers"
 msgstr ""
 
 #. text in countries.rs
@@ -2536,7 +2524,7 @@ msgstr "Burkina Faso"
 msgid "Burundi"
 msgstr "Burundi"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the day with the most data finished
 msgid "Busiest day:"
 msgstr ""
@@ -2555,12 +2543,12 @@ msgstr "Rahi pātene:"
 msgid "by batch download"
 msgstr "mā te tikiake puranga"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
 msgid "By category"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
 msgid "By kind"
 msgstr ""
@@ -2614,7 +2602,7 @@ msgstr "kāore e taea te whakatū anō: ka tīmata anō te aukati"
 msgid "Canada"
 msgstr "Kānata"
 
-#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names); button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 msgid "Cancel"
@@ -3184,7 +3172,7 @@ msgstr "Papatopenga"
 msgid "Clock:"
 msgstr "Karaka:"
 
-#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; text in the crash report window in the Calm layout; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; text in the Statistics window in the Calm layout; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3499,7 +3487,7 @@ msgstr "Tārua hononga"
 msgid "Copy magnet link"
 msgstr "Tārua hononga autō"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window button: copy the report's text
 msgid "Copy report"
 msgstr "Tārua te pūrongo"
@@ -3698,17 +3686,17 @@ msgstr "Pōuri"
 msgid "Dark Mode support"
 msgstr "Tautoko Aratau Pōuri"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the data in the downloads finished in the period
 msgid "Data downloaded:"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the chart's title: data finished each day
 msgid "Data per day"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the chart's title: data finished each month
 msgid "Data per month"
 msgstr ""
@@ -4593,10 +4581,6 @@ msgstr "Whakatika ture pae"
 msgid "Edit tracker"
 msgstr ""
 
-#. text in the Add torrent window
-msgid "edit-tracker"
-msgstr ""
-
 #. text in the Options window; button in the Options window
 #. verb: edit the item
 #. the trailing ... means it opens a window: keep it
@@ -4815,10 +4799,6 @@ msgstr ""
 msgid "Excluded names..."
 msgstr ""
 
-#. text in the Add torrent window
-msgid "excluded-names"
-msgstr ""
-
 #. text in the tray icon's menu
 #. verb: quit the app
 msgid "Exit"
@@ -4965,7 +4945,7 @@ msgstr "Te tango..."
 msgid "Failed"
 msgstr "I rahua"
 
-#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in a dialog box; text in statswin.rs
+#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in a dialog box; text in statswin.rs; text in the Statistics window in the Calm layout
 #. label over the list of the downloads of the group that failed
 #. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
@@ -5001,7 +4981,7 @@ msgstr "Ngā tikiake tere e haere tonu ana, mai i tētahi taupānga, i te paetuk
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "Tere: ka tāruatia ngā awa pērā tonu, nō reira ka tīmata pea te wāhanga i mua tata i te Mai"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the highest average speed of one download
 msgid "Fastest download:"
 msgstr ""
@@ -5140,7 +5120,7 @@ msgstr "Kōnae kei reira kē"
 msgid "Files at most"
 msgstr "Ngā kōnae mō te nuinga"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: how many downloads finished in the period
 msgid "Files finished:"
 msgstr ""
@@ -5254,7 +5234,7 @@ msgstr "Ka noho tonu ngā kōnae kua oti; ka mukua ngā wāhanga kāore anō kia
 msgid "Finished its part"
 msgstr ""
 
-#. text in preview.rs; text in statswin.rs
+#. text in preview.rs; text in statswin.rs; text in the Statistics window in the Calm layout
 #. label in the preview pane: when the download finished
 #. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
@@ -5277,7 +5257,7 @@ msgstr "Kei te whakaoti…"
 msgid "Finland"
 msgstr "Whinirana"
 
-#. text in netcheck.rs
+#. text in netcheck.rs; text in the Why MDM can't connect window in the Calm layout
 #. the network notice's button (#2545): opens Windows' "Allow an app through Windows Firewall" page
 msgid "Firewall settings"
 msgstr "Tautuhinga pātūahi"
@@ -6697,7 +6677,7 @@ msgstr "Puritia te mea kei te rārangi, ka whakatū anō mēnā kāore i oti"
 msgid "Kenya"
 msgstr "Kēnia"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
 msgid "Kept on this computer only."
 msgstr ""
@@ -6777,7 +6757,7 @@ msgstr "Laos"
 msgid "larger than a feed can be"
 msgstr "nui ake i te rahi o te whāngai"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the largest file finished
 msgid "Largest file:"
 msgstr ""
@@ -7764,7 +7744,7 @@ msgstr "I kati ohorere a Mister Download Manager i te wā whakamutunga. Mā te t
 msgid "Mister Download Manager Configuration"
 msgstr "Whirihoranga Mister Download Manager"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 msgid "Mister Download Manager crash report"
 msgstr "Pūrongo tukinga Mister Download Manager"
 
@@ -7923,7 +7903,7 @@ msgstr "He nui ake ngā kounga me ngā hōputu"
 msgid "Morocco"
 msgstr "Morocco"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 msgid "Most common failure reasons"
 msgstr ""
 
@@ -7937,7 +7917,7 @@ msgstr "He hototahi rawa (H.264 + AAC)"
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "He hototahi rawa (H.264 + AAC) · {height}"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 msgid "Most: {size}"
@@ -8693,8 +8673,9 @@ msgstr "Kore i tēnei whārangi"
 msgid "None ticked: every feed."
 msgstr "Kāore he mea i tohua: ia whāngai."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: no speed to show (nothing timed in the period)
+#. Statistics window: an empty list
 msgid "None yet"
 msgstr ""
 
@@ -8971,7 +8952,7 @@ msgstr "Kāore he mea e tikiakehia ana"
 msgid "Nothing matches"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: nothing recorded in the period
 msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
 msgstr ""
@@ -9101,7 +9082,7 @@ msgstr "Tuimotu"
 msgid "Offline ({status})"
 msgstr "Tuimotu ({status})"
 
-#. button in the Batch download window; text in the Batch download window in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in the Torrent settings window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in the Batch download window in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in moved.rs; text in the Why MDM can't connect window in the Calm layout; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names); text in zipphone.rs; text in zippreview.rs
 #. the phone's browser: OK
 msgid "OK"
 msgstr "ĀE"
@@ -9316,7 +9297,7 @@ msgstr "Whakatuwheratia a Bitdefender → Protection → Firewall → Settings �
 msgid "Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK."
 msgstr "Whakatuwheratia a ESET ka pēhi i te F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Mahi Allow, Ahunga Out, Taupānga {program}, kātahi ka OK."
 
-#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Download complete window in the Calm layout; text in crashui.rs; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
+#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Download complete window in the Calm layout; text in crashui.rs; text in the crash report window in the Calm layout; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
 #. button that opens the torrent's containing folder in the file manager
@@ -9555,10 +9536,6 @@ msgstr "Ngā aroturuki ake"
 #. the trailing ... means it opens a window: keep it
 msgid "Own trackers..."
 msgstr "Ngā aroturuki ake..."
-
-#. text in the Add torrent window
-msgid "own-trackers"
-msgstr ""
 
 #. text in the Link grabber window; text in grabberphone.rs
 #. Link grabber: the box that edits the selected package
@@ -9824,7 +9801,7 @@ msgstr ""
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "Kua kitea ngā hoa, engari kāore anō kia whakautu. Tērā pea kei te aukati tētahi pātūahi, tētahi VPN rānei i ngā hononga."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: label before the period picker
 msgid "Period:"
 msgstr ""
@@ -10230,7 +10207,7 @@ msgstr ""
 msgid "Read on this computer only, and sent only to the video's site."
 msgstr "Ka pānuitia ki tēnei rorohiko anake, ā, ka tukuna anake ki te pae o te ataata."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: shown while the crash dump is being read
 msgid "Reading the crash data…"
 msgstr "E pānui ana i ngā raraunga tukinga…"
@@ -10240,7 +10217,7 @@ msgstr "E pānui ana i ngā raraunga tukinga…"
 msgid "Reading the file list..."
 msgstr "E pānui ana i te rārangi kōnae..."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: while the record is being read
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the statistics..."
@@ -10318,7 +10295,7 @@ msgstr "I rahua te tirotiro anō: {error}"
 msgid "Recording..."
 msgstr "Kei te tuhi..."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
 msgid "Records"
 msgstr ""
@@ -10368,7 +10345,7 @@ msgstr "Rohe"
 msgid "Regular expressions"
 msgstr "Ngā kīanga auau"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
 msgid "Reliability"
 msgstr ""
@@ -10495,7 +10472,7 @@ msgstr "Tangohia a {name} i te rārangi?"
 msgid "Removed \"{name}\""
 msgstr "Kua tangohia \"{name}\""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability: downloads removed from the list before they finished, in the period
 msgid "Removed before finishing:"
 msgstr ""
@@ -10586,7 +10563,7 @@ msgstr "Tautuhi Anō"
 msgid "Reset statistics"
 msgstr ""
 
-#. text in statswin.rs; button in statswin.rs
+#. text in statswin.rs; button in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a button: deletes the statistics record, after a question
 #. the trailing ... means it opens a window: keep it
 msgid "Reset statistics..."
@@ -11076,12 +11053,12 @@ msgstr "Tīpako ēnei"
 msgid "Selected: {files}, {size}"
 msgstr "Kua tīpakohia: {files}, {size}"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window button: send this report to the developers now, and every report after it by itself (changed in Options → General)
 msgid "Send automatically"
 msgstr "Tukua aunoa"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, under the note box, when Send automatically is offered: what an automatic report holds
 msgid "Send automatically sends where in MDM's code this happened and which MDM and system it ran on, and your note privately. Nothing personal."
 msgstr "Mā te Tuku aunoa e tuku te wāhi i ngā waehere o MDM i puta ai tēnei, ko tēhea MDM me te pūnaha i mahi ai, me tō tuhipoka hoki mā te ara tūmataiti. Kāore he kōrero whaiaro."
@@ -11154,6 +11131,7 @@ msgid "Sent"
 msgstr "Kua tukuna"
 
 #. text in crashui.rs
+#. crash report window: the automatic report reached the developers (not filed as a public issue, or no number given)
 msgid "Sent: the developers have it. Thank you."
 msgstr "Kua tukuna: kei ngā kaiwhakawhanake te pūrongo. Ngā mihi."
 
@@ -12191,12 +12169,12 @@ msgstr ""
 msgid "State"
 msgstr "Tūnga"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. the Statistics window's title (Downloads → Statistics...)
 msgid "Statistics"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
 msgid "Statistics are off: new downloads aren't counted."
 msgstr ""
@@ -12453,7 +12431,7 @@ msgstr ""
 msgid "Sudan"
 msgstr "Hūtāne"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with the totals and the chart of data per day
 msgid "Summary"
 msgstr ""
@@ -12970,6 +12948,7 @@ msgid "The destination keeps changing. Stop changes to its files and try startin
 msgstr "Kei te huri haere tonu te ūnga. Kati ngā huringa ki ōna kōnae ka ngana anō ki te tīmata i te torohū."
 
 #. text in crashui.rs
+#. crash report window: the automatic report couldn't be sent now (offline, server busy); it is tried again later
 msgid "The developers' server couldn't be reached: the report waits, and is sent at a later start."
 msgstr "Kāore i taea te hono atu ki te tūmau a ngā kaiwhakawhanake: ka tatari te pūrongo, ā, ka tukua ā tētahi tīmatanga anō."
 
@@ -13342,7 +13321,7 @@ msgstr "kāore he {what} i te tukunga"
 msgid "the release's checksum list is not signed by its publisher's key"
 msgstr "kāore te rārangi hātepe arowhai o te tukunga i hainatia e te kī a tōna kaiwhakaputa"
 
-#. text in crashui.rs; text in phonesystem.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout; text in phonesystem.rs
 #. crash report window: label above the report's text
 #. the phone's crash report: the section of the report itself
 msgid "The report"
@@ -13603,19 +13582,19 @@ msgstr "i whakakorehia te tiwhikete haumarutanga o te pae, nō reira kāore e ta
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "i whakakorehia te tiwhikete haumarutanga o te pae e tōna kaiwhakaputa, nō reira e kore a MDM e whakawhirinaki ki a ia"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the record couldn't be read; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The statistics couldn't be read: {error}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The statistics couldn't be reset: {error}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot after Reset statistics...: the record was emptied
 msgid "The statistics were reset."
 msgstr ""
@@ -14143,6 +14122,7 @@ msgid "This report couldn't be sent automatically: Send on GitHub sends it from 
 msgstr "Kāore i taea tēnei pūrongo te tuku aunoa: mā Tuku ki GitHub e tuku mai i tō pūtirotiro."
 
 #. text in crashui.rs
+#. crash report window: when reports are sent automatically, before it is sent
 msgid "This report is sent automatically when you close this window."
 msgstr "Ka tukua aunoatia tēnei pūrongo ina kati koe i tēnei matapihi."
 
@@ -14314,7 +14294,7 @@ msgstr "Kua tohua: {files}, {size}"
 msgid "Time left"
 msgstr "Wā e toe ana"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
 msgid "Time spent downloading:"
 msgstr ""
@@ -14440,7 +14420,7 @@ msgstr "he maha rawa ngā aronga anō"
 msgid "Tools"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
 msgid "Top sites"
 msgstr ""
@@ -14498,7 +14478,7 @@ msgstr "Ngā tautuhinga awa"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "E kī ana ngā tautuhinga awa kia whakamahia te takawaenga, engari kāore he takawaenga SOCKS5 i te Takawaenga / Socks"
 
-#. text in the Calm interface's main window; text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs; text in the Torrent settings window in the Calm layout
+#. text in the Calm interface's main window; text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names)
 #. category name: torrent downloads (BitTorrent)
 #. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
@@ -14664,7 +14644,7 @@ msgstr "Whakaweto rorohiko ina oti"
 msgid "Turn off now"
 msgstr "Whakaweto ināianei"
 
-#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the Statistics window in the Calm layout; text in the tray icon's menu
 #. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
@@ -14834,7 +14814,7 @@ msgstr "Uganda"
 msgid "Ukraine"
 msgstr "Ukraine"
 
-#. text in netcheck.rs
+#. text in netcheck.rs; text in the Why MDM can't connect window in the Calm layout
 #. the network notice's button (#2545): turns off the Windows Firewall rule that blocks MDM (Windows asks for permission)
 msgid "Unblock"
 msgstr "Wewete"
@@ -15609,7 +15589,7 @@ msgstr "Western Sahara"
 msgid "What an archive holds goes:"
 msgstr "Ko ngā mea kei roto i te pūranga ka haere:"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: label above the exact data an automatic report sends (See what's sent)
 msgid "What is sent automatically, exactly"
 msgstr "Ngā mea pūmau ka tukua aunoatia"
@@ -15624,7 +15604,7 @@ msgstr ""
 msgid "What the * becomes"
 msgstr "Ka riro te * hei aha"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: label of the box where the user describes what they did
 msgid "What were you doing when it happened? (optional)"
 msgstr "He aha tō mahi i te wā i puta ai? (kōwhiringa)"
@@ -15711,7 +15691,7 @@ msgstr "Ina mutu te tohatoha i te {name} ina oti ana:"
 msgid "Where downloads are saved"
 msgstr "Te wāhi ka tiakina ngā tikiake"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with data by category, by kind of download and by site
 msgid "Where from"
 msgstr ""
@@ -15993,7 +15973,7 @@ msgstr ""
 msgid "your Google account has no access to this file, or its owner turned off downloading"
 msgstr "kāore tō pūkete Google e whai wāhi ki tēnei kōnae, kua whakaweto rānei e tōna rangatira te tikiake"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, under the note box when reports are sent automatically: the note isn't public
 msgid "Your note stays private: only MDM's developer reads it, it is never posted on GitHub."
 msgstr "Ka noho tūmataiti tō tuhipoka: ko te kaiwhakawhanake anake o MDM ka pānui, e kore rawa e whakairia ki GitHub."
@@ -16681,7 +16661,7 @@ msgstr "E {n} ngā tikiake kua okioki"
 msgid "{n} download removed"
 msgstr "Kua tangohia ngā tikiake {n}"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
 msgid "{n} lines of the record couldn't be read and are left out."

@@ -29,10 +29,19 @@ use mdm_crash::report::{self, Made};
 use crate::crashsend::{self, Mode};
 use crate::winui::{self, ButtonKind, r};
 
+/// The window in the Calm design (View → Interface → Calm).
+#[path = "crashui_calm.rs"]
+mod calm;
+
 const CLIENT: [f32; 2] = [620.0, 540.0];
 /// The content's right edge and width (16 px margins).
 const RIGHT: f32 = CLIENT[0] - 16.0;
 const INNER: f32 = CLIENT[0] - 32.0;
+
+/// The window's client size: the classic layout's, or the Calm one's.
+fn client(calm: bool) -> [f32; 2] {
+    if calm { calm::CLIENT } else { CLIENT }
+}
 
 pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
     mdm_crash::logs::init(&m.data, mdm_crash::logs::MONITOR);
@@ -121,12 +130,16 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
     // View → Font (#1489): the crash report in the interface's own font and text size too.
     crate::theme::set_ui_font(settings.interface_font.clone(), false, false);
     crate::theme::init_text_size(settings.interface_text_size);
+    // View → Interface: the Calm design, as the app's windows have it (a phone has no crash
+    // monitor).
+    let calm_look = settings.interface == "calm";
+    let client = client(calm_look);
     let builder = crate::quiet(
         crate::window_builder()
             .with_title(crate::i18n::os_text(crate::i18n::t(
                 "Mister Download Manager crash report",
             )))
-            .with_inner_size([CLIENT[0] * zoom, CLIENT[1] * zoom])
+            .with_inner_size([client[0] * zoom, client[1] * zoom])
             .with_resizable(false)
             .with_maximize_button(false)
             .with_icon(crate::app_icon()),
@@ -172,8 +185,10 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
             settings.always_dark,
             &cc.egui_ctx,
         );
+        crate::theme::calm_text_weight(&cc.egui_ctx, calm_look);
         ReportWindow::new(
             cc.egui_ctx.clone(),
+            calm_look,
             Job {
                 dump,
                 kind,
@@ -273,10 +288,14 @@ struct ReportWindow {
     caption_dwm: bool,
     /// Brought inside the screen once it exists (scale::fit_window, #262).
     fitted: bool,
+    /// Drawn in the Calm design (View → Interface → Calm, `crashui_calm.rs`).
+    calm: bool,
+    /// The Calm page has the title bar merged into it (macOS).
+    calm_merged: bool,
 }
 
 impl ReportWindow {
-    fn new(ctx: egui::Context, job: Job, events: Receiver<Event>) -> ReportWindow {
+    fn new(ctx: egui::Context, calm: bool, job: Job, events: Receiver<Event>) -> ReportWindow {
         let shared = Arc::new(Mutex::new(Shared::default()));
         prepare(&job, shared.clone(), ctx);
         ReportWindow {
@@ -296,11 +315,18 @@ impl ReportWindow {
             #[cfg(windows)]
             caption_dwm: false,
             fitted: false,
+            calm,
+            calm_merged: false,
         }
     }
 
     fn app_alive(&self) -> bool {
         alive(self.job.parent)
+    }
+
+    /// A frozen MDM (it can be ended and started again).
+    fn frozen(&self, alive: bool) -> bool {
+        self.job.kind == Kind::Freeze && alive && !self.recovered
     }
 }
 
@@ -533,7 +559,8 @@ impl eframe::App for ReportWindow {
         // Inside the screen at a large interface size (#262); what doesn't fit scrolls.
         if !self.fitted && ui.ctx().input(|i| i.viewport().outer_rect).is_some() {
             self.fitted = true;
-            let layout = egui::vec2(CLIENT[0], CLIENT[1]);
+            let size = client(self.calm);
+            let layout = egui::vec2(size[0], size[1]);
             crate::scale::fit_window(ui.ctx(), egui::vec2(120.0, 120.0), Some(layout));
         }
         // And through DWM, as the main window's, once the window is there.
@@ -552,16 +579,54 @@ impl eframe::App for ReportWindow {
         // MDM's state is checked now and then (a frozen one may recover or be ended).
         ui.ctx().request_repaint_after(Duration::from_secs(1));
         winui::name_window(ui, crate::i18n::t("Mister Download Manager crash report"));
+        let size = client(self.calm);
+        let bg = if self.calm {
+            crate::app::calm::pal().bg
+        } else {
+            winui::BG()
+        };
         egui::CentralPanel::no_frame()
-            .frame(egui::Frame::new().fill(winui::BG()))
+            .frame(egui::Frame::new().fill(bg))
             .show(ui, |ui| {
                 let id = egui::Id::unique("crash-report");
-                crate::scale::pane(ui, id, egui::vec2(CLIENT[0], CLIENT[1]), |ui, o| {
-                    let _surface = winui::Surface::enter(o.x, o.x + CLIENT[0]);
-                    self.body(ui, o);
+                crate::scale::pane(ui, id, egui::vec2(size[0], size[1]), |ui, o| {
+                    let _surface = winui::Surface::enter(o.x, o.x + size[0]);
+                    if self.calm {
+                        self.calm_body(ui, o);
+                    } else {
+                        self.body(ui, o);
+                    }
                 });
             });
     }
+}
+
+/// What a frame of the window draws from ([`ReportWindow::frame`]).
+struct Frame {
+    alive: bool,
+    made: Option<Made>,
+    fetching: Option<(u64, Option<u64>)>,
+    no_symbols: Option<String>,
+    unpublished: bool,
+    searching: bool,
+    found: Option<Found>,
+    sending: bool,
+    sent: Option<Outcome>,
+    mode: Mode,
+    /// The automatic report, with the note as it is now.
+    auto_payload: Option<Payload>,
+    /// The automatic report reached the developers.
+    delivered: bool,
+}
+
+/// The buttons pressed in a frame ([`ReportWindow::act`]).
+struct Pressed {
+    auto_send: bool,
+    send: bool,
+    copy: bool,
+    folder: bool,
+    restart: bool,
+    close: bool,
 }
 
 impl ReportWindow {
@@ -580,8 +645,9 @@ impl ReportWindow {
         }
     }
 
-    fn body(&mut self, ui: &mut Ui, o: Pos2) {
-        let p = ui.painter().clone();
+    /// What this frame draws from: the work behind the window as it is now, and what this
+    /// report offers (kept for when the window closes, as it goes).
+    fn frame(&mut self) -> Frame {
         let alive = self.app_alive();
         let (made, fetching, no_symbols, unpublished, searching, found, payload, sending, sent) = {
             let s = self.shared.lock().unwrap_or_else(|e| e.into_inner());
@@ -644,6 +710,39 @@ impl ReportWindow {
                 *slot = last;
             }
         }
+
+        Frame {
+            alive,
+            made,
+            fetching,
+            no_symbols,
+            unpublished,
+            searching,
+            found,
+            sending,
+            sent,
+            mode,
+            auto_payload,
+            delivered,
+        }
+    }
+
+    fn body(&mut self, ui: &mut Ui, o: Pos2) {
+        let p = ui.painter().clone();
+        let Frame {
+            alive,
+            made,
+            fetching,
+            no_symbols,
+            unpublished,
+            searching,
+            found,
+            sending,
+            sent,
+            mode,
+            auto_payload,
+            delivered,
+        } = self.frame();
 
         // The app's icon and the heading.
         let icon = self.icon.get_or_insert_with(|| {
@@ -804,38 +903,17 @@ impl ReportWindow {
         }
 
         // What is happening behind it.
-        let status: Option<String> = if let Some((done, total)) = fetching {
-            let mb = |b: u64| crate::i18n::decimal(b as f64 / 1_048_576.0, 1);
-            Some(crate::i18n::fmt(
-                // i18n: crash report window: downloading the symbols that turn addresses into function names; {done} and {total} are megabytes
-                crate::i18n::t(
-                    "Making the report readable: fetching the symbols ({done} of {total} MB)…",
-                ),
-                &[
-                    ("done", &mb(done)),
-                    ("total", &total.map_or_else(|| "?".to_owned(), mb)),
-                ],
-            ))
-        } else if mode == Mode::Auto {
+        let status: Option<String> = if fetching.is_none() && mode == Mode::Auto {
             self.auto_status(ui, o, &p, sending, sent.as_ref());
             None
-        } else if let Some(f) = &found {
-            Some(crate::i18n::fmt(
-                // i18n: crash report window: the same problem has an issue on GitHub already; {number} and {title} are the issue's
-                crate::i18n::t("Already reported as issue #{number}: {title}"),
-                &[("number", &f.number.to_string()), ("title", &f.title)],
-            ))
-        } else if searching {
-            // i18n: crash report window: looking on GitHub for an issue about the same problem
-            Some(crate::i18n::t("Looking for this problem on GitHub…").to_owned())
-        } else if no_symbols.is_some() {
-            // i18n: crash report window: the symbols couldn't be downloaded; the report still works
-            Some(crate::i18n::t("The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them).").to_owned())
-        } else if unpublished {
-            // i18n: crash report window: this copy is a test build made between releases, whose symbols (names for the report's lines) are not published
-            Some(crate::i18n::t("A pre-release build: its symbols aren't published, so some lines of the report show addresses instead of names (the developers can still read them).").to_owned())
         } else {
-            None
+            behind(
+                fetching,
+                found.as_ref(),
+                searching,
+                no_symbols.is_some(),
+                unpublished,
+            )
         };
         if let Some(s) = self.told.clone().or(status) {
             // One line between the report and the check box: a long one (the symbols' note, a
@@ -867,25 +945,10 @@ impl ReportWindow {
         // reports can go by itself, Send automatically comes first, then Send manually (the
         // browser's way); once it was chosen, only Send manually (the report goes as the window
         // closes).
-        let manual_label = if mode != Mode::Browser {
-            // i18n: crash report window button: send this report yourself, from your browser (GitHub's crash report form, or the issue already filed), as before automatic reports
-            "Send manually"
-        } else if found.is_some() {
-            // i18n: crash report window button: open the GitHub issue already filed (and copy the report to add it there)
-            "Open the reported issue"
-        } else {
-            // i18n: crash report window button: open GitHub's crash report form filled in
-            "Send on GitHub"
-        };
+        let manual_label = manual_label(mode, found.is_some());
         // A frozen MDM can be ended; a gone one started again.
-        let frozen = self.job.kind == Kind::Freeze && alive && !self.recovered;
-        let restart_label = if frozen {
-            // i18n: crash report window button: end the frozen MDM and start it again
-            "End and restart MDM"
-        } else {
-            // i18n: crash report window button: start MDM again
-            "Restart MDM"
-        };
+        let frozen = self.frozen(alive);
+        let restart_label = restart_label(frozen);
         let offer = mode == Mode::Offer;
         // In the row's order; the restart's place kept while it isn't shown, as before.
         let mut labels: Vec<&str> = Vec::with_capacity(6);
@@ -994,6 +1057,42 @@ impl ReportWindow {
         )
         .clicked();
 
+        self.act(
+            ui,
+            made,
+            found.as_ref(),
+            auto_payload,
+            frozen,
+            Pressed {
+                auto_send,
+                send,
+                copy,
+                folder,
+                restart,
+                close,
+            },
+        );
+    }
+
+    /// What the buttons pressed do (the same in either look).
+    #[allow(clippy::too_many_arguments)]
+    fn act(
+        &mut self,
+        ui: &Ui,
+        made: Option<Made>,
+        found: Option<&Found>,
+        auto_payload: Option<Payload>,
+        frozen: bool,
+        pressed: Pressed,
+    ) {
+        let Pressed {
+            auto_send,
+            send,
+            copy,
+            folder,
+            restart,
+            close,
+        } = pressed;
         let Some(made) = made else {
             if close {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
@@ -1007,7 +1106,7 @@ impl ReportWindow {
             self.send_now(ui.ctx(), p);
         }
         if send {
-            if let Some(f) = &found {
+            if let Some(f) = found {
                 crate::copy_text(ui.ctx(), full.clone());
                 crate::launch::open(&f.html_url);
                 // i18n: crash report window: after opening the existing issue
@@ -1098,62 +1197,26 @@ impl ReportWindow {
         sent: Option<&Outcome>,
     ) {
         let (x, y, right) = (o.x + 16.0, o.y + 452.0, o.x + RIGHT);
-        let line = |ui: &mut Ui, s: &str| {
-            let (rc, cut) = winui::text_fit(p, x, y, s, winui::TEXT(), right);
+        let (s, issue) = auto_line(sending, sent);
+        if let Some(n) = issue {
+            if winui::note_with_link(
+                ui,
+                p,
+                x,
+                y,
+                15.0,
+                &s,
+                winui::TEXT(),
+                right,
+                follow(),
+                "crash-issue",
+            ) {
+                crate::launch::open(auto::issue_url(n));
+            }
+        } else {
+            let (rc, cut) = winui::text_fit(p, x, y, &s, winui::TEXT(), right);
             if cut {
-                winui::full_on_hover(ui, rc, "crash-status", s);
-            }
-        };
-        match sent {
-            _ if sending => {
-                // i18n: crash report window: the automatic report is on its way to the developers
-                line(ui, crate::i18n::t("Sending the report…"));
-            }
-            Some(Outcome::Filed(Some(n))) => {
-                let s = crate::i18n::fmt(
-                    // i18n: crash report window: the automatic report was filed on GitHub as this issue; {number} is the issue's number
-                    crate::i18n::t("Reported: #{number}."),
-                    &[("number", &n.to_string())],
-                );
-                // i18n: crash report window: link that opens the GitHub issue the automatic report was filed as
-                if winui::note_with_link(
-                    ui,
-                    p,
-                    x,
-                    y,
-                    15.0,
-                    &s,
-                    winui::TEXT(),
-                    right,
-                    "Follow it on GitHub",
-                    "crash-issue",
-                ) {
-                    crate::launch::open(auto::issue_url(*n));
-                }
-            }
-            Some(Outcome::Filed(None) | Outcome::Held) => {
-                // i18n: crash report window: the automatic report reached the developers (not filed as a public issue, or no number given)
-                line(
-                    ui,
-                    crate::i18n::t("Sent: the developers have it. Thank you."),
-                );
-            }
-            Some(Outcome::Later(_)) => {
-                // i18n: crash report window: the automatic report couldn't be sent now (offline, server busy); it is tried again later
-                line(
-                    ui,
-                    crate::i18n::t(
-                        "The developers' server couldn't be reached: the report waits, and is sent at a later start.",
-                    ),
-                );
-            }
-            // Refused: the browser's way (`body`).
-            Some(Outcome::Refused(_)) | None => {
-                // i18n: crash report window: when reports are sent automatically, before it is sent
-                line(
-                    ui,
-                    crate::i18n::t("This report is sent automatically when you close this window."),
-                );
+                winui::full_on_hover(ui, rc, "crash-status", &s);
             }
         }
     }
@@ -1186,6 +1249,117 @@ impl ReportWindow {
 
     fn fields(&self, made: &Made) -> github::Fields {
         fields(&made.notes, made.kind, &made.signature, &self.what)
+    }
+}
+
+/// What is happening behind the window, in a line under the report: the symbols fetched, the
+/// issue found or looked for, or why the report shows addresses (`no_symbols`: they couldn't be
+/// fetched).
+fn behind(
+    fetching: Option<(u64, Option<u64>)>,
+    found: Option<&Found>,
+    searching: bool,
+    no_symbols: bool,
+    unpublished: bool,
+) -> Option<String> {
+    if let Some((done, total)) = fetching {
+        let mb = |b: u64| crate::i18n::decimal(b as f64 / 1_048_576.0, 1);
+        Some(crate::i18n::fmt(
+            // i18n: crash report window: downloading the symbols that turn addresses into function names; {done} and {total} are megabytes
+            crate::i18n::t(
+                "Making the report readable: fetching the symbols ({done} of {total} MB)…",
+            ),
+            &[
+                ("done", &mb(done)),
+                ("total", &total.map_or_else(|| "?".to_owned(), mb)),
+            ],
+        ))
+    } else if let Some(f) = found {
+        Some(crate::i18n::fmt(
+            // i18n: crash report window: the same problem has an issue on GitHub already; {number} and {title} are the issue's
+            crate::i18n::t("Already reported as issue #{number}: {title}"),
+            &[("number", &f.number.to_string()), ("title", &f.title)],
+        ))
+    } else if searching {
+        // i18n: crash report window: looking on GitHub for an issue about the same problem
+        Some(crate::i18n::t("Looking for this problem on GitHub…").to_owned())
+    } else if no_symbols {
+        // i18n: crash report window: the symbols couldn't be downloaded; the report still works
+        Some(crate::i18n::t("The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them).").to_owned())
+    } else if unpublished {
+        // i18n: crash report window: this copy is a test build made between releases, whose symbols (names for the report's lines) are not published
+        Some(crate::i18n::t("A pre-release build: its symbols aren't published, so some lines of the report show addresses instead of names (the developers can still read them).").to_owned())
+    } else {
+        None
+    }
+}
+
+/// The link to the GitHub issue an automatic report was filed as (English).
+fn follow() -> &'static str {
+    // i18n: crash report window: link that opens the GitHub issue the automatic report was filed as
+    "Follow it on GitHub"
+}
+
+/// The button that sends the report from the browser (English): beside Send automatically, to
+/// the issue already filed, or to GitHub's form.
+fn manual_label(mode: Mode, found: bool) -> &'static str {
+    if mode != Mode::Browser {
+        // i18n: crash report window button: send this report yourself, from your browser (GitHub's crash report form, or the issue already filed), as before automatic reports
+        "Send manually"
+    } else if found {
+        // i18n: crash report window button: open the GitHub issue already filed (and copy the report to add it there)
+        "Open the reported issue"
+    } else {
+        // i18n: crash report window button: open GitHub's crash report form filled in
+        "Send on GitHub"
+    }
+}
+
+/// The button that starts MDM again (English): a frozen one is ended first.
+fn restart_label(frozen: bool) -> &'static str {
+    if frozen {
+        // i18n: crash report window button: end the frozen MDM and start it again
+        "End and restart MDM"
+    } else {
+        // i18n: crash report window button: start MDM again
+        "Restart MDM"
+    }
+}
+
+/// The automatic report's line: when it goes, then how it went; and the issue it was filed as,
+/// to follow.
+fn auto_line(sending: bool, sent: Option<&Outcome>) -> (String, Option<u64>) {
+    match sent {
+        // i18n: crash report window: the automatic report is on its way to the developers
+        _ if sending => (crate::i18n::t("Sending the report…").to_owned(), None),
+        Some(Outcome::Filed(Some(n))) => (
+            crate::i18n::fmt(
+                // i18n: crash report window: the automatic report was filed on GitHub as this issue; {number} is the issue's number
+                crate::i18n::t("Reported: #{number}."),
+                &[("number", &n.to_string())],
+            ),
+            Some(*n),
+        ),
+        Some(Outcome::Filed(None) | Outcome::Held) => (
+            // i18n: crash report window: the automatic report reached the developers (not filed as a public issue, or no number given)
+            crate::i18n::t("Sent: the developers have it. Thank you.").to_owned(),
+            None,
+        ),
+        Some(Outcome::Later(_)) => (
+            // i18n: crash report window: the automatic report couldn't be sent now (offline, server busy); it is tried again later
+            crate::i18n::t(
+                "The developers' server couldn't be reached: the report waits, and is sent at a later start.",
+            )
+            .to_owned(),
+            None,
+        ),
+        // Refused: the browser's way (`body`).
+        Some(Outcome::Refused(_)) | None => (
+            // i18n: crash report window: when reports are sent automatically, before it is sent
+            crate::i18n::t("This report is sent automatically when you close this window.")
+                .to_owned(),
+            None,
+        ),
     }
 }
 

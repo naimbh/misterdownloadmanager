@@ -19,7 +19,7 @@ mod calm_add;
 mod complete_calm;
 
 #[path = "calm_msg.rs"]
-mod calm_msg;
+pub(crate) mod calm_msg;
 
 #[path = "calm_dlg.rs"]
 mod calm_dlg;

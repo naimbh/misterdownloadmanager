@@ -1479,17 +1479,17 @@ msgstr "efallai bod dirprwy yn darllen HTTPS"
 msgid "A queue downloads its files a few at a time, now or on a schedule. Add a download to one with Download later."
 msgstr "Mae ciw yn lawrlwytho ei ffeiliau ychydig ar y tro, nawr neu ar amserlen. Ychwanegwch lawrlwythiad iddo gyda Lawrlwytho'n hwyrach."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, when the user chose to send crash reports automatically: what happens to this report
 msgid "A report was saved. It goes to the developers by itself when you close this window, with your note if you write one. Nothing personal is sent."
 msgstr "Cafodd adroddiad ei gadw. Caiff ei anfon at y datblygwyr yn awtomatig pan fyddwch yn cau'r ffenestr hon, ynghyd â'ch nodyn os ysgrifennwch un. Ni anfonir unrhyw beth personol."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, when Send automatically and Send manually are offered: what the report is
 msgid "A report was saved. Sending it to the developers helps them fix this; you can read everything it holds below first."
 msgstr "Cafodd adroddiad ei gadw. Mae ei anfon at y datblygwyr yn eu helpu i drwsio hyn; gallwch ddarllen popeth sydd ynddo isod yn gyntaf."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: what the report is and what Send does
 msgid "A report was saved. Sending it to the developers on GitHub helps them fix this; you can read everything it holds below first. Nothing is sent by itself: Send opens the report form in your browser, filled in, for you to check and submit."
 msgstr "Cadwyd adroddiad. Mae ei anfon at y datblygwyr ar GitHub yn eu helpu i drwsio hyn; gallwch ddarllen popeth sydd ynddo isod yn gyntaf. Ni anfonir unrhyw beth ar ei ben ei hun: mae Anfon yn agor y ffurflen adroddiad yn eich porwr, wedi'i llenwi, i chi ei gwirio a'i chyflwyno."
@@ -1947,14 +1947,6 @@ msgstr ""
 msgid "Add {n} downloads to the list? Each video gets its own row."
 msgstr "Ychwanegu {n} lawrlwythiad at y rhestr? Mae pob fideo’n cael ei res ei hun."
 
-#. text in the Add torrent window
-msgid "add-peers"
-msgstr ""
-
-#. text in the Add torrent window
-msgid "add-trackers"
-msgstr ""
-
 #. text in the Options window; button in the Options window
 #. button: add a debrid service account (opens the sign-in)
 #. the trailing ... means it opens a window: keep it
@@ -2277,7 +2269,7 @@ msgstr "Eisoes yn eich rhestr"
 msgid "Already reported as issue #{number}: {title}"
 msgstr "Eisoes wedi'i adrodd fel mater #{number}: {title}"
 
-#. checkbox in crashui.rs
+#. checkbox in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: checkbox; the .dmp file holds what MDM had in memory
 msgid "Also attach the crash data (.dmp): it may hold addresses, cookies and passwords"
 msgstr "Atodwch y data damwain (.dmp) hefyd: gall gynnwys cyfeiriadau, cwcis a chyfrineiriau"
@@ -2676,7 +2668,7 @@ msgstr "Dechrau lawrlwytho'r mathau ffeil canlynol yn awtomatig:"
 msgid "Automation API"
 msgstr "API awtomeiddio"
 
-#. text in a download's Properties window; text in statswin.rs
+#. text in a download's Properties window; text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the column of a site's average speed
 msgid "Average speed"
 msgstr ""
@@ -2687,7 +2679,7 @@ msgstr ""
 msgid "Average speed  {rate}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the data over the time spent downloading
 msgid "Average speed:"
 msgstr ""
@@ -2744,10 +2736,6 @@ msgstr ""
 #. event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
 #. {error} = an error message (keep the braces as they are)
 msgid "Banned, but a torrent couldn't let the peer go: {error}"
-msgstr ""
-
-#. text in the Add torrent window
-msgid "banned-peers"
 msgstr ""
 
 #. text in countries.rs
@@ -2966,7 +2954,7 @@ msgstr "Burkina Faso"
 msgid "Burundi"
 msgstr "Burundi"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the day with the most data finished
 msgid "Busiest day:"
 msgstr ""
@@ -2985,12 +2973,12 @@ msgstr "Maint botwm:"
 msgid "by batch download"
 msgstr "drwy lawrlwytho mewn swp"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
 msgid "By category"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
 msgid "By kind"
 msgstr ""
@@ -3044,7 +3032,7 @@ msgstr "methu ailddechrau: mae stop yn ei gychwyn drosodd"
 msgid "Canada"
 msgstr "Canada"
 
-#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in the Batch download window in the Calm layout; text in batchphone.rs; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; text in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Link grabber window in the Calm layout; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in the mini mode window in the Calm layout; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; text in a download's progress window in the Calm layout; button in the Refresh download address window; text in the Refresh download address window in the Calm layout; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in the Add torrent window in the Calm layout; button in torrentfiles.rs; text in torrentphone.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names); button in traypanel.rs; text in the Download video window; text in the Download video window in the Calm layout; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 msgid "Cancel"
@@ -3614,7 +3602,7 @@ msgstr "Clipfwrdd"
 msgid "Clock:"
 msgstr "Cloc:"
 
-#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Calm design's sheet windows (New download, Details); text in a download's File Properties window in the Calm layout; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; text in the crash report window in the Calm layout; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in the Options window's Import settings, Send to devices and aria2 RPC windows in the Calm layout; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; text in a download's progress window in the Calm layout; button in rssdlg.rs; button in setup.rs; button in statswin.rs; text in the Statistics window in the Calm layout; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3929,7 +3917,7 @@ msgstr "Copïo dolen"
 msgid "Copy magnet link"
 msgstr "Copïo dolen magnet"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window button: copy the report's text
 msgid "Copy report"
 msgstr "Copïo adroddiad"
@@ -4128,17 +4116,17 @@ msgstr "Tywyll"
 msgid "Dark Mode support"
 msgstr "Cefnogaeth Modd Tywyll"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the data in the downloads finished in the period
 msgid "Data downloaded:"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the chart's title: data finished each day
 msgid "Data per day"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the chart's title: data finished each month
 msgid "Data per month"
 msgstr ""
@@ -5023,10 +5011,6 @@ msgstr "Golygu rheol safle"
 msgid "Edit tracker"
 msgstr ""
 
-#. text in the Add torrent window
-msgid "edit-tracker"
-msgstr ""
-
 #. text in the Options window; button in the Options window
 #. verb: edit the item
 #. the trailing ... means it opens a window: keep it
@@ -5245,10 +5229,6 @@ msgstr ""
 msgid "Excluded names..."
 msgstr ""
 
-#. text in the Add torrent window
-msgid "excluded-names"
-msgstr ""
-
 #. text in the tray icon's menu
 #. verb: quit the app
 msgid "Exit"
@@ -5395,7 +5375,7 @@ msgstr "Yn echdynnu..."
 msgid "Failed"
 msgstr "Wedi methu"
 
-#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in a dialog box; text in statswin.rs
+#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in a dialog box; text in statswin.rs; text in the Statistics window in the Calm layout
 #. label over the list of the downloads of the group that failed
 #. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
@@ -5431,7 +5411,7 @@ msgstr "Lawrlwythiadau cyflym sy'n parhau, o unrhyw ap neu'r we."
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "Cyflym: caiff y ffrydiau eu copïo fel y maent, felly gall y rhan ddechrau ychydig cyn O"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the highest average speed of one download
 msgid "Fastest download:"
 msgstr ""
@@ -5570,7 +5550,7 @@ msgstr "Ffeiliau sydd yno eisoes"
 msgid "Files at most"
 msgstr "Uchafswm nifer y ffeiliau"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: how many downloads finished in the period
 msgid "Files finished:"
 msgstr ""
@@ -5684,7 +5664,7 @@ msgstr "Mae ffeiliau gorffenedig yn aros; mae rhannau anorffenedig yn cael eu di
 msgid "Finished its part"
 msgstr ""
 
-#. text in preview.rs; text in statswin.rs
+#. text in preview.rs; text in statswin.rs; text in the Statistics window in the Calm layout
 #. label in the preview pane: when the download finished
 #. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
@@ -5707,7 +5687,7 @@ msgstr "Wrthi'n gorffen…"
 msgid "Finland"
 msgstr "Y Ffindir"
 
-#. text in netcheck.rs
+#. text in netcheck.rs; text in the Why MDM can't connect window in the Calm layout
 #. the network notice's button (#2545): opens Windows' "Allow an app through Windows Firewall" page
 msgid "Firewall settings"
 msgstr "Gosodiadau mur tân"
@@ -7127,7 +7107,7 @@ msgstr "Cadw'r un sydd yn y rhestr, a'i hailddechrau os nad yw wedi'i gorffen"
 msgid "Kenya"
 msgstr "Kenya"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
 msgid "Kept on this computer only."
 msgstr ""
@@ -7207,7 +7187,7 @@ msgstr "Laos"
 msgid "larger than a feed can be"
 msgstr "yn fwy na'r maint y gall porthiant fod"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability → Records: the largest file finished
 msgid "Largest file:"
 msgstr ""
@@ -8194,7 +8174,7 @@ msgstr "Caeodd Mister Download Manager yn annisgwyl y tro diwethaf. Mae anfon yr
 msgid "Mister Download Manager Configuration"
 msgstr "Ffurfweddiad Mister Download Manager"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 msgid "Mister Download Manager crash report"
 msgstr "Adroddiad damwain Mister Download Manager"
 
@@ -8353,7 +8333,7 @@ msgstr "Mwy o ansawdd a fformatau"
 msgid "Morocco"
 msgstr "Moroco"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 msgid "Most common failure reasons"
 msgstr ""
 
@@ -8367,7 +8347,7 @@ msgstr "Mwyaf cydnaws (H.264 + AAC)"
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "Mwyaf cydnaws (H.264 + AAC) · {height}"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 msgid "Most: {size}"
@@ -9123,8 +9103,9 @@ msgstr "Dim ar y dudalen hon"
 msgid "None ticked: every feed."
 msgstr "Dim un wedi'i dicio: pob porthiant."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: no speed to show (nothing timed in the period)
+#. Statistics window: an empty list
 msgid "None yet"
 msgstr ""
 
@@ -9401,7 +9382,7 @@ msgstr "Nid oes dim yn lawrlwytho"
 msgid "Nothing matches"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: nothing recorded in the period
 msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
 msgstr ""
@@ -9531,7 +9512,7 @@ msgstr "All-lein"
 msgid "Offline ({status})"
 msgstr "All-lein ({status})"
 
-#. button in the Batch download window; text in the Batch download window in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in the Torrent settings window in the Calm layout; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in the Batch download window in the Calm layout; text in the New download window (Download File Info, Enter new address) in the Calm layout; text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in calm_msg.rs; text in the Options window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Help menu's windows in the Calm layout (shortcuts, Tell a friend); button in langpick.rs; text in the Language window in the Calm layout; text in moved.rs; text in the Why MDM can't connect window in the Calm layout; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names); text in zipphone.rs; text in zippreview.rs
 #. the phone's browser: OK
 msgid "OK"
 msgstr "Iawn"
@@ -9746,7 +9727,7 @@ msgstr "Agorwch Bitdefender → Protection → Firewall → Settings → Rules �
 msgid "Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK."
 msgstr "Agorwch ESET a phwyswch F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: gosodwch Action i Allow, Direction i Out, Application i {program}, yna dewiswch OK."
 
-#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Download complete window in the Calm layout; text in crashui.rs; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
+#. text in a dialog box in the Calm layout (Columns, Speed Limiter settings, Download later, Downloads complete); text in the Download complete window in the Calm layout; text in crashui.rs; text in the crash report window in the Calm layout; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
 #. button that opens the torrent's containing folder in the file manager
@@ -9985,10 +9966,6 @@ msgstr "Tracwyr eich hun"
 #. the trailing ... means it opens a window: keep it
 msgid "Own trackers..."
 msgstr "Tracwyr eich hun..."
-
-#. text in the Add torrent window
-msgid "own-trackers"
-msgstr ""
 
 #. text in the Link grabber window; text in grabberphone.rs
 #. Link grabber: the box that edits the selected package
@@ -10254,7 +10231,7 @@ msgstr ""
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "Cafwyd hyd i gyfoedion, ond nid oes yr un wedi ateb eto. Efallai bod wal dân neu VPN yn rhwystro'r cysylltiadau."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: label before the period picker
 msgid "Period:"
 msgstr ""
@@ -10660,7 +10637,7 @@ msgstr ""
 msgid "Read on this computer only, and sent only to the video's site."
 msgstr "Darllenir ar y cyfrifiadur hwn yn unig, ac anfonir i safle'r fideo yn unig."
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: shown while the crash dump is being read
 msgid "Reading the crash data…"
 msgstr "Yn darllen y data damwain…"
@@ -10670,7 +10647,7 @@ msgstr "Yn darllen y data damwain…"
 msgid "Reading the file list..."
 msgstr "Yn darllen y rhestr ffeiliau..."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: while the record is being read
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the statistics..."
@@ -10748,7 +10725,7 @@ msgstr "Methodd yr ail-wirio: {error}"
 msgid "Recording..."
 msgstr "Wrthi'n recordio..."
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
 msgid "Records"
 msgstr ""
@@ -10798,7 +10775,7 @@ msgstr "Rhanbarthol"
 msgid "Regular expressions"
 msgstr "Mynegiadau rheolaidd"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
 msgid "Reliability"
 msgstr ""
@@ -10925,7 +10902,7 @@ msgstr "Dileu {name} o'r rhestr?"
 msgid "Removed \"{name}\""
 msgstr "Wedi tynnu “{name}”"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Reliability: downloads removed from the list before they finished, in the period
 msgid "Removed before finishing:"
 msgstr ""
@@ -11016,7 +10993,7 @@ msgstr "Ailosod"
 msgid "Reset statistics"
 msgstr ""
 
-#. text in statswin.rs; button in statswin.rs
+#. text in statswin.rs; button in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a button: deletes the statistics record, after a question
 #. the trailing ... means it opens a window: keep it
 msgid "Reset statistics..."
@@ -11506,12 +11483,12 @@ msgstr "Dewis y rhain"
 msgid "Selected: {files}, {size}"
 msgstr "Dewiswyd: {files}, {size}"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window button: send this report to the developers now, and every report after it by itself (changed in Options → General)
 msgid "Send automatically"
 msgstr "Anfon yn awtomatig"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, under the note box, when Send automatically is offered: what an automatic report holds
 msgid "Send automatically sends where in MDM's code this happened and which MDM and system it ran on, and your note privately. Nothing personal."
 msgstr "Mae anfon yn awtomatig yn anfon gwybodaeth am ble yng nghod MDM y digwyddodd hyn ac am ba fersiwn o MDM a pha system yr oedd yn rhedeg arni, yn ogystal â'ch nodyn yn breifat. Dim byd personol."
@@ -11584,6 +11561,7 @@ msgid "Sent"
 msgstr "Anfonwyd"
 
 #. text in crashui.rs
+#. crash report window: the automatic report reached the developers (not filed as a public issue, or no number given)
 msgid "Sent: the developers have it. Thank you."
 msgstr "Wedi'i anfon: mae gan y datblygwyr ef. Diolch."
 
@@ -12621,12 +12599,12 @@ msgstr ""
 msgid "State"
 msgstr "Cyflwr"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. the Statistics window's title (Downloads → Statistics...)
 msgid "Statistics"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
 msgid "Statistics are off: new downloads aren't counted."
 msgstr ""
@@ -12883,7 +12861,7 @@ msgstr ""
 msgid "Sudan"
 msgstr "Swdan"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with the totals and the chart of data per day
 msgid "Summary"
 msgstr ""
@@ -13400,6 +13378,7 @@ msgid "The destination keeps changing. Stop changes to its files and try startin
 msgstr "Mae'r gyrchfan yn newid yn barhaus. Atal newidiadau i'w ffeiliau a cheisio cychwyn y cenllif eto."
 
 #. text in crashui.rs
+#. crash report window: the automatic report couldn't be sent now (offline, server busy); it is tried again later
 msgid "The developers' server couldn't be reached: the report waits, and is sent at a later start."
 msgstr "Methu cyrraedd gweinydd y datblygwyr: mae'r adroddiad yn aros, ac fe'i hanfonir wrth gychwyn yn ddiweddarach."
 
@@ -13772,7 +13751,7 @@ msgstr "nid oes gan y datganiad {what}"
 msgid "the release's checksum list is not signed by its publisher's key"
 msgstr "nid yw rhestr symiau gwirio'r datganiad wedi'i llofnodi gan allwedd ei gyhoeddwr"
 
-#. text in crashui.rs; text in phonesystem.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout; text in phonesystem.rs
 #. crash report window: label above the report's text
 #. the phone's crash report: the section of the report itself
 msgid "The report"
@@ -14033,19 +14012,19 @@ msgstr "cafodd tystysgrif ddiogelwch y safle ei gwrthod, felly ni all MDM fod yn
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "cafodd tystysgrif ddiogelwch y safle ei dirymu gan ei chyhoeddwr, felly ni fydd MDM yn ymddiried ynddi"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the record couldn't be read; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The statistics couldn't be read: {error}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The statistics couldn't be reset: {error}"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: a note at its foot after Reset statistics...: the record was emptied
 msgid "The statistics were reset."
 msgstr ""
@@ -14573,6 +14552,7 @@ msgid "This report couldn't be sent automatically: Send on GitHub sends it from 
 msgstr "Doedd dim modd anfon yr adroddiad hwn yn awtomatig: mae Anfon ar GitHub yn ei anfon o'ch porwr."
 
 #. text in crashui.rs
+#. crash report window: when reports are sent automatically, before it is sent
 msgid "This report is sent automatically when you close this window."
 msgstr "Caiff yr adroddiad hwn ei anfon yn awtomatig pan fyddwch yn cau'r ffenestr hon."
 
@@ -14744,7 +14724,7 @@ msgstr "Wedi'u ticio: {files}, {size}"
 msgid "Time left"
 msgstr "Amser ar ôl"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
 msgid "Time spent downloading:"
 msgstr ""
@@ -14870,7 +14850,7 @@ msgstr "gormod o ailgyfeiriadau"
 msgid "Tools"
 msgstr ""
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
 msgid "Top sites"
 msgstr ""
@@ -14928,7 +14908,7 @@ msgstr "Gosodiadau torrent"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "Mae gosodiadau cenllif yn dweud i ddefnyddio’r dirprwy, ond nid oes gan Dirprwy / Socks ddirprwy SOCKS5"
 
-#. text in the Calm interface's main window; text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs; text in the Torrent settings window in the Calm layout
+#. text in the Calm interface's main window; text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs; text in the Torrent settings window in the Calm layout; text in a list of addresses or names in the Calm layout (Banned peers, Own trackers, Add trackers, Add peers, Excluded names)
 #. category name: torrent downloads (BitTorrent)
 #. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
@@ -15094,7 +15074,7 @@ msgstr "Diffodd y cyfrifiadur pan fydd wedi gorffen"
 msgid "Turn off now"
 msgstr "Diffodd nawr"
 
-#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the Statistics window in the Calm layout; text in the tray icon's menu
 #. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
@@ -15264,7 +15244,7 @@ msgstr "Wganda"
 msgid "Ukraine"
 msgstr "Wcráin"
 
-#. text in netcheck.rs
+#. text in netcheck.rs; text in the Why MDM can't connect window in the Calm layout
 #. the network notice's button (#2545): turns off the Windows Firewall rule that blocks MDM (Windows asks for permission)
 msgid "Unblock"
 msgstr "Dadflocio"
@@ -16039,7 +16019,7 @@ msgstr "Gorllewin Sahara"
 msgid "What an archive holds goes:"
 msgstr "Mae'r hyn y mae archif yn ei ddal yn mynd:"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: label above the exact data an automatic report sends (See what's sent)
 msgid "What is sent automatically, exactly"
 msgstr "Beth yn union sy'n cael ei anfon yn awtomatig"
@@ -16054,7 +16034,7 @@ msgstr ""
 msgid "What the * becomes"
 msgstr "Beth mae'r * yn dod yn"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window: label of the box where the user describes what they did
 msgid "What were you doing when it happened? (optional)"
 msgstr "Beth oeddech chi'n ei wneud pan ddigwyddodd? (dewisol)"
@@ -16141,7 +16121,7 @@ msgstr "Pan fydd {name} yn peidio â chael ei rannu ar ôl gorffen:"
 msgid "Where downloads are saved"
 msgstr "Lle caiff lawrlwythiadau eu cadw"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: the tab with data by category, by kind of download and by site
 msgid "Where from"
 msgstr ""
@@ -16423,7 +16403,7 @@ msgstr ""
 msgid "your Google account has no access to this file, or its owner turned off downloading"
 msgstr "Nid oes gan eich cyfrif Google fynediad i'r ffeil hon, neu mae ei pherchennog wedi diffodd y gallu i'w lawrlwytho"
 
-#. text in crashui.rs
+#. text in crashui.rs; text in the crash report window in the Calm layout
 #. crash report window, under the note box when reports are sent automatically: the note isn't public
 msgid "Your note stays private: only MDM's developer reads it, it is never posted on GitHub."
 msgstr "Mae eich nodyn yn aros yn breifat: dim ond datblygwr MDM sy'n ei ddarllen; ni chaiff byth ei bostio ar GitHub."
@@ -17111,7 +17091,7 @@ msgstr "{n} lawrlwythiad wedi'i oedi"
 msgid "{n} download removed"
 msgstr "{n} lawrlwythiad wedi'i dynnu"
 
-#. text in statswin.rs
+#. text in statswin.rs; text in the Statistics window in the Calm layout
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
 msgid "{n} lines of the record couldn't be read and are left out."
