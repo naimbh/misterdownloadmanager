@@ -42,7 +42,12 @@ out target "$target"
 out release "$release"
 
 if git merge-base --is-ancestor "$target" HEAD; then
-  summary "Nothing new from the original."
+  # Already here (merged by hand, say): a release of it still needs its tag here.
+  if [ -n "$release" ]; then
+    summary "The original’s $release is already merged; it gets its tag here."
+  else
+    summary "Nothing new from the original."
+  fi
   out changed false
   exit 0
 fi

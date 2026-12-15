@@ -48,6 +48,14 @@ jobs:
       - name: Push it to sync/upstream
         if: steps.merge.outputs.changed == 'true'
         run: git push --force origin HEAD:refs/heads/sync/upstream
+      - name: Tag a release already merged
+        if: steps.merge.outputs.changed == 'false' && steps.merge.outputs.release != ''
+        env:
+          TAG: ${{ steps.merge.outputs.release }}
+        run: |
+          git tag "$TAG" HEAD
+          git push origin "refs/tags/$TAG"
+          echo "Tagged $TAG: the release is building." >>"$GITHUB_STEP_SUMMARY"
 
   test:
     needs: merge
