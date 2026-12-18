@@ -35,22 +35,6 @@ ver() { python3 tools/release/version.py; }
 # Whether version $1 is later than $2 (both X.Y.Z).
 later() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
 ours_ver="$(ver)"
-# Sets the version in Cargo.toml's [workspace.package] and the workspace's own crates in
-# Cargo.lock (those without a source), with no Cargo: the runner has no crates index.
-set_ver() {
-  python3 - "$1" <<'PY'
-import re, sys
-new = sys.argv[1]
-t = open("Cargo.toml").read()
-t = re.sub(r'(?ms)(^\[workspace\.package\]\s*$.*?^version\s*=\s*")[^"]*(")', rf"\g<1>{new}\2", t, count=1)
-open("Cargo.toml", "w").write(t)
-blocks = open("Cargo.lock").read().split("\n\n")
-for k, b in enumerate(blocks):
-    if b.startswith("[[package]]") and "\nsource = " not in b:
-        blocks[k] = re.sub(r'(?m)^version = "[^"]*"', f'version = "{new}"', b, count=1)
-open("Cargo.lock", "w").write("\n\n".join(blocks))
-PY
-}
 
 # The original's newest release, and whether it is merged here.
 release=""
@@ -132,7 +116,7 @@ fi
 want="$ours_ver"
 [ -n "$release" ] && want="${release#v}"
 if [ "$(ver)" != "$want" ]; then
-  set_ver "$want"
+  python3 tools/release/version.py set "$want" --no-cargo >/dev/null
 fi
 # The modern interface's texts and the original's new ones, in one catalog.
 python3 tools/i18n/extract.py >/dev/null

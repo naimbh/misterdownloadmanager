@@ -191,8 +191,10 @@ def check(root: Path, tag: str | None) -> list[str]:
     return errors
 
 
-def set_version(root: Path, new: str, *, lock: bool = True) -> str:
-    """Write `new` on the one line; Cargo.lock follows (cargo update --workspace)."""
+def set_version(root: Path, new: str, *, lock: bool = True, cargo: bool = True) -> str:
+    """Write `new` on the one line; Cargo.lock follows (cargo update --workspace, or with
+    `cargo=False` the workspace's own entries edited in place, where there is no crates index:
+    the fork's sync)."""
     v = Version(new)
     path = cargo_toml(root)
     text = path.read_bytes().decode("utf-8")
@@ -200,8 +202,18 @@ def set_version(root: Path, new: str, *, lock: bool = True) -> str:
     if not m:
         raise SystemExit("no [workspace.package] version in Cargo.toml")
     path.write_bytes((text[: m.start(1)] + v.display + text[m.end(1):]).encode("utf-8"))
-    if lock:
+    if lock and cargo:
         subprocess.run(["cargo", "update", "--workspace", "--offline"], cwd=root, check=True)
+    elif lock:
+        names = workspace_crates(root)
+        lock_path = root / "Cargo.lock"
+        text = lock_path.read_bytes().decode("utf-8")
+
+        def entry(m: re.Match[str]) -> str:
+            return m.group(1) + (v.display if m.group(2) in names else m.group(3)) + '"'
+
+        text = re.sub(r'(?m)(^\[\[package\]\]\r?\nname = "([^"]+)"\r?\nversion = ")([^"]+)"', entry, text)
+        lock_path.write_bytes(text.encode("utf-8"))
     return v.display
 
 
@@ -244,9 +256,11 @@ def main(argv: list[str]) -> int:
             return 1
         print(f"version {source(root)} ok" + (f", tag {tag} ok" if tag else ""))
     elif cmd == "set":
+        cargo = "--no-cargo" not in rest
+        rest = [a for a in rest if a != "--no-cargo"]
         if len(rest) != 1:
-            raise SystemExit("usage: version.py set <X.Y.Z | X.Y.Z-pre.N>")
-        v = set_version(root, rest[0])
+            raise SystemExit("usage: version.py set <X.Y.Z | X.Y.Z-pre.N> [--no-cargo]")
+        v = set_version(root, rest[0], cargo=cargo)
         print(f"Cargo.toml and Cargo.lock now say {v}. "
               + (f"The changelog: `python tools/release/changelog.py release {v} --date <date>` "
                  "(changes/ into ## [" + v + "]); " if "-" not in v else "")
