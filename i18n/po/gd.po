@@ -19271,7 +19271,7 @@ msgctxt "menu"
 msgid "Aqua"
 msgstr "Aqua"
 
-#. menu command in the main window
+#. menu command in the Calm interface's main window; menu command in the main window
 msgctxt "menu"
 msgid "Arrange files"
 msgstr "Cuir faidhlichean air dòigh"
@@ -19432,6 +19432,11 @@ msgstr "Gea&rr"
 msgctxt "menu"
 msgid "Dark Mode support"
 msgstr "Taic Modh Dorcha"
+
+#. menu command in the Calm interface's main window
+msgctxt "menu"
+msgid "Date"
+msgstr ""
 
 #. menu command in the main window
 #. Calm's sort menu: by when each download was added
@@ -19714,6 +19719,11 @@ msgctxt "menu"
 msgid "Mi&nimize"
 msgstr ""
 
+#. menu command in the Calm interface's main window
+msgctxt "menu"
+msgid "Mini mode"
+msgstr ""
+
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgctxt "menu"
@@ -19725,7 +19735,7 @@ msgctxt "menu"
 msgid "Move/Rename (Ctrl-M)"
 msgstr "Gluais/Ath-ainmich (Ctrl-M)"
 
-#. menu command in the main window
+#. menu command in the Calm interface's main window; menu command in the main window
 #. Calm's sort menu: by the file's name
 msgctxt "menu"
 msgid "Name"
@@ -19983,7 +19993,7 @@ msgctxt "menu"
 msgid "Show Mister Download Manager"
 msgstr "Seall Mister Download Manager"
 
-#. menu command in the main window
+#. menu command in the Calm interface's main window; menu command in the main window
 #. Calm's sort menu: by the file's size
 msgctxt "menu"
 msgid "Size"
@@ -20141,7 +20151,7 @@ msgctxt "menu"
 msgid "To &text file..."
 msgstr "Gu faidhle &teacsa..."
 
-#. menu command in the main window; menu command in the main window (menus, toolbar, Categories pane)
+#. menu command in the Calm interface's main window; menu command in the main window; menu command in the main window (menus, toolbar, Categories pane)
 #. noun: the toolbar (submenu of View with its settings)
 msgctxt "menu"
 msgid "Toolbar"
@@ -20171,6 +20181,11 @@ msgstr "Tionndaidh &air"
 msgctxt "menu"
 msgid "Turn of&f"
 msgstr "Tionndaidh &dheth"
+
+#. menu command in the Calm interface's main window
+msgctxt "menu"
+msgid "Type"
+msgstr ""
 
 #. menu command in the main window
 #. the trailing ... means it opens a window: keep it

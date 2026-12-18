@@ -3,9 +3,12 @@
 #
 #   tools/sync/upstream.sh            merge into the current branch (CI runs it on main)
 #
-# What it merges: the original's newest release, when this fork doesn't have a release of that
-# version yet (so the fork's release is exactly that version plus the modern interface); else the
-# original's main.
+# What it merges: the original's newest release, when it isn't merged here yet; else the
+# original's main. A release merged here is released by this fork too, as the original's version,
+# or one patch above this fork's own when the fork has released that version or a later one
+# itself (its own fixes between the original's releases: 0.6.1 here, then the original's 0.6.1
+# comes out as 0.6.2). The version line of Cargo.toml and Cargo.lock is settled that way too, and
+# on a merge of the original's main it keeps this fork's.
 #
 # Files that clash on every sync are settled here: CHANGELOG.md and ROADMAP.md take the original's
 # copy, README.md keeps this fork's, and i18n/en.tsv is made again from the code
@@ -28,32 +31,63 @@ git remote get-url upstream >/dev/null 2>&1 || git remote add upstream "$UPSTREA
 # The original's tags would clash with this fork's own tags of the same names, so none are fetched.
 git fetch --quiet --no-tags upstream main
 
-# The original's newest release, and whether this fork has released that version.
+ver() { python3 tools/release/version.py; }
+# Whether version $1 is later than $2 (both X.Y.Z).
+later() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
+ours_ver="$(ver)"
+# Sets the version in Cargo.toml's [workspace.package] and the workspace's own crates in
+# Cargo.lock (those without a source), with no Cargo: the runner has no crates index.
+set_ver() {
+  python3 - "$1" <<'PY'
+import re, sys
+new = sys.argv[1]
+t = open("Cargo.toml").read()
+t = re.sub(r'(?ms)(^\[workspace\.package\]\s*$.*?^version\s*=\s*")[^"]*(")', rf"\g<1>{new}\2", t, count=1)
+open("Cargo.toml", "w").write(t)
+blocks = open("Cargo.lock").read().split("\n\n")
+for k, b in enumerate(blocks):
+    if b.startswith("[[package]]") and "\nsource = " not in b:
+        blocks[k] = re.sub(r'(?m)^version = "[^"]*"', f'version = "{new}"', b, count=1)
+open("Cargo.lock", "w").write("\n\n".join(blocks))
+PY
+}
+
+# The original's newest release, and whether it is merged here.
 release=""
+upstream_ver=""
 latest="$(gh release view --repo "$UPSTREAM_REPO" --json tagName --jq .tagName 2>/dev/null || true)"
-if [ -n "$latest" ] && [ -z "$(git ls-remote --tags origin "refs/tags/$latest")" ]; then
+target="$(git rev-parse upstream/main)"
+if [ -n "$latest" ]; then
   git fetch --quiet --no-tags upstream "refs/tags/$latest:refs/upstream-tags/$latest"
-  release="$latest"
-  target="$(git rev-parse "refs/upstream-tags/$latest^{commit}")"
-else
-  target="$(git rev-parse upstream/main)"
+  tagged="$(git rev-parse "refs/upstream-tags/$latest^{commit}")"
+  if ! git merge-base --is-ancestor "$tagged" HEAD; then
+    target="$tagged"
+    upstream_ver="${latest#v}"
+    if later "$upstream_ver" "$ours_ver"; then
+      release="v$upstream_ver"
+    else
+      release="v$(python3 -c 'import sys; a, b, c = sys.argv[1].split("."); print(f"{a}.{b}.{int(c) + 1}")' "$ours_ver")"
+    fi
+  elif [ "$ours_ver" = "${latest#v}" ] && [ -z "$(git ls-remote --tags origin "refs/tags/$latest")" ]; then
+    # Merged by hand, at its version, and not released here yet: it gets its tag here.
+    summary "The original’s $latest is already merged; it gets its tag here."
+    out target "$tagged"
+    out release "$latest"
+    out changed false
+    exit 0
+  fi
 fi
 out target "$target"
 out release "$release"
 
 if git merge-base --is-ancestor "$target" HEAD; then
-  # Already here (merged by hand, say): a release of it still needs its tag here.
-  if [ -n "$release" ]; then
-    summary "The original’s $release is already merged; it gets its tag here."
-  else
-    summary "Nothing new from the original."
-  fi
+  summary "Nothing new from the original."
   out changed false
   exit 0
 fi
 
 what="the original’s main"
-[ -n "$release" ] && what="the original’s $release"
+[ -n "$release" ] && what="the original’s $latest"
 if ! git merge --no-ff --no-edit -m "Merge $what (${target:0:8})" "$target" >/dev/null 2>&1; then
   for f in "${SETTLED[@]}"; do
     if git diff --name-only --diff-filter=U | grep -qx "$f"; then
@@ -63,6 +97,15 @@ if ! git merge --no-ff --no-edit -m "Merge $what (${target:0:8})" "$target" >/de
   for f in "${KEPT[@]}"; do
     if git diff --name-only --diff-filter=U | grep -qx "$f"; then
       git checkout --ours -- "$f" && git add -- "$f"
+    fi
+  done
+  # Cargo.toml and Cargo.lock: when this fork changed only their version lines, the original's
+  # copy (the version is set below); any other change of the fork's there stops the merge.
+  base="$(git merge-base HEAD "$target")"
+  for f in Cargo.toml Cargo.lock; do
+    if git diff --name-only --diff-filter=U | grep -qx "$f" &&
+      ! git diff "$base" HEAD -- "$f" | grep '^[-+]' | grep -v '^[-+][-+]' | grep -qv '^[-+]version = '; then
+      git checkout --theirs -- "$f" && git add -- "$f"
     fi
   done
   if git diff --name-only --diff-filter=U | grep -qx "i18n/en.tsv"; then
@@ -85,10 +128,16 @@ if ! git merge --no-ff --no-edit -m "Merge $what (${target:0:8})" "$target" >/de
   git commit --quiet --no-edit
 fi
 
+# The version: the release's (see the top), or this fork's on a merge of the original's main.
+want="$ours_ver"
+[ -n "$release" ] && want="${release#v}"
+if [ "$(ver)" != "$want" ]; then
+  set_ver "$want"
+fi
 # The modern interface's texts and the original's new ones, in one catalog.
 python3 tools/i18n/extract.py >/dev/null
-if ! git diff --quiet -- i18n/en.tsv; then
-  git add i18n/en.tsv
+if ! git diff --quiet -- i18n/en.tsv Cargo.toml Cargo.lock; then
+  git add i18n/en.tsv Cargo.toml Cargo.lock
   git commit --quiet --amend --no-edit
 fi
 

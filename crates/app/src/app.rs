@@ -33200,3 +33200,69 @@ mod unfinished_tests {
         assert!(b.notice.as_ref().is_some_and(|(_, t)| *t == said));
     }
 }
+
+/// Calm's Select all, from the menu and from Ctrl+A, selects every download the list shows.
+#[cfg(test)]
+mod calm_select_all_tests {
+    use super::*;
+
+    fn frame(app: &mut App, ctx: &egui::Context, events: Vec<egui::Event>) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1000.0, 600.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| app.paint(ui));
+        out.textures_delta.clear();
+    }
+
+    fn calm_app() -> std::mem::ManuallyDrop<App> {
+        let items = (1..=4)
+            .map(|id| {
+                let dest = std::env::temp_dir().join(format!("calm-sel-{id}.bin"));
+                let mut i = Item::new(
+                    id,
+                    url::Url::parse(&format!("http://127.0.0.1:9/{id}.bin")).unwrap(),
+                    dest,
+                    Category::General,
+                );
+                i.status = Status::Complete;
+                i
+            })
+            .collect();
+        let mut app = start_disk_tests::app_with(items);
+        app.settings.interface = "calm".into();
+        app
+    }
+
+    #[test]
+    fn the_menu_selects_every_row() {
+        let mut app = calm_app();
+        let ctx = egui::Context::default();
+        frame(&mut app, &ctx, vec![]);
+        app.run(Cmd::SelectAll, None, &ctx);
+        frame(&mut app, &ctx, vec![]);
+        frame(&mut app, &ctx, vec![]);
+        assert_eq!(app.selection.ids().len(), 4);
+    }
+
+    #[test]
+    fn ctrl_a_selects_every_row() {
+        let mut app = calm_app();
+        let ctx = egui::Context::default();
+        frame(&mut app, &ctx, vec![]);
+        let key = |pressed| egui::Event::Key {
+            key: egui::Key::A,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        frame(&mut app, &ctx, vec![key(true), key(false)]);
+        frame(&mut app, &ctx, vec![]);
+        assert_eq!(app.selection.ids().len(), 4);
+    }
+}

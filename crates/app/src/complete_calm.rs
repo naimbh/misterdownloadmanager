@@ -28,8 +28,8 @@ enum More {
 }
 
 impl Complete {
-    /// The Calm card: its own window (the classic one's id), not taking the focus when it
-    /// opens, above the other programs' windows until it is clicked, as the classic one.
+    /// The Calm card: its own window (the classic one's id), above the other programs' windows
+    /// until it is clicked. On macOS it takes the focus once shown; elsewhere it doesn't.
     pub(super) fn show_calm(&mut self, ctx: &egui::Context) -> Outcome<()> {
         let id = format!("complete-{}", self.id);
         self.seen |= notice_seen(ctx, &id);
@@ -87,7 +87,18 @@ impl Complete {
         });
         follow_scale(ctx, vid, key, size);
         let open = matches!(out, Outcome::Open);
-        keep_theme(ctx, vid, key, title, pal().dark, open, false);
+        // On macOS it comes up as the active window once it is shown, in front of the browser
+        // that finished the download, so its buttons and keys work at once (asked for by users;
+        // elsewhere it stays a passive notice that doesn't take the keyboard).
+        keep_theme(
+            ctx,
+            vid,
+            key,
+            title,
+            pal().dark,
+            open,
+            cfg!(target_os = "macos") && !self.seen,
+        );
         if !open {
             forget_place(ctx, key);
             leave_stack(ctx, self.id);

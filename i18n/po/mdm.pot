@@ -19098,7 +19098,7 @@ msgctxt "menu"
 msgid "Aqua"
 msgstr ""
 
-#. menu command in the main window
+#. menu command in the Calm interface's main window; menu command in the main window
 msgctxt "menu"
 msgid "Arrange files"
 msgstr ""
@@ -19258,6 +19258,11 @@ msgstr ""
 #. menu command in the main window
 msgctxt "menu"
 msgid "Dark Mode support"
+msgstr ""
+
+#. menu command in the Calm interface's main window
+msgctxt "menu"
+msgid "Date"
 msgstr ""
 
 #. menu command in the main window
@@ -19541,6 +19546,11 @@ msgctxt "menu"
 msgid "Mi&nimize"
 msgstr ""
 
+#. menu command in the Calm interface's main window
+msgctxt "menu"
+msgid "Mini mode"
+msgstr ""
+
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgctxt "menu"
@@ -19552,7 +19562,7 @@ msgctxt "menu"
 msgid "Move/Rename (Ctrl-M)"
 msgstr ""
 
-#. menu command in the main window
+#. menu command in the Calm interface's main window; menu command in the main window
 #. Calm's sort menu: by the file's name
 msgctxt "menu"
 msgid "Name"
@@ -19810,7 +19820,7 @@ msgctxt "menu"
 msgid "Show Mister Download Manager"
 msgstr ""
 
-#. menu command in the main window
+#. menu command in the Calm interface's main window; menu command in the main window
 #. Calm's sort menu: by the file's size
 msgctxt "menu"
 msgid "Size"
@@ -19968,7 +19978,7 @@ msgctxt "menu"
 msgid "To &text file..."
 msgstr ""
 
-#. menu command in the main window; menu command in the main window (menus, toolbar, Categories pane)
+#. menu command in the Calm interface's main window; menu command in the main window; menu command in the main window (menus, toolbar, Categories pane)
 #. noun: the toolbar (submenu of View with its settings)
 msgctxt "menu"
 msgid "Toolbar"
@@ -19997,6 +20007,11 @@ msgstr ""
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgctxt "menu"
 msgid "Turn of&f"
+msgstr ""
+
+#. menu command in the Calm interface's main window
+msgctxt "menu"
+msgid "Type"
 msgstr ""
 
 #. menu command in the main window

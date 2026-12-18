@@ -11207,7 +11207,7 @@ menu	Applies the next time MDM starts	Applies the next time MDM starts
 #. menu command in the main window
 #. View → Theme: a style theme's name (Mac OS X's look), a name: keep "Aqua" as written
 menu	Aqua	Aqua
-#. menu command in the main window
+#. menu command in the Calm interface's main window; menu command in the main window
 menu	Arrange files	Arrange files
 #. menu command in the main window
 #. Calm's sort menu: smallest, oldest or A first
@@ -11288,6 +11288,8 @@ menu	Create new queue	Create new queue
 menu	Cu&t	Cu&t
 #. menu command in the main window
 menu	Dark Mode support	Dark Mode support
+#. menu command in the Calm interface's main window
+menu	Date	Date
 #. menu command in the main window
 #. Calm's sort menu: by when each download was added
 menu	Date added	Date added
@@ -11431,12 +11433,14 @@ menu	Metro	Metro
 #. the window menu (a right-click on the title bar)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Mi&nimize	Mi&nimize
+#. menu command in the Calm interface's main window
+menu	Mini mode	Mini mode
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Mister Download Manager &Home Page	Mister Download Manager &Home Page
 #. menu command in the main window
 menu	Move/Rename (Ctrl-M)	Move/Rename (Ctrl-M)
-#. menu command in the main window
+#. menu command in the Calm interface's main window; menu command in the main window
 #. Calm's sort menu: by the file's name
 menu	Name	Name
 #. menu command in the main window
@@ -11568,7 +11572,7 @@ menu	Share...	Share...
 menu	Show &drop target	Show &drop target
 #. menu command in the main window
 menu	Show Mister Download Manager	Show Mister Download Manager
-#. menu command in the main window
+#. menu command in the Calm interface's main window; menu command in the main window
 #. Calm's sort menu: by the file's size
 menu	Size	Size
 #. menu command in the main window
@@ -11648,7 +11652,7 @@ menu	To &IDM export file...	To &IDM export file...
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 menu	To &text file...	To &text file...
-#. menu command in the main window; menu command in the main window (menus, toolbar, Categories pane)
+#. menu command in the Calm interface's main window; menu command in the main window; menu command in the main window (menus, toolbar, Categories pane)
 #. noun: the toolbar (submenu of View with its settings)
 menu	Toolbar	Toolbar
 #. menu command in the main window
@@ -11664,6 +11668,8 @@ menu	Turn o&n	Turn o&n
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Turn of&f	Turn of&f
+#. menu command in the Calm interface's main window
+menu	Type	Type
 #. menu command in the main window
 #. the trailing ... means it opens a window: keep it
 menu	Verify checksum...	Verify checksum...

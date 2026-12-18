@@ -2432,8 +2432,9 @@ impl App {
                 ctx.data_mut(|d| d.insert_temp(keys_id, true));
                 ctx.request_repaint();
             }
-            let (find, add, clip, del, shift_del) = ctx.input_mut(|i| {
+            let (all, find, add, clip, del, shift_del) = ctx.input_mut(|i| {
                 (
+                    i.consume_key(egui::Modifiers::COMMAND, egui::Key::A),
                     i.consume_key(egui::Modifiers::COMMAND, egui::Key::F),
                     i.consume_key(egui::Modifiers::COMMAND, egui::Key::N),
                     i.consume_key(egui::Modifiers::COMMAND, egui::Key::B),
@@ -2441,7 +2442,9 @@ impl App {
                     i.modifiers.shift && i.key_pressed(egui::Key::Delete),
                 )
             });
-            chosen = if find {
+            chosen = if all {
+                Some((Cmd::SelectAll, None))
+            } else if find {
                 Some((Cmd::Find, None))
             } else if add {
                 Some((Cmd::AddUrl, None))
@@ -2591,6 +2594,15 @@ fn calm_popup(
     let mut path: Vec<usize> = ctx.data(|d| d.get_temp(path_id)).unwrap_or_default();
     let mut result = PopupResult::Open;
     let mut cards: Vec<Rect> = Vec::new();
+    // The last frame's cards and pointer, and when the pointer started crossing other rows on
+    // its way to an open submenu: what keeps that submenu open meanwhile.
+    let cards_id = Id::unique(("calm-popup-cards", id));
+    let last_id = Id::unique(("calm-popup-last", id));
+    let aim_id = Id::unique(("calm-popup-aim", id));
+    let was_cards: Vec<Rect> = ctx.data(|d| d.get_temp(cards_id)).unwrap_or_default();
+    let last: Option<Pos2> = ctx.data(|d| d.get_temp(last_id));
+    let now = ctx.input(|i| i.time);
+    let mut aiming = false;
     let screen = ctx.content_rect();
     // Each level: its entries, where it opens.
     let mut level: &[MenuEntry<Cmd>] = entries;
@@ -2658,6 +2670,20 @@ fn calm_popup(
             }
             found
         };
+        // On the way to this level's open submenu (or over it, where it covers this level), the
+        // rows crossed don't take over: moving from a row to its submenu goes over the rows
+        // beside it (the "Toolbar" under "Arrange files"), which used to close the submenu.
+        let hold = match (path.get(depth), hover_k, pointer, was_cards.get(depth + 1)) {
+            (Some(&open), Some(h), Some(q), Some(child)) if h != open => {
+                child.contains(q) || {
+                    let since: f64 = ctx.data_mut(|d| *d.get_temp_mut_or(aim_id, now));
+                    now - since < AIM_GRACE && toward(last.unwrap_or(q), q, card, *child)
+                }
+            }
+            _ => false,
+        };
+        aiming |= hold;
+        let hover_k = if hold { None } else { hover_k };
         // Its own layer, which takes the clicks (nothing under the menu gets them).
         egui::Area::new(Id::unique(("calm-popup-area", id, depth)))
             .order(egui::Order::Foreground)
@@ -2699,7 +2725,7 @@ fn calm_popup(
                         MenuEntry::Sub(l, en, _) => (*l, *en, false, true),
                         MenuEntry::Sep => unreachable!(),
                     };
-                    let over = enabled && pointer.is_some_and(|q| row.contains(q));
+                    let over = !hold && enabled && pointer.is_some_and(|q| row.contains(q));
                     let open_here =
                         sub && path.get(depth) == Some(&k) && hover_k.is_none_or(|h| h == k);
                     if over || open_here {
@@ -2770,11 +2796,15 @@ fn calm_popup(
                     }
                 }
             });
-        // Hovering a row of this level closes deeper levels than its own.
+        // Hovering another row of this level closes deeper levels than its own; its open
+        // submenu keeps what is open under it (cut here, a third level went away as soon as
+        // the pointer left its row in the second).
         if let Some((k, _)) = next {
-            path.truncate(depth);
-            path.push(k);
-        } else if pointer.is_some_and(|q| card.contains(q)) {
+            if path.get(depth) != Some(&k) {
+                path.truncate(depth);
+                path.push(k);
+            }
+        } else if !hold && pointer.is_some_and(|q| card.contains(q)) {
             path.truncate(depth);
         }
         match next {
@@ -2828,12 +2858,52 @@ fn calm_popup(
     }) {
         ctx.set_cursor_icon(egui::CursorIcon::Default);
     }
-    if matches!(result, PopupResult::Open) {
-        ctx.data_mut(|d| d.insert_temp(path_id, path));
+    if aiming {
+        // Looked at again soon: the grace ends even if the pointer stops.
+        ctx.request_repaint_after(std::time::Duration::from_millis(50));
     } else {
-        ctx.data_mut(|d| d.remove::<Vec<usize>>(path_id));
+        ctx.data_mut(|d| d.remove::<f64>(aim_id));
+    }
+    if matches!(result, PopupResult::Open) {
+        let hover = ctx.input(|i| i.pointer.hover_pos());
+        ctx.data_mut(|d| {
+            d.insert_temp(path_id, path);
+            d.insert_temp(cards_id, cards);
+            if let Some(q) = hover {
+                d.insert_temp(last_id, q);
+            }
+        });
+    } else {
+        ctx.data_mut(|d| {
+            d.remove::<Vec<usize>>(path_id);
+            d.remove::<Vec<Rect>>(cards_id);
+            d.remove::<Pos2>(last_id);
+            d.remove::<f64>(aim_id);
+        });
     }
     result
+}
+
+/// How long the pointer may cross other rows on its way to an open submenu, in seconds.
+const AIM_GRACE: f64 = 0.5;
+
+/// Whether the pointer, moving from `from` to `to` over `card`, heads for its submenu `child`:
+/// it is inside the triangle from where it was to the submenu's near edge (or hasn't moved).
+fn toward(from: Pos2, to: Pos2, card: Rect, child: Rect) -> bool {
+    if from == to {
+        return true;
+    }
+    let x = if child.center().x >= card.center().x {
+        child.left()
+    } else {
+        child.right()
+    };
+    let (a, b) = (pos2(x, child.top()), pos2(x, child.bottom()));
+    let side = |p: Pos2, q: Pos2, r: Pos2| (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    let (d1, d2, d3) = (side(from, a, to), side(a, b, to), side(b, from, to));
+    let neg = d1 < 0.0 || d2 < 0.0 || d3 < 0.0;
+    let pos = d1 > 0.0 || d2 > 0.0 || d3 > 0.0;
+    !(neg && pos)
 }
 
 /// A shortcut as the Mac writes it ("Ctrl+Shift+M" → "⇧⌘M"); elsewhere as given.
@@ -4201,5 +4271,56 @@ mod tests {
         assert_eq!(frame(0.0, pos2(40.0, 50.0)), vec![1]);
         assert_eq!(frame(0.1, pos2(40.0, 25.0)), vec![0]);
         assert_eq!(frame(0.2, pos2(40.0, 50.0)), vec![1]);
+    }
+
+    /// A third-level menu stays open while the pointer goes to it across the rows beside its
+    /// row (View › Arrange files › … went away when the pointer crossed “Toolbar”), and closes
+    /// when the pointer goes elsewhere.
+    #[test]
+    fn a_submenu_stays_open_on_the_way_to_it() {
+        use crate::chrome::{MenuEntry, PopupResult};
+        let ctx = egui::Context::default();
+        let path_id = Id::unique(("calm-popup-path", "aim"));
+        let names = vec![
+            MenuEntry::Item("Name", Cmd::Find, true, false),
+            MenuEntry::Item("Size", Cmd::Find, true, false),
+            MenuEntry::Item("Type", Cmd::Find, true, false),
+            MenuEntry::Item("Date", Cmd::Find, true, false),
+        ];
+        let entries = vec![MenuEntry::Sub(
+            "View",
+            true,
+            vec![
+                MenuEntry::Sub("Arrange files", true, names),
+                MenuEntry::Item("Toolbar", Cmd::Batch, false, false),
+                MenuEntry::Item("Mini mode", Cmd::Batch, true, false),
+            ],
+        )];
+        let frame = |t: f64, at: Pos2| {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 600.0))),
+                time: Some(t),
+                events: vec![egui::Event::PointerMoved(at)],
+                ..Default::default()
+            };
+            let mut res = PopupResult::Open;
+            let mut out = ctx.run_ui(input, |ui| {
+                res = calm_popup(ui.ctx(), "aim", pos2(10.0, 10.0), &entries, &|_| None, None);
+            });
+            out.textures_delta.clear();
+            assert!(matches!(res, PopupResult::Open));
+            ctx.data(|d| d.get_temp::<Vec<usize>>(path_id))
+                .unwrap_or_default()
+        };
+        // View (level 1 at x 206), then Arrange files (its menu at x 402, y 10..118).
+        assert_eq!(frame(0.0, pos2(40.0, 25.0)), vec![0]);
+        assert_eq!(frame(0.1, pos2(300.0, 25.0)), vec![0, 0]);
+        // Down and right across Toolbar (y 39..64), toward the menu: it stays.
+        assert_eq!(frame(0.15, pos2(380.0, 50.0)), vec![0, 0]);
+        // On it: still open.
+        assert_eq!(frame(0.2, pos2(450.0, 50.0)), vec![0, 0]);
+        // Back to Arrange files, then straight down to Mini mode: that closes it.
+        assert_eq!(frame(0.3, pos2(300.0, 25.0)), vec![0, 0]);
+        assert_eq!(frame(0.4, pos2(300.0, 75.0)), vec![0]);
     }
 }

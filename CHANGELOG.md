@@ -9,6 +9,16 @@ These changes come in the next version.
 
 Until the release, each one is a file of its own in [changes/](changes/) ([how to add one](CONTRIBUTING.md#changelog-entries)); `python tools/release/changelog.py show` prints this changelog with them here.
 
+## [0.6.1] - 2026-12-18
+
+Fixes for the modern interface, reported on r/foss.
+
+### Fixed
+
+- **Menus three levels deep stay open**: a submenu of a submenu (View › Arrange files ›, for one) went away as soon as the pointer moved onto it. Moving toward an open submenu across the rows beside its own now keeps it open too.
+- **Ctrl+A (⌘A on a Mac) selects every download** in the list, as Downloads › Select all does.
+- **Download complete comes to the front on macOS**, as the active window, so its buttons and keys work at once. On Windows and Linux it still appears without taking the keyboard.
+
 ## [0.6.0] - 2026-12-14
 
 🎉 The biggest Mister Download Manager update yet: nearly 1,000 changes since 0.5.2, close to 800 of them new features, improvements and fixes, in five weeks. MDM comes to Android, Windows 7 SP1, Windows on ARM and 32-bit Windows; torrents get file priorities, share limits, trackers you can edit and a watched folder; and there are mirrors, site rules, a preview pane, statistics, mini mode, and sending a download to a phone or another computer.
